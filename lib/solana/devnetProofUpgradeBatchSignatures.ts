@@ -1,8 +1,49 @@
-import { PublicKey, Transaction } from "@solana/web3.js";
+import { Message, PublicKey, Transaction } from "@solana/web3.js";
 import { Buffer } from "buffer";
+import { sha256 } from "@noble/hashes/sha256";
 import nacl from "tweetnacl";
 
 export type ReviewedBatchMessage = { bytes: Uint8Array; blockhash: string | undefined };
+
+function messageDifference(original: Uint8Array, returned: Uint8Array): string {
+  const fields: string[] = [];
+  let before: Message | undefined;
+  let after: Message | undefined;
+  try {
+    before = Message.from(original);
+    after = Message.from(returned);
+  } catch {
+    fields.push("unparseable legacy message");
+  }
+  const same = (a: Uint8Array, b: Uint8Array) => Buffer.from(a).equals(Buffer.from(b));
+  if (before && after && (before.header.numRequiredSignatures !== after.header.numRequiredSignatures ||
+      before.header.numReadonlySignedAccounts !== after.header.numReadonlySignedAccounts ||
+      before.header.numReadonlyUnsignedAccounts !== after.header.numReadonlyUnsignedAccounts))
+    fields.push("header");
+  if (before && after && !before.accountKeys[0]?.equals(after.accountKeys[0])) fields.push("fee payer");
+  if (before && after && (before.accountKeys.length !== after.accountKeys.length ||
+      before.accountKeys.some((key, index) => !key.equals(after.accountKeys[index]))))
+    fields.push("account keys/order");
+  if (before && after && before.recentBlockhash !== after.recentBlockhash) fields.push("blockhash");
+  if (before && after && before.instructions.length !== after.instructions.length) fields.push("instruction count");
+  before?.compiledInstructions.forEach((instruction, index) => {
+    const replacement = after?.compiledInstructions[index];
+    if (!replacement) return;
+    const originalProgram = before?.accountKeys[instruction.programIdIndex];
+    const returnedProgram = after?.accountKeys[replacement.programIdIndex];
+    if (instruction.programIdIndex !== replacement.programIdIndex ||
+        !originalProgram || !returnedProgram || !originalProgram.equals(returnedProgram))
+      fields.push(`instruction ${index + 1} program`);
+    if (instruction.accountKeyIndexes.length !== replacement.accountKeyIndexes.length ||
+        instruction.accountKeyIndexes.some((key, keyIndex) => key !== replacement.accountKeyIndexes[keyIndex]))
+      fields.push(`instruction ${index + 1} account indices`);
+    if (!same(instruction.data, replacement.data)) fields.push(`instruction ${index + 1} data`);
+  });
+  const first = original.findIndex((byte, index) => byte !== returned[index]);
+  const offset = first < 0 ? Math.min(original.length, returned.length) : first;
+  const digest = (bytes: Uint8Array) => Buffer.from(sha256(bytes)).toString("hex");
+  return `fields=${fields.join(", ") || "encoding"}; lengths=${original.length}/${returned.length}; first differing byte=${offset}; SHA-256=${digest(original)}/${digest(returned)}`;
+}
 
 // Snapshot messages before calling the adapter: some adapters return the same
 // mutable Transaction instances that they were passed.
@@ -32,7 +73,7 @@ export function assertWalletSignedBatch(
         throw Error(`Wallet changed the blockhash at ${index + 1}`);
       if (reviewed.some((item, other) => other !== index && Buffer.from(message).equals(Buffer.from(item.bytes))))
         throw Error(`Wallet changed transaction order at ${index + 1}`);
-      throw Error(`Wallet changed the transaction message at ${index + 1}`);
+      throw Error(`Wallet changed the transaction message at ${index + 1} (${messageDifference(reviewed[index].bytes, message)})`);
     }
     const founder = tx.signatures.find(entry => entry.publicKey.equals(requiredSigner));
     if (!founder?.signature)
