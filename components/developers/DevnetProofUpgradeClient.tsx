@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { Connection, Keypair, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { Buffer } from "buffer";
+import { assertWalletSignedBatch, reviewBatchMessages } from "@/lib/solana/devnetProofUpgradeBatchSignatures";
 import { BEFORE_LENGTH, BEFORE_SHA256, CANDIDATE_LENGTH, CANDIDATE_SHA256, closeBuffer,
   createBuffer, DEVNET_GENESIS, enforceBudget, FOUNDER, hash, inspectBuffer, inspectCandidate, assertBatchRecovery,
   inspectProgram, LEGACY_TRANSACTION_LIMIT, MAX_ACTIONS, MAX_FEE_PER_ACTION, MAX_LAMPORTS, PROOF_PROGRAM,
@@ -440,12 +441,9 @@ export function DevnetProofUpgradeClient() {
         if (balance < quote.fee + 50_000_000) throw Error("Insufficient Devnet SOL including safety reserve");
         // Every returned transaction must be byte-for-byte the reviewed message, signed
         // by the founder. No transaction is submitted until the entire batch passes.
+        const reviewedMessages = reviewBatchMessages(quote.transactions);
         const signed = await signAllTransactions(quote.transactions);
-        if (signed.length !== quote.transactions.length) throw Error("Wallet returned an incomplete batch");
-        signed.forEach((tx, index) => {
-          if (!tx.serializeMessage().equals(quote.transactions[index].serializeMessage()) || !tx.verifySignatures())
-            throw Error(`Batch transaction ${index} was altered or lacks founder authorization`);
-        });
+        assertWalletSignedBatch(signed, reviewedMessages, FOUNDER);
         const pending: PendingAction = { action: "batch", buffer: buffer.toBase58(),
           lastValidBlockHeight, offset: state.nextOffset, endOffset };
         localStorage.setItem(PENDING_ACTION, JSON.stringify(pending)); setPendingAction(pending);
@@ -490,10 +488,9 @@ export function DevnetProofUpgradeClient() {
         new Transaction({ feePayer: FOUNDER, recentBlockhash: blockhash }).add(
           new TransactionInstruction({ programId: MEMO, keys: [],
             data: Buffer.from(new TextEncoder().encode(`Abraxas Devnet batch-sign probe ${index + 1}/${WRITE_BATCH}; never submit`)) })));
+      const reviewedMessages = reviewBatchMessages(transactions);
       const signed = await wallet.signAllTransactions(transactions);
-      if (signed.length !== transactions.length || signed.some((tx, index) =>
-        !tx.serializeMessage().equals(transactions[index].serializeMessage()) || !tx.verifySignatures()))
-        throw Error("Phantom returned missing or changed signatures");
+      assertWalletSignedBatch(signed, reviewedMessages, FOUNDER);
       // Signed transactions exist only in this call. There is intentionally no RPC send,
       // transaction serialization to storage, or downstream execution callback.
       setStatus(`Phantom signed ${WRITE_BATCH} distinct Devnet memo transactions in one request; signatures verified locally. No transaction was submitted or stored.`);
@@ -539,4 +536,3 @@ export function DevnetProofUpgradeClient() {
     {complete && <p>Finalized candidate bytecode, founder authority, and all four existing lifecycle accounts verified through Devnet RPC.</p>}
   </main>;
 }
-

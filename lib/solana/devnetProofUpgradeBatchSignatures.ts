@@ -1,0 +1,45 @@
+import { PublicKey, Transaction } from "@solana/web3.js";
+import { Buffer } from "buffer";
+import nacl from "tweetnacl";
+
+export type ReviewedBatchMessage = { bytes: Uint8Array; blockhash: string | undefined };
+
+// Snapshot messages before calling the adapter: some adapters return the same
+// mutable Transaction instances that they were passed.
+export function reviewBatchMessages(transactions: Transaction[]): ReviewedBatchMessage[] {
+  return transactions.map(tx => ({
+    bytes: Uint8Array.from(tx.serializeMessage()),
+    blockhash: tx.recentBlockhash,
+  }));
+}
+
+export function assertWalletSignedBatch(
+  signed: unknown,
+  reviewed: ReviewedBatchMessage[],
+  requiredSigner: PublicKey,
+): asserts signed is Transaction[] {
+  if (!Array.isArray(signed) || signed.length !== reviewed.length)
+    throw Error("Wallet batch count differs from reviewed count");
+  for (let index = 0; index < reviewed.length; index++) {
+    const tx = signed[index];
+    if (!(tx instanceof Transaction))
+      throw Error(`Wallet returned an unexpected transaction representation at ${index + 1}`);
+    let message: Uint8Array;
+    try { message = tx.serializeMessage(); }
+    catch { throw Error(`Wallet returned an unreadable message at ${index + 1}`); }
+    if (!Buffer.from(message).equals(Buffer.from(reviewed[index].bytes))) {
+      if (tx.recentBlockhash !== reviewed[index].blockhash)
+        throw Error(`Wallet changed the blockhash at ${index + 1}`);
+      if (reviewed.some((item, other) => other !== index && Buffer.from(message).equals(Buffer.from(item.bytes))))
+        throw Error(`Wallet changed transaction order at ${index + 1}`);
+      throw Error(`Wallet changed the transaction message at ${index + 1}`);
+    }
+    const founder = tx.signatures.find(entry => entry.publicKey.equals(requiredSigner));
+    if (!founder?.signature)
+      throw Error(`Wallet omitted the required signature at ${index + 1}`);
+    if (!nacl.sign.detached.verify(message, founder.signature, requiredSigner.toBytes()))
+      throw Error(`Wallet returned an invalid required signature at ${index + 1}`);
+    if (!tx.verifySignatures())
+      throw Error(`Wallet omitted or invalidated another required signature at ${index + 1}`);
+  }
+}
