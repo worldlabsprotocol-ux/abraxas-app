@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { Connection, Keypair, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { Buffer } from "buffer";
-import { assertWalletSignedBatch, reviewBatchMessages } from "@/lib/solana/devnetProofUpgradeBatchSignatures";
+import { assertWalletSignedBatch, buildUnsignedMemoProbe, reviewBatchMessages } from "@/lib/solana/devnetProofUpgradeBatchSignatures";
 import { BEFORE_LENGTH, BEFORE_SHA256, CANDIDATE_LENGTH, CANDIDATE_SHA256, closeBuffer,
   createBuffer, DEVNET_GENESIS, enforceBudget, FOUNDER, hash, inspectBuffer, inspectCandidate, assertBatchRecovery,
   inspectProgram, LEGACY_TRANSACTION_LIMIT, MAX_ACTIONS, MAX_FEE_PER_ACTION, MAX_LAMPORTS, PROOF_PROGRAM,
@@ -12,7 +12,6 @@ import { BEFORE_LENGTH, BEFORE_SHA256, CANDIDATE_LENGTH, CANDIDATE_SHA256, close
 
 const DEVNET_RPC_URL = "https://api.devnet.solana.com";
 const RPC = new Connection(DEVNET_RPC_URL, "finalized");
-const MEMO = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
 const STORAGE = "abraxas-devnet-proof-upgrade-v1";
 const PENDING_BUFFER = "abraxas-devnet-proof-upgrade-pending-buffer-v1";
 const PENDING_ACTION = "abraxas-devnet-proof-upgrade-pending-action-v1";
@@ -489,10 +488,7 @@ export function DevnetProofUpgradeClient() {
     if (prepared.genesis !== DEVNET_GENESIS || typeof prepared.blockhash !== "string" ||
         !Number.isSafeInteger(prepared.lastValidBlockHeight))
       throw Error("Invalid Devnet RPC preparation; Phantom was not opened.");
-    const transactions = Array.from({ length: WRITE_BATCH }, (_, index) =>
-      new Transaction({ feePayer: FOUNDER, recentBlockhash: prepared.blockhash }).add(
-        new TransactionInstruction({ programId: MEMO, keys: [],
-          data: Buffer.from(new TextEncoder().encode(`Abraxas Devnet batch-sign probe ${index + 1}/${WRITE_BATCH}; never submit`)) })));
+    const transactions = buildUnsignedMemoProbe(FOUNDER, prepared.blockhash, WRITE_BATCH);
     const reviewedMessages = reviewBatchMessages(transactions);
     return { transactions, reviewedMessages };
   }

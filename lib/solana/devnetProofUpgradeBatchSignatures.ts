@@ -1,9 +1,23 @@
-import { Message, PublicKey, Transaction } from "@solana/web3.js";
+import { Message, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { Buffer } from "buffer";
 import { sha256 } from "@noble/hashes/sha256";
 import nacl from "tweetnacl";
 
 export type ReviewedBatchMessage = { bytes: Uint8Array; blockhash: string | undefined };
+
+const MEMO_PROGRAM = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
+
+export function buildUnsignedMemoProbe(feePayer: PublicKey, blockhash: string, count: number): Transaction[] {
+  if (!Number.isSafeInteger(count) || count < 1 || count > 8) throw Error("Invalid Memo probe count");
+  return Array.from({ length: count }, (_, index) =>
+    new Transaction({ feePayer, recentBlockhash: blockhash }).add(
+      new TransactionInstruction({
+        programId: MEMO_PROGRAM,
+        keys: [],
+        data: Buffer.from(`Abraxas Devnet batch-sign probe ${index + 1}/${count}; never submit`, "utf8"),
+      }),
+    ));
+}
 
 function messageDifference(original: Uint8Array, returned: Uint8Array): string {
   const fields: string[] = [];

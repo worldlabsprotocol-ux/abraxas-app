@@ -1,7 +1,7 @@
 import { Buffer } from "buffer";
 import { Keypair, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { describe, expect, it } from "vitest";
-import { assertWalletSignedBatch, reviewBatchMessages } from "./devnetProofUpgradeBatchSignatures";
+import { assertWalletSignedBatch, buildUnsignedMemoProbe, reviewBatchMessages } from "./devnetProofUpgradeBatchSignatures";
 
 const memo = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
 const founder = Keypair.generate();
@@ -13,6 +13,34 @@ function batch() {
 }
 
 describe("founder batch-sign verification", () => {
+  it("preserves the exact eight production probe messages across legacy serialization and signing", () => {
+    const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 8);
+    const reviewed = reviewBatchMessages(transactions);
+    expect(new Set(reviewed.map(item => Buffer.from(item.bytes).toString("hex"))).size).toBe(8);
+    for (const [index, transaction] of transactions.entries()) {
+      const original = Buffer.from(transaction.serializeMessage());
+      expect(original.equals(Buffer.from(reviewed[index].bytes))).toBe(true);
+      expect(transaction.compileMessage().header.numRequiredSignatures).toBe(1);
+      expect(transaction.feePayer?.equals(founder.publicKey)).toBe(true);
+      expect(transaction.recentBlockhash).toBe(blockhash);
+      expect(transaction.instructions).toHaveLength(1);
+      expect(transaction.instructions[0].programId.equals(memo)).toBe(true);
+      expect(transaction.instructions[0].keys).toHaveLength(0);
+      expect(transaction.instructions[0].data.toString()).toBe(`Abraxas Devnet batch-sign probe ${index + 1}/8; never submit`);
+      const decoded = Transaction.from(transaction.serialize({ requireAllSignatures: false, verifySignatures: false }));
+      expect(Buffer.from(decoded.serializeMessage()).equals(original)).toBe(true);
+    }
+    const signed = transactions.map(tx => { tx.partialSign(founder); return Transaction.from(tx.serialize()); });
+    expect(() => assertWalletSignedBatch(signed, reviewed, founder.publicKey)).not.toThrow();
+  });
+
+  it("rejects a modified exact probe message even when the wallet validly signs that modification", () => {
+    const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 8);
+    const reviewed = reviewBatchMessages(transactions);
+    transactions[0].instructions[0].data = Buffer.from("changed memo", "utf8");
+    transactions.forEach(tx => tx.partialSign(founder));
+    expect(() => assertWalletSignedBatch(transactions, reviewed, founder.publicKey)).toThrow("instruction 1 data");
+  });
   it("accepts eight exact messages signed in place by the founder", () => {
     const transactions = batch();
     const reviewed = reviewBatchMessages(transactions);
