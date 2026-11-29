@@ -5,7 +5,6 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { Connection, Keypair, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { Buffer } from "buffer";
 import { assertWalletSignedBatch, reviewBatchMessages } from "@/lib/solana/devnetProofUpgradeBatchSignatures";
-import { createProbeRpcPreparation } from "@/lib/solana/devnetProofUpgradeProbeRpc";
 import { BEFORE_LENGTH, BEFORE_SHA256, CANDIDATE_LENGTH, CANDIDATE_SHA256, closeBuffer,
   createBuffer, DEVNET_GENESIS, enforceBudget, FOUNDER, hash, inspectBuffer, inspectCandidate, assertBatchRecovery,
   inspectProgram, LEGACY_TRANSACTION_LIMIT, MAX_ACTIONS, MAX_FEE_PER_ACTION, MAX_LAMPORTS, PROOF_PROGRAM,
@@ -60,9 +59,6 @@ export function DevnetProofUpgradeClient() {
   const [terminal, setTerminal] = useState(false);
   const [connectRequested, setConnectRequested] = useState(false);
   const probeInFlight = useRef(false);
-  const prepareProbeRpc = useRef(createProbeRpcPreparation({
-    endpoints: [DEVNET_RPC_URL], expectedGenesis: DEVNET_GENESIS,
-  }));
   const walletReady = wallet.publicKey?.equals(FOUNDER) && Boolean(wallet.signTransaction);
 
   useEffect(() => {
@@ -484,18 +480,41 @@ export function DevnetProofUpgradeClient() {
     });
   }
 
+  async function prepareReadOnlyProbe() {
+    const preparation = await fetch("/api/devnet-proof-upgrade/probe-preparation", { cache: "no-store" });
+    const prepared = await preparation.json() as { ok?: boolean; genesis?: string;
+      blockhash?: string; lastValidBlockHeight?: number };
+    if (!preparation.ok || !prepared.ok)
+      throw Error("Devnet RPC is unavailable. Retry the read-only preparation later; Phantom was not opened.");
+    if (prepared.genesis !== DEVNET_GENESIS || typeof prepared.blockhash !== "string" ||
+        !Number.isSafeInteger(prepared.lastValidBlockHeight))
+      throw Error("Invalid Devnet RPC preparation; Phantom was not opened.");
+    const transactions = Array.from({ length: WRITE_BATCH }, (_, index) =>
+      new Transaction({ feePayer: FOUNDER, recentBlockhash: prepared.blockhash }).add(
+        new TransactionInstruction({ programId: MEMO, keys: [],
+          data: Buffer.from(new TextEncoder().encode(`Abraxas Devnet batch-sign probe ${index + 1}/${WRITE_BATCH}; never submit`)) })));
+    const reviewedMessages = reviewBatchMessages(transactions);
+    return { transactions, reviewedMessages };
+  }
+
+  async function checkReadOnlyPreparation() {
+    if (busy || probeInFlight.current) return;
+    probeInFlight.current = true;
+    setBusy(true);
+    try {
+      await prepareReadOnlyProbe();
+      setStatus(`Verified Devnet RPC and prepared ${WRITE_BATCH} unsigned Memo transactions locally. Phantom was not opened; nothing was submitted.`);
+    } catch (error) { setStatus(`Read-only preparation stopped: ${String(error)}. Phantom was not opened.`); }
+    finally { probeInFlight.current = false; setBusy(false); }
+  }
+
   async function testBatchSigningOnly() {
     if (!probeEnabled || !wallet.publicKey?.equals(FOUNDER) || !wallet.signAllTransactions ||
         busy || probeInFlight.current) return;
     probeInFlight.current = true;
     setBusy(true);
     try {
-      const { blockhash } = await prepareProbeRpc.current();
-      const transactions = Array.from({ length: WRITE_BATCH }, (_, index) =>
-        new Transaction({ feePayer: FOUNDER, recentBlockhash: blockhash }).add(
-          new TransactionInstruction({ programId: MEMO, keys: [],
-            data: Buffer.from(new TextEncoder().encode(`Abraxas Devnet batch-sign probe ${index + 1}/${WRITE_BATCH}; never submit`)) })));
-      const reviewedMessages = reviewBatchMessages(transactions);
+      const { transactions, reviewedMessages } = await prepareReadOnlyProbe();
       const signed = await wallet.signAllTransactions(transactions);
       assertWalletSignedBatch(signed, reviewedMessages, FOUNDER);
       // Signed transactions exist only in this call. There is intentionally no RPC send,
@@ -517,6 +536,9 @@ export function DevnetProofUpgradeClient() {
     <input type="file" accept=".so" onChange={e => void selectElf(e.target.files?.[0])} />
     <p>{status}</p>
     <p>Wallet: {wallet.publicKey?.toBase58() || "not connected"}</p>
+    <button disabled={busy} onClick={() => void checkReadOnlyPreparation()}>
+      Check Devnet RPC and prepare unsigned probe only
+    </button>
     {!wallet.connected && <button onClick={connectPhantom}>Connect Phantom</button>}
     {wallet.connected && <button onClick={() => void wallet.disconnect()}>Disconnect wallet</button>}
     <button disabled={!probeEnabled || !wallet.publicKey?.equals(FOUNDER) || !wallet.signAllTransactions || busy}
