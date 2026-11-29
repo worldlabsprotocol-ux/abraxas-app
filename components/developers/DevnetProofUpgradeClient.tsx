@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { Connection, Keypair, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { Buffer } from "buffer";
 import { assertWalletSignedBatch, reviewBatchMessages } from "@/lib/solana/devnetProofUpgradeBatchSignatures";
+import { createProbeRpcPreparation } from "@/lib/solana/devnetProofUpgradeProbeRpc";
 import { BEFORE_LENGTH, BEFORE_SHA256, CANDIDATE_LENGTH, CANDIDATE_SHA256, closeBuffer,
   createBuffer, DEVNET_GENESIS, enforceBudget, FOUNDER, hash, inspectBuffer, inspectCandidate, assertBatchRecovery,
   inspectProgram, LEGACY_TRANSACTION_LIMIT, MAX_ACTIONS, MAX_FEE_PER_ACTION, MAX_LAMPORTS, PROOF_PROGRAM,
   upgrade, writeBatch, writeBuffer, WRITE_BATCH, WRITE_CHUNK } from "@/lib/solana/devnetProofUpgrade";
 
-const RPC = new Connection("https://api.devnet.solana.com", "finalized");
+const DEVNET_RPC_URL = "https://api.devnet.solana.com";
+const RPC = new Connection(DEVNET_RPC_URL, "finalized");
 const MEMO = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
 const STORAGE = "abraxas-devnet-proof-upgrade-v1";
 const PENDING_BUFFER = "abraxas-devnet-proof-upgrade-pending-buffer-v1";
@@ -57,6 +59,10 @@ export function DevnetProofUpgradeClient() {
   const [complete, setComplete] = useState(false);
   const [terminal, setTerminal] = useState(false);
   const [connectRequested, setConnectRequested] = useState(false);
+  const probeInFlight = useRef(false);
+  const prepareProbeRpc = useRef(createProbeRpcPreparation({
+    endpoints: [DEVNET_RPC_URL], expectedGenesis: DEVNET_GENESIS,
+  }));
   const walletReady = wallet.publicKey?.equals(FOUNDER) && Boolean(wallet.signTransaction);
 
   useEffect(() => {
@@ -479,11 +485,12 @@ export function DevnetProofUpgradeClient() {
   }
 
   async function testBatchSigningOnly() {
-    if (!probeEnabled || !wallet.publicKey?.equals(FOUNDER) || !wallet.signAllTransactions || busy) return;
+    if (!probeEnabled || !wallet.publicKey?.equals(FOUNDER) || !wallet.signAllTransactions ||
+        busy || probeInFlight.current) return;
+    probeInFlight.current = true;
     setBusy(true);
     try {
-      if (await RPC.getGenesisHash() !== DEVNET_GENESIS) throw Error("Wrong Devnet genesis");
-      const { blockhash } = await RPC.getLatestBlockhash("finalized");
+      const { blockhash } = await prepareProbeRpc.current();
       const transactions = Array.from({ length: WRITE_BATCH }, (_, index) =>
         new Transaction({ feePayer: FOUNDER, recentBlockhash: blockhash }).add(
           new TransactionInstruction({ programId: MEMO, keys: [],
@@ -495,7 +502,7 @@ export function DevnetProofUpgradeClient() {
       // transaction serialization to storage, or downstream execution callback.
       setStatus(`Phantom signed ${WRITE_BATCH} distinct Devnet memo transactions in one request; signatures verified locally. No transaction was submitted or stored.`);
     } catch (error) { setStatus(`Batch-sign probe stopped: ${String(error)}. No transaction was submitted.`); }
-    finally { setBusy(false); }
+    finally { probeInFlight.current = false; setBusy(false); }
   }
 
   return <main style={{ maxWidth: 850, margin: "3rem auto", padding: "1rem" }}>
