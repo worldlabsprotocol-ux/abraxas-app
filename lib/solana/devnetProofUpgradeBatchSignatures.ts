@@ -33,7 +33,7 @@ export function buildUnsignedMemoProbe(feePayer: PublicKey, blockhash: string, c
     ));
 }
 
-export function messageDifference(original: Uint8Array, returned: Uint8Array): string {
+export function messageDifference(original: Uint8Array, returned: Uint8Array, walletSurface?: string): string {
   const fields: string[] = [];
   const beforeFormat = messageWireFormat(original);
   const afterFormat = messageWireFormat(returned);
@@ -83,9 +83,8 @@ export function messageDifference(original: Uint8Array, returned: Uint8Array): s
   const first = original.findIndex((byte, index) => byte !== returned[index]);
   const offset = first < 0 ? Math.min(original.length, returned.length) : first;
   const digest = (bytes: Uint8Array) => Buffer.from(sha256(bytes)).toString("hex");
-  const hint = structural
-    ? "; walletSurface=signAllTransactions-batch-may-recompile"
-    : "";
+  const surface = walletSurface ?? (structural ? "signAllTransactions-batch-may-recompile" : undefined);
+  const hint = surface ? `; walletSurface=${surface}` : "";
   return `fields=${fields.join(", ") || "encoding"}; lengths=${original.length}/${returned.length}; first differing byte=${offset}; SHA-256=${digest(original)}/${digest(returned)}${hint}`;
 }
 
@@ -113,6 +112,61 @@ export async function signTransactionsExactly(
   return signed;
 }
 
+function verifyWalletRequiredSignature(
+  tx: Transaction,
+  message: Uint8Array,
+  requiredSigner: PublicKey,
+  positionOneIndexed: number,
+): void {
+  const founder = tx.signatures.find(entry => entry.publicKey.equals(requiredSigner));
+  if (!founder?.signature)
+    throw Error(`Wallet omitted the required signature at ${positionOneIndexed}`);
+  if (!nacl.sign.detached.verify(message, founder.signature, requiredSigner.toBytes()))
+    throw Error(`Wallet returned an invalid required signature at ${positionOneIndexed}`);
+  if (!tx.verifySignatures())
+    throw Error(`Wallet omitted or invalidated another required signature at ${positionOneIndexed}`);
+}
+
+export function assertWalletSignedAt(
+  signed: unknown,
+  reviewed: ReviewedBatchMessage,
+  positionOneIndexed: number,
+  requiredSigner: PublicKey,
+  walletSurface?: string,
+): asserts signed is Transaction {
+  if (isVersionedTransaction(signed))
+    throw Error(`Wallet returned a versioned transaction at ${positionOneIndexed}; upgrade batches require legacy bytes`);
+  if (!(signed instanceof Transaction))
+    throw Error(`Wallet returned an unexpected transaction representation at ${positionOneIndexed}`);
+  let message: Uint8Array;
+  try { message = signed.serializeMessage(); }
+  catch { throw Error(`Wallet returned an unreadable message at ${positionOneIndexed}`); }
+  if (!Buffer.from(message).equals(Buffer.from(reviewed.bytes))) {
+    if (signed.recentBlockhash !== reviewed.blockhash)
+      throw Error(`Wallet changed the blockhash at ${positionOneIndexed}`);
+    throw Error(`Wallet changed the transaction message at ${positionOneIndexed} (${messageDifference(reviewed.bytes, message, walletSurface)})`);
+  }
+  verifyWalletRequiredSignature(signed, message, requiredSigner, positionOneIndexed);
+}
+
+export async function signAndVerifyTransactionsSequentially(
+  signTransaction: (transaction: Transaction) => Promise<Transaction>,
+  transactions: Transaction[],
+  reviewed: ReviewedBatchMessage[],
+  requiredSigner: PublicKey,
+): Promise<Transaction[]> {
+  if (transactions.length !== reviewed.length)
+    throw Error("Sequential signing count differs from reviewed count");
+  const signed: Transaction[] = [];
+  for (let index = 0; index < transactions.length; index++) {
+    const [unsigned] = cloneUnsignedTransactions([transactions[index]]);
+    const returned = await signTransaction(unsigned);
+    assertWalletSignedAt(returned, reviewed[index], index + 1, requiredSigner, "signTransaction-sequential");
+    signed.push(returned);
+  }
+  return signed;
+}
+
 export function assertWalletSignedBatch(
   signed: unknown,
   reviewed: ReviewedBatchMessage[],
@@ -136,12 +190,6 @@ export function assertWalletSignedBatch(
         throw Error(`Wallet changed transaction order at ${index + 1}`);
       throw Error(`Wallet changed the transaction message at ${index + 1} (${messageDifference(reviewed[index].bytes, message)})`);
     }
-    const founder = tx.signatures.find(entry => entry.publicKey.equals(requiredSigner));
-    if (!founder?.signature)
-      throw Error(`Wallet omitted the required signature at ${index + 1}`);
-    if (!nacl.sign.detached.verify(message, founder.signature, requiredSigner.toBytes()))
-      throw Error(`Wallet returned an invalid required signature at ${index + 1}`);
-    if (!tx.verifySignatures())
-      throw Error(`Wallet omitted or invalidated another required signature at ${index + 1}`);
+    verifyWalletRequiredSignature(tx, message, requiredSigner, index + 1);
   }
 }

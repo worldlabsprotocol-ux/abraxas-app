@@ -2,12 +2,14 @@ import { Buffer } from "buffer";
 import { Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction, VersionedTransaction, TransactionMessage } from "@solana/web3.js";
 import { describe, expect, it } from "vitest";
 import {
+  assertWalletSignedAt,
   assertWalletSignedBatch,
   buildUnsignedMemoProbe,
   cloneUnsignedTransactions,
   messageDifference,
   messageWireFormat,
   reviewBatchMessages,
+  signAndVerifyTransactionsSequentially,
   signTransactionsExactly,
 } from "./devnetProofUpgradeBatchSignatures";
 
@@ -165,6 +167,42 @@ describe("founder batch-sign verification", () => {
     expect(diff).toContain(SystemProgram.programId.toBase58());
     expect(diff).toContain(`expected ix 1 program=${memo.toBase58()}`);
     expect(diff).toContain("walletSurface=signAllTransactions-batch-may-recompile");
+  });
+
+  it("verifies each sequential return before requesting the next signature", async () => {
+    const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 4);
+    const reviewed = reviewBatchMessages(transactions);
+    let calls = 0;
+    const signed = await signAndVerifyTransactionsSequentially(async tx => {
+      calls += 1;
+      tx.partialSign(founder);
+      return tx;
+    }, transactions, reviewed, founder.publicKey);
+    expect(calls).toBe(4);
+    expect(signed).toHaveLength(4);
+    expect(() => assertWalletSignedBatch(signed, reviewed, founder.publicKey)).not.toThrow();
+  });
+
+  it("stops sequential signing immediately when the wallet changes a message mid-probe", async () => {
+    const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 3);
+    const reviewed = reviewBatchMessages(transactions);
+    let calls = 0;
+    await expect(signAndVerifyTransactionsSequentially(async tx => {
+      calls += 1;
+      if (calls === 2) tx.instructions[0].data = Buffer.from("wallet-side change", "utf8");
+      tx.partialSign(founder);
+      return tx;
+    }, transactions, reviewed, founder.publicKey)).rejects.toThrow("transaction message at 2");
+    expect(calls).toBe(2);
+  });
+
+  it("tags sequential message mismatches with the sequential wallet surface", () => {
+    const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 1);
+    const reviewed = reviewBatchMessages(transactions);
+    transactions[0].instructions[0].data = Buffer.from("tampered", "utf8");
+    transactions[0].partialSign(founder);
+    expect(() => assertWalletSignedAt(transactions[0], reviewed[0], 1, founder.publicKey, "signTransaction-sequential"))
+      .toThrow("walletSurface=signTransaction-sequential");
   });
 
   it("distinguishes missing and invalid founder signatures without accepting either", () => {

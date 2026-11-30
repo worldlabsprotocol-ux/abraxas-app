@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { Connection, Keypair, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { Buffer } from "buffer";
-import { assertWalletSignedBatch, buildUnsignedMemoProbe, cloneUnsignedTransactions, reviewBatchMessages } from "@/lib/solana/devnetProofUpgradeBatchSignatures";
+import { assertWalletSignedBatch, buildUnsignedMemoProbe, cloneUnsignedTransactions, reviewBatchMessages, signAndVerifyTransactionsSequentially } from "@/lib/solana/devnetProofUpgradeBatchSignatures";
 import { BEFORE_LENGTH, BEFORE_SHA256, CANDIDATE_LENGTH, CANDIDATE_SHA256, closeBuffer,
   createBuffer, DEVNET_GENESIS, enforceBudget, FOUNDER, hash, inspectBuffer, inspectCandidate, assertBatchRecovery,
   inspectProgram, LEGACY_TRANSACTION_LIMIT, MAX_ACTIONS, MAX_FEE_PER_ACTION, MAX_LAMPORTS, PROOF_PROGRAM,
@@ -522,12 +522,29 @@ export function DevnetProofUpgradeClient() {
     finally { probeInFlight.current = false; setBusy(false); }
   }
 
+  async function testSequentialSigningOnly() {
+    if (!probeEnabled || !wallet.publicKey?.equals(FOUNDER) || !wallet.signTransaction ||
+        busy || probeInFlight.current) return;
+    const signTransaction = wallet.signTransaction;
+    probeInFlight.current = true;
+    setBusy(true);
+    try {
+      const { transactions, reviewedMessages } = await prepareReadOnlyProbe();
+      await signAndVerifyTransactionsSequentially(signTransaction, transactions, reviewedMessages, FOUNDER);
+      setStatus(`Phantom signed ${WRITE_BATCH} Devnet memo transactions one at a time; each message matched the reviewed bytes and signatures verified locally. No transaction was submitted or stored.`);
+    } catch (error) {
+      setStatus(/reject|declin|cancel/i.test(String(error))
+        ? "Phantom declined the sequential probe. No transaction was submitted."
+        : `Sequential-sign probe stopped: ${String(error)}. No later transactions were accepted or submitted.`);
+    } finally { probeInFlight.current = false; setBusy(false); }
+  }
+
   return <main style={{ maxWidth: 850, margin: "3rem auto", padding: "1rem" }}>
     <h1>Proof Continuity Devnet upgrade</h1>
     <p>Founder wallet: {FOUNDER.toBase58()} · Program: {PROOF_PROGRAM.toBase58()}</p>
     <p>Execution: {enabled ? "separately authorized Devnet Preview" : "disabled"} · Ceiling: {MAX_LAMPORTS} lamports</p>
     {approval && <p>Approval: <a href={approval}>Founder authorization</a></p>}
-    <p>Batch-sign acceptance: {probeEnabled ? "separately authorized, signing only" : "disabled"}. This probe never submits transactions and does not enable the upgrade.</p>
+    <p>Signing probes: {probeEnabled ? "separately authorized, signing only" : "disabled"}. Batch and sequential memo probes are separate actions; neither submits transactions or enables upgrade execution.</p>
     {probeApproval && <p>Probe approval: <a href={probeApproval}>Founder authorization</a></p>}
     <p>Current: {BEFORE_SHA256} · Candidate: {CANDIDATE_SHA256}</p>
     <p>Review the exact {CANDIDATE_LENGTH}-byte CI ELF. The founder upgrade authority remains in Phantom. A one-time buffer address key exists only in this tab until initialization; the buffer authority is the founder wallet. Bounded batches may group {WRITE_BATCH} independently verified writes per Phantom request. Buffer creation, final upgrade and any pre-upgrade close remain separate approvals.</p>
@@ -541,6 +558,8 @@ export function DevnetProofUpgradeClient() {
     {wallet.connected && <button onClick={() => void wallet.disconnect()}>Disconnect wallet</button>}
     <button disabled={!probeEnabled || !wallet.publicKey?.equals(FOUNDER) || !wallet.signAllTransactions || busy}
       onClick={() => void testBatchSigningOnly()}>Test {WRITE_BATCH}-transaction Phantom batch signing only — no submission</button>
+    <button disabled={!probeEnabled || !wallet.publicKey?.equals(FOUNDER) || !wallet.signTransaction || busy}
+      onClick={() => void testSequentialSigningOnly()}>Test {WRITE_BATCH} sequential Phantom signTransaction memo probe — no submission</button>
     {progress && <p>Buffer: {progress.buffer} · Finalized actions: {progress.signatures.length}. Refresh resumes only from finalized RPC state.</p>}
     {terminal && <p>This approved upgrade attempt is complete or closed. A new attempt requires a separately authorized recovery procedure.</p>}
     {!progress && <section><label>Recover an existing public buffer address
