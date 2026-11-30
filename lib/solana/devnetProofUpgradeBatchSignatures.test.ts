@@ -1,11 +1,13 @@
 import { Buffer } from "buffer";
-import { Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction, VersionedTransaction, TransactionMessage } from "@solana/web3.js";
+import { ComputeBudgetProgram, Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction, VersionedTransaction, TransactionMessage } from "@solana/web3.js";
 import { describe, expect, it } from "vitest";
 import {
   assertWalletSignedAt,
   assertWalletSignedBatch,
   buildUnsignedMemoProbe,
   cloneUnsignedTransactions,
+  COMPUTE_BUDGET_PROGRAM,
+  legacyTransactionFromReviewed,
   messageDifference,
   messageWireFormat,
   reviewBatchMessages,
@@ -183,6 +185,21 @@ describe("founder batch-sign verification", () => {
     expect(() => assertWalletSignedBatch(signed, reviewed, founder.publicKey)).not.toThrow();
   });
 
+  it("ignores mutated transaction handles when sequential signing rebuilds from reviewed bytes", async () => {
+    const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 3);
+    const reviewed = reviewBatchMessages(transactions);
+    transactions[2].instructions[0].data = Buffer.from("must not reach wallet", "utf8");
+    let calls = 0;
+    const signed = await signAndVerifyTransactionsSequentially(async tx => {
+      calls += 1;
+      expect(tx.instructions[0].data.toString()).not.toBe("must not reach wallet");
+      tx.partialSign(founder);
+      return tx;
+    }, transactions, reviewed, founder.publicKey);
+    expect(calls).toBe(3);
+    expect(() => assertWalletSignedBatch(signed, reviewed, founder.publicKey)).not.toThrow();
+  });
+
   it("stops sequential signing immediately when the wallet changes a message mid-probe", async () => {
     const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 3);
     const reviewed = reviewBatchMessages(transactions);
@@ -203,6 +220,62 @@ describe("founder batch-sign verification", () => {
     transactions[0].partialSign(founder);
     expect(() => assertWalletSignedAt(transactions[0], reviewed[0], 1, founder.publicKey, "signTransaction-sequential"))
       .toThrow("walletSurface=signTransaction-sequential");
+  });
+
+  it("reports wallet-injected ComputeBudget and absent memo without accepting the mutation", () => {
+    const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 1);
+    const reviewed = reviewBatchMessages(transactions);
+    const replacement = new Transaction({ feePayer: founder.publicKey, recentBlockhash: blockhash })
+      .add(ComputeBudgetProgram.setComputeUnitLimit(200_000));
+    replacement.partialSign(founder);
+    const diff = messageDifference(reviewed[0].bytes, replacement.serializeMessage(), "signTransaction-sequential");
+    expect(diff).toContain(`wallet-injected-compute-budget-at-ix-1`);
+    expect(diff).toContain("memo-instruction-absent");
+    expect(diff).toContain(`returned ix 1 program=${COMPUTE_BUDGET_PROGRAM.toBase58()}`);
+    expect(diff).toContain(`expected ix 1 dataLen=${transactions[0].instructions[0].data.length}`);
+    expect(diff).toContain(`returned ix 1 dataLen=${ComputeBudgetProgram.setComputeUnitLimit(200_000).data.length}`);
+    expect(() => assertWalletSignedAt(replacement, reviewed[0], 1, founder.publicKey, "signTransaction-sequential")).toThrow("transaction message at 1");
+  });
+
+  it("detects prepended ComputeBudget while memo survives at a later index", () => {
+    const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 1);
+    const reviewed = reviewBatchMessages(transactions);
+    const prepended = new Transaction({ feePayer: founder.publicKey, recentBlockhash: blockhash })
+      .add(ComputeBudgetProgram.setComputeUnitLimit(200_000))
+      .add(transactions[0].instructions[0]);
+    const diff = messageDifference(reviewed[0].bytes, prepended.serializeMessage());
+    expect(diff).toContain("instruction count");
+    expect(diff).toContain("wallet-injected-compute-budget-at-ix-1");
+    expect(diff).toContain(`memo-instruction-reordered-expected-ix-1-returned-ix-2`);
+    expect(diff).toContain(`extra instruction 2 program=${memo.toBase58()}`);
+  });
+
+  it("rebuilds each sequential signing request from reviewed legacy message bytes", () => {
+    const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 2);
+    const reviewed = reviewBatchMessages(transactions);
+    transactions[1].instructions[0].data = Buffer.from("stale mutable state", "utf8");
+    const rebuilt = legacyTransactionFromReviewed(reviewed[1]);
+    expect(Buffer.from(rebuilt.serializeMessage()).equals(Buffer.from(reviewed[1].bytes))).toBe(true);
+    expect(rebuilt.instructions[0].data.toString()).toContain("batch-sign probe 2/2");
+  });
+
+  it("rejects a valid signature when only the blockhash changes", () => {
+    const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 1);
+    const reviewed = reviewBatchMessages(transactions);
+    const altered = legacyTransactionFromReviewed(reviewed[0]);
+    altered.recentBlockhash = Keypair.generate().publicKey.toBase58();
+    altered.partialSign(founder);
+    expect(() => assertWalletSignedAt(altered, reviewed[0], 1, founder.publicKey)).toThrow("blockhash");
+  });
+
+  it("rejects a valid signature over an unauthorized message body", () => {
+    const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 1);
+    const reviewed = reviewBatchMessages(transactions);
+    const unauthorized = new Transaction({ feePayer: founder.publicKey, recentBlockhash: blockhash })
+      .add(ComputeBudgetProgram.setComputeUnitLimit(1));
+    unauthorized.partialSign(founder);
+    expect(() => assertWalletSignedAt(unauthorized, reviewed[0], 1, founder.publicKey))
+      .toThrow(/transaction message at 1/);
   });
 
   it("distinguishes missing and invalid founder signatures without accepting either", () => {

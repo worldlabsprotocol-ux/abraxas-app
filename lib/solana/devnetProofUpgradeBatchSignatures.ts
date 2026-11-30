@@ -1,4 +1,4 @@
-import { Message, PublicKey, Transaction, TransactionInstruction, VersionedTransaction } from "@solana/web3.js";
+import { ComputeBudgetProgram, Message, PublicKey, Transaction, TransactionInstruction, VersionedTransaction } from "@solana/web3.js";
 import { Buffer } from "buffer";
 import { sha256 } from "@noble/hashes/sha256";
 import nacl from "tweetnacl";
@@ -7,6 +7,21 @@ export type ReviewedBatchMessage = { bytes: Uint8Array; blockhash: string | unde
 export type MessageWireFormat = "empty" | "legacy" | "v0" | "unknown";
 
 const MEMO_PROGRAM = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
+export const COMPUTE_BUDGET_PROGRAM = ComputeBudgetProgram.programId;
+
+function memoInstructionIndexes(message: Message): number[] {
+  return message.compiledInstructions
+    .map((ix, index) => ({ index, program: message.accountKeys[ix.programIdIndex] }))
+    .filter(entry => entry.program.equals(MEMO_PROGRAM))
+    .map(entry => entry.index + 1);
+}
+
+function computeBudgetInstructionIndexes(message: Message): number[] {
+  return message.compiledInstructions
+    .map((ix, index) => ({ index, program: message.accountKeys[ix.programIdIndex] }))
+    .filter(entry => entry.program.equals(COMPUTE_BUDGET_PROGRAM))
+    .map(entry => entry.index + 1);
+}
 
 export function messageWireFormat(bytes: Uint8Array): MessageWireFormat {
   if (!bytes.length) return "empty";
@@ -58,6 +73,22 @@ export function messageDifference(original: Uint8Array, returned: Uint8Array, wa
     fields.push("account keys/order");
   if (before && after && before.recentBlockhash !== after.recentBlockhash) fields.push("blockhash");
   if (before && after && before.instructions.length !== after.instructions.length) fields.push("instruction count");
+  if (before && after) {
+    const expectedMemo = memoInstructionIndexes(before);
+    const returnedMemo = memoInstructionIndexes(after);
+    const returnedBudget = computeBudgetInstructionIndexes(after);
+    if (returnedBudget.length && !computeBudgetInstructionIndexes(before).length)
+      fields.push(`wallet-injected-compute-budget-at-ix-${returnedBudget.join(",")}`);
+    if (expectedMemo.length && !returnedMemo.length) fields.push("memo-instruction-absent");
+    else if (expectedMemo.length && returnedMemo.some(ix => !expectedMemo.includes(ix)))
+      fields.push(`memo-instruction-reordered-expected-ix-${expectedMemo.join(",")}-returned-ix-${returnedMemo.join(",")}`);
+    if (after.compiledInstructions.length > before.compiledInstructions.length) {
+      for (let index = before.compiledInstructions.length; index < after.compiledInstructions.length; index++) {
+        const program = after.accountKeys[after.compiledInstructions[index].programIdIndex];
+        fields.push(`extra instruction ${index + 1} program=${program.toBase58()}`);
+      }
+    }
+  }
   before?.compiledInstructions.forEach((instruction, index) => {
     const replacement = after?.compiledInstructions[index];
     if (!replacement) return;
@@ -78,7 +109,8 @@ export function messageDifference(original: Uint8Array, returned: Uint8Array, wa
       fields.push(`returned ix ${index + 1} dataLen=${replacement.data.length}`);
     }
   });
-  const structural = ["header", "account keys/order", "instruction count", "unparseable legacy message", "wire "]
+  const structural = ["header", "account keys/order", "instruction count", "unparseable legacy message", "wire ",
+    "wallet-injected-compute-budget", "memo-instruction-absent", "extra instruction"]
     .some(token => fields.some(field => field.includes(token)));
   const first = original.findIndex((byte, index) => byte !== returned[index]);
   const offset = first < 0 ? Math.min(original.length, returned.length) : first;
@@ -96,6 +128,15 @@ export function reviewBatchMessages(transactions: Transaction[]): ReviewedBatchM
     bytes: Uint8Array.from(tx.serializeMessage()),
     blockhash: tx.recentBlockhash,
   }));
+}
+
+/** Rebuild the exact reviewed legacy message so the wallet cannot inherit mutated Transaction state. */
+export function legacyTransactionFromReviewed(reviewed: ReviewedBatchMessage): Transaction {
+  const message = Message.from(reviewed.bytes);
+  const transaction = Transaction.populate(message);
+  if (reviewed.blockhash && transaction.recentBlockhash !== reviewed.blockhash)
+    throw Error("Reviewed blockhash does not match reviewed legacy message bytes");
+  return transaction;
 }
 
 function isVersionedTransaction(value: unknown): value is VersionedTransaction {
@@ -159,7 +200,7 @@ export async function signAndVerifyTransactionsSequentially(
     throw Error("Sequential signing count differs from reviewed count");
   const signed: Transaction[] = [];
   for (let index = 0; index < transactions.length; index++) {
-    const [unsigned] = cloneUnsignedTransactions([transactions[index]]);
+    const unsigned = legacyTransactionFromReviewed(reviewed[index]);
     const returned = await signTransaction(unsigned);
     assertWalletSignedAt(returned, reviewed[index], index + 1, requiredSigner, "signTransaction-sequential");
     signed.push(returned);
