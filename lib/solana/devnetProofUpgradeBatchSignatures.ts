@@ -8,6 +8,30 @@ export type MessageWireFormat = "empty" | "legacy" | "v0" | "unknown";
 
 const MEMO_PROGRAM = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
 export const COMPUTE_BUDGET_PROGRAM = ComputeBudgetProgram.programId;
+/** Fixed Devnet probe / upgrade budget bytes reviewed before Phantom handoff (see Phantom priority-fee docs). */
+export const PHANTOM_AUTHORIZED_COMPUTE_UNIT_LIMIT = 200_000;
+export const PHANTOM_AUTHORIZED_COMPUTE_UNIT_PRICE_MICROLAMPORTS = 0;
+
+export function authorizedComputeBudgetInstructions(): TransactionInstruction[] {
+  return [
+    ComputeBudgetProgram.setComputeUnitLimit({ units: PHANTOM_AUTHORIZED_COMPUTE_UNIT_LIMIT }),
+    ComputeBudgetProgram.setComputeUnitPrice({
+      microLamports: PHANTOM_AUTHORIZED_COMPUTE_UNIT_PRICE_MICROLAMPORTS,
+    }),
+  ];
+}
+
+/** Prepend authorized ComputeBudget so Phantom skips wallet-side priority-fee injection. */
+export function legacyTransactionWithAuthorizedComputeBudget(
+  feePayer: PublicKey,
+  blockhash: string,
+  instructions: TransactionInstruction[],
+): Transaction {
+  return new Transaction({ feePayer, recentBlockhash: blockhash }).add(
+    ...authorizedComputeBudgetInstructions(),
+    ...instructions,
+  );
+}
 
 function memoInstructionIndexes(message: Message): number[] {
   return message.compiledInstructions
@@ -39,13 +63,13 @@ export function cloneUnsignedTransactions(transactions: Transaction[]): Transact
 export function buildUnsignedMemoProbe(feePayer: PublicKey, blockhash: string, count: number): Transaction[] {
   if (!Number.isSafeInteger(count) || count < 1 || count > 8) throw Error("Invalid Memo probe count");
   return Array.from({ length: count }, (_, index) =>
-    new Transaction({ feePayer, recentBlockhash: blockhash }).add(
+    legacyTransactionWithAuthorizedComputeBudget(feePayer, blockhash, [
       new TransactionInstruction({
         programId: MEMO_PROGRAM,
         keys: [],
         data: Buffer.from(`Abraxas Devnet batch-sign probe ${index + 1}/${count}; never submit`, "utf8"),
       }),
-    ));
+    ]));
 }
 
 export function messageDifference(original: Uint8Array, returned: Uint8Array, walletSurface?: string): string {

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { Connection, Keypair, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { Buffer } from "buffer";
-import { assertWalletSignedBatch, buildUnsignedMemoProbe, cloneUnsignedTransactions, reviewBatchMessages, signAndVerifyTransactionsSequentially } from "@/lib/solana/devnetProofUpgradeBatchSignatures";
+import { assertWalletSignedBatch, buildUnsignedMemoProbe, cloneUnsignedTransactions, legacyTransactionWithAuthorizedComputeBudget, reviewBatchMessages, signAndVerifyTransactionsSequentially } from "@/lib/solana/devnetProofUpgradeBatchSignatures";
 import { BEFORE_LENGTH, BEFORE_SHA256, CANDIDATE_LENGTH, CANDIDATE_SHA256, closeBuffer,
   createBuffer, DEVNET_GENESIS, enforceBudget, FOUNDER, hash, inspectBuffer, inspectCandidate, assertBatchRecovery,
   inspectProgram, LEGACY_TRANSACTION_LIMIT, MAX_ACTIONS, MAX_FEE_PER_ACTION, MAX_LAMPORTS, PROOF_PROGRAM,
@@ -42,6 +42,7 @@ type PendingAction = { action: Review["action"]; buffer: string; lastValidBlockH
 export function DevnetProofUpgradeClient() {
   const wallet = useWallet();
   const [enabled, setEnabled] = useState(false);
+  const [authorizedMaxLamports, setAuthorizedMaxLamports] = useState(0);
   const [probeEnabled, setProbeEnabled] = useState(false);
   const [probeApproval, setProbeApproval] = useState<string | null>(null);
   const [approval, setApproval] = useState<string | null>(null);
@@ -75,9 +76,13 @@ export function DevnetProofUpgradeClient() {
     if (action) try { setPendingAction(JSON.parse(action)); }
       catch { setTerminal(true); setStatus("Pending transaction record is malformed; stop and inspect RPC state"); }
     void fetch("/api/devnet-proof-upgrade/authorization", { cache: "no-store" })
-      .then(r => r.json()).then(x => { setEnabled(x.enabled === true && x.maxLamports === MAX_LAMPORTS);
+      .then(r => r.json()).then(x => {
+        const maxLamports = typeof x.maxLamports === "number" ? x.maxLamports : 0;
+        setAuthorizedMaxLamports(maxLamports);
+        setEnabled(x.enabled === true && maxLamports === MAX_LAMPORTS);
         setApproval(x.approvalReference || null); setProbeEnabled(x.probeEnabled === true);
-        setProbeApproval(x.probeApprovalReference || null); }).catch(() => { setEnabled(false); setProbeEnabled(false); });
+        setProbeApproval(x.probeApprovalReference || null);
+      }).catch(() => { setEnabled(false); setProbeEnabled(false); setAuthorizedMaxLamports(0); });
   }, []);
   useEffect(() => { setReview(null); }, [wallet.publicKey?.toBase58()]);
   useEffect(() => {
@@ -150,7 +155,7 @@ export function DevnetProofUpgradeClient() {
   async function quoteWriteBatch(buffer: PublicKey, bytes: Uint8Array, offset: number, blockhash: string) {
     const planned = writeBatch(buffer, bytes, offset);
     const transactions = planned.map(({ instruction }) =>
-      new Transaction({ feePayer: FOUNDER, recentBlockhash: blockhash }).add(instruction));
+      legacyTransactionWithAuthorizedComputeBudget(FOUNDER, blockhash, [instruction]));
     const fees = await Promise.all(transactions.map(async tx => {
       const size = tx.serialize({ requireAllSignatures: false, verifySignatures: false }).length;
       if (size > LEGACY_TRANSACTION_LIMIT) throw Error(`Buffer write exceeds legacy transaction limit: ${size}`);
@@ -280,7 +285,7 @@ export function DevnetProofUpgradeClient() {
         } else instructions = [closeBuffer(buffer)];
       }
       const { blockhash } = await RPC.getLatestBlockhash("finalized");
-      const tx = new Transaction({ feePayer: FOUNDER, recentBlockhash: blockhash }).add(...instructions);
+      const tx = legacyTransactionWithAuthorizedComputeBudget(FOUNDER, blockhash, instructions);
       const fee = (await RPC.getFeeForMessage(tx.compileMessage(), "finalized")).value;
       if (fee === null) throw Error("Cannot quote finalized transaction fee");
       const balance = await RPC.getBalance(FOUNDER, "finalized");
@@ -360,7 +365,7 @@ export function DevnetProofUpgradeClient() {
         } else instructions = [closeBuffer(buffer)];
       }
       const { blockhash, lastValidBlockHeight } = await RPC.getLatestBlockhash("finalized");
-      const tx = new Transaction({ feePayer: FOUNDER, recentBlockhash: blockhash }).add(...instructions);
+      const tx = legacyTransactionWithAuthorizedComputeBudget(FOUNDER, blockhash, instructions);
       const fee = (await RPC.getFeeForMessage(tx.compileMessage(), "finalized")).value;
       if (fee === null || fee > approved.fee) throw Error("Fee quote changed; review again");
       const balance = await RPC.getBalance(FOUNDER, "finalized");
@@ -542,7 +547,7 @@ export function DevnetProofUpgradeClient() {
   return <main style={{ maxWidth: 850, margin: "3rem auto", padding: "1rem" }}>
     <h1>Proof Continuity Devnet upgrade</h1>
     <p>Founder wallet: {FOUNDER.toBase58()} · Program: {PROOF_PROGRAM.toBase58()}</p>
-    <p>Execution: {enabled ? "separately authorized Devnet Preview" : "disabled"} · Ceiling: {MAX_LAMPORTS} lamports</p>
+    <p>Execution: {enabled ? "separately authorized Devnet Preview" : "disabled"} · Ceiling: {authorizedMaxLamports} lamports{enabled ? " (2.5 SOL authorized)" : " (execution gate off)"}</p>
     {approval && <p>Approval: <a href={approval}>Founder authorization</a></p>}
     <p>Signing probes: {probeEnabled ? "separately authorized, signing only" : "disabled"}. Batch and sequential memo probes are separate actions; neither submits transactions or enables upgrade execution.</p>
     {probeApproval && <p>Probe approval: <a href={probeApproval}>Founder authorization</a></p>}

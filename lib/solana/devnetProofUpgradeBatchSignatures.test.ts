@@ -35,10 +35,12 @@ describe("founder batch-sign verification", () => {
       expect(transaction.compileMessage().header.numRequiredSignatures).toBe(1);
       expect(transaction.feePayer?.equals(founder.publicKey)).toBe(true);
       expect(transaction.recentBlockhash).toBe(blockhash);
-      expect(transaction.instructions).toHaveLength(1);
-      expect(transaction.instructions[0].programId.equals(memo)).toBe(true);
-      expect(transaction.instructions[0].keys).toHaveLength(0);
-      expect(transaction.instructions[0].data.toString()).toBe(`Abraxas Devnet batch-sign probe ${index + 1}/8; never submit`);
+      expect(transaction.instructions).toHaveLength(3);
+      expect(transaction.instructions[0].programId.equals(COMPUTE_BUDGET_PROGRAM)).toBe(true);
+      expect(transaction.instructions[1].programId.equals(COMPUTE_BUDGET_PROGRAM)).toBe(true);
+      expect(transaction.instructions[2].programId.equals(memo)).toBe(true);
+      expect(transaction.instructions[2].keys).toHaveLength(0);
+      expect(transaction.instructions[2].data.toString()).toBe(`Abraxas Devnet batch-sign probe ${index + 1}/8; never submit`);
       const decoded = Transaction.from(transaction.serialize({ requireAllSignatures: false, verifySignatures: false }));
       expect(Buffer.from(decoded.serializeMessage()).equals(original)).toBe(true);
     }
@@ -49,9 +51,9 @@ describe("founder batch-sign verification", () => {
   it("rejects a modified exact probe message even when the wallet validly signs that modification", () => {
     const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 8);
     const reviewed = reviewBatchMessages(transactions);
-    transactions[0].instructions[0].data = Buffer.from("changed memo", "utf8");
+    transactions[0].instructions[2].data = Buffer.from("changed memo", "utf8");
     transactions.forEach(tx => tx.partialSign(founder));
-    expect(() => assertWalletSignedBatch(transactions, reviewed, founder.publicKey)).toThrow("instruction 1 data");
+    expect(() => assertWalletSignedBatch(transactions, reviewed, founder.publicKey)).toThrow("instruction 3 data");
   });
   it("accepts eight exact messages signed in place by the founder", () => {
     const transactions = batch();
@@ -113,9 +115,9 @@ describe("founder batch-sign verification", () => {
     const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 2);
     const reviewed = reviewBatchMessages(transactions);
     const clones = cloneUnsignedTransactions(transactions);
-    transactions[0].instructions[0].data = Buffer.from("mutated after review", "utf8");
+    transactions[0].instructions[2].data = Buffer.from("mutated after review", "utf8");
     expect(Buffer.from(clones[0].serializeMessage()).equals(Buffer.from(reviewed[0].bytes))).toBe(true);
-    expect(clones[0].instructions[0].data.toString()).not.toBe("mutated after review");
+    expect(clones[0].instructions[2].data.toString()).not.toBe("mutated after review");
   });
 
   it("signs each transaction separately without changing the combined review contract", async () => {
@@ -167,7 +169,8 @@ describe("founder batch-sign verification", () => {
     expect(diff).toContain("instruction 1 program");
     expect(diff).toContain("instruction 1 data");
     expect(diff).toContain(SystemProgram.programId.toBase58());
-    expect(diff).toContain(`expected ix 1 program=${memo.toBase58()}`);
+    expect(diff).toContain("memo-instruction-absent");
+    expect(diff).toContain(`expected ix 1 program=${COMPUTE_BUDGET_PROGRAM.toBase58()}`);
     expect(diff).toContain("walletSurface=signAllTransactions-batch-may-recompile");
   });
 
@@ -188,11 +191,11 @@ describe("founder batch-sign verification", () => {
   it("ignores mutated transaction handles when sequential signing rebuilds from reviewed bytes", async () => {
     const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 3);
     const reviewed = reviewBatchMessages(transactions);
-    transactions[2].instructions[0].data = Buffer.from("must not reach wallet", "utf8");
+    transactions[2].instructions[2].data = Buffer.from("must not reach wallet", "utf8");
     let calls = 0;
     const signed = await signAndVerifyTransactionsSequentially(async tx => {
       calls += 1;
-      expect(tx.instructions[0].data.toString()).not.toBe("must not reach wallet");
+      expect(tx.instructions[2].data.toString()).not.toBe("must not reach wallet");
       tx.partialSign(founder);
       return tx;
     }, transactions, reviewed, founder.publicKey);
@@ -206,7 +209,7 @@ describe("founder batch-sign verification", () => {
     let calls = 0;
     await expect(signAndVerifyTransactionsSequentially(async tx => {
       calls += 1;
-      if (calls === 2) tx.instructions[0].data = Buffer.from("wallet-side change", "utf8");
+      if (calls === 2) tx.instructions[2].data = Buffer.from("wallet-side change", "utf8");
       tx.partialSign(founder);
       return tx;
     }, transactions, reviewed, founder.publicKey)).rejects.toThrow("transaction message at 2");
@@ -216,14 +219,24 @@ describe("founder batch-sign verification", () => {
   it("tags sequential message mismatches with the sequential wallet surface", () => {
     const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 1);
     const reviewed = reviewBatchMessages(transactions);
-    transactions[0].instructions[0].data = Buffer.from("tampered", "utf8");
+    transactions[0].instructions[2].data = Buffer.from("tampered", "utf8");
     transactions[0].partialSign(founder);
     expect(() => assertWalletSignedAt(transactions[0], reviewed[0], 1, founder.publicKey, "signTransaction-sequential"))
       .toThrow("walletSurface=signTransaction-sequential");
   });
 
-  it("reports wallet-injected ComputeBudget and absent memo without accepting the mutation", () => {
+  it("builds memo probes with authorized ComputeBudget before review", () => {
     const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 1);
+    const reviewed = reviewBatchMessages(transactions);
+  const exact = Transaction.from(transactions[0].serialize({ requireAllSignatures: false, verifySignatures: false }));
+  exact.partialSign(founder);
+    expect(() => assertWalletSignedAt(exact, reviewed[0], 1, founder.publicKey, "signTransaction-sequential")).not.toThrow();
+    const diff = messageDifference(reviewed[0].bytes, exact.serializeMessage());
+    expect(diff).not.toContain("wallet-injected-compute-budget");
+  });
+
+  it("reports wallet-injected ComputeBudget on memo-only messages without accepting the mutation", () => {
+    const transactions = batch();
     const reviewed = reviewBatchMessages(transactions);
     const replacement = new Transaction({ feePayer: founder.publicKey, recentBlockhash: blockhash })
       .add(ComputeBudgetProgram.setComputeUnitLimit(200_000));
@@ -237,26 +250,24 @@ describe("founder batch-sign verification", () => {
     expect(() => assertWalletSignedAt(replacement, reviewed[0], 1, founder.publicKey, "signTransaction-sequential")).toThrow("transaction message at 1");
   });
 
-  it("detects prepended ComputeBudget while memo survives at a later index", () => {
+  it("detects extra wallet ComputeBudget while authorized memo survives at a later index", () => {
     const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 1);
     const reviewed = reviewBatchMessages(transactions);
-    const prepended = new Transaction({ feePayer: founder.publicKey, recentBlockhash: blockhash })
-      .add(ComputeBudgetProgram.setComputeUnitLimit(200_000))
-      .add(transactions[0].instructions[0]);
-    const diff = messageDifference(reviewed[0].bytes, prepended.serializeMessage());
+    const extraBudget = new Transaction({ feePayer: founder.publicKey, recentBlockhash: blockhash })
+      .add(ComputeBudgetProgram.setComputeUnitLimit(400_000))
+      .add(...transactions[0].instructions);
+    const diff = messageDifference(reviewed[0].bytes, extraBudget.serializeMessage());
     expect(diff).toContain("instruction count");
-    expect(diff).toContain("wallet-injected-compute-budget-at-ix-1");
-    expect(diff).toContain(`memo-instruction-reordered-expected-ix-1-returned-ix-2`);
-    expect(diff).toContain(`extra instruction 2 program=${memo.toBase58()}`);
+    expect(diff).toContain(`memo-instruction-reordered-expected-ix-3-returned-ix-4`);
   });
 
   it("rebuilds each sequential signing request from reviewed legacy message bytes", () => {
     const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 2);
     const reviewed = reviewBatchMessages(transactions);
-    transactions[1].instructions[0].data = Buffer.from("stale mutable state", "utf8");
+    transactions[1].instructions[2].data = Buffer.from("stale mutable state", "utf8");
     const rebuilt = legacyTransactionFromReviewed(reviewed[1]);
     expect(Buffer.from(rebuilt.serializeMessage()).equals(Buffer.from(reviewed[1].bytes))).toBe(true);
-    expect(rebuilt.instructions[0].data.toString()).toContain("batch-sign probe 2/2");
+    expect(rebuilt.instructions[2].data.toString()).toContain("batch-sign probe 2/2");
   });
 
   it("rejects a valid signature when only the blockhash changes", () => {
