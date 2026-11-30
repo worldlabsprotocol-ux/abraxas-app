@@ -1,11 +1,25 @@
-import { Message, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
+import { Message, PublicKey, Transaction, TransactionInstruction, VersionedTransaction } from "@solana/web3.js";
 import { Buffer } from "buffer";
 import { sha256 } from "@noble/hashes/sha256";
 import nacl from "tweetnacl";
 
 export type ReviewedBatchMessage = { bytes: Uint8Array; blockhash: string | undefined };
+export type MessageWireFormat = "empty" | "legacy" | "v0" | "unknown";
 
 const MEMO_PROGRAM = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
+
+export function messageWireFormat(bytes: Uint8Array): MessageWireFormat {
+  if (!bytes.length) return "empty";
+  if (bytes[0] === 0x80) return "v0";
+  if (bytes[0] <= 127) return "legacy";
+  return "unknown";
+}
+
+/** Deserialize unsigned legacy bytes so wallet adapters cannot mutate shared Transaction state. */
+export function cloneUnsignedTransactions(transactions: Transaction[]): Transaction[] {
+  return transactions.map(tx =>
+    Transaction.from(tx.serialize({ requireAllSignatures: false, verifySignatures: false })));
+}
 
 export function buildUnsignedMemoProbe(feePayer: PublicKey, blockhash: string, count: number): Transaction[] {
   if (!Number.isSafeInteger(count) || count < 1 || count > 8) throw Error("Invalid Memo probe count");
@@ -19,8 +33,12 @@ export function buildUnsignedMemoProbe(feePayer: PublicKey, blockhash: string, c
     ));
 }
 
-function messageDifference(original: Uint8Array, returned: Uint8Array): string {
+export function messageDifference(original: Uint8Array, returned: Uint8Array): string {
   const fields: string[] = [];
+  const beforeFormat = messageWireFormat(original);
+  const afterFormat = messageWireFormat(returned);
+  if (beforeFormat !== afterFormat) fields.push(`wire ${beforeFormat}->${afterFormat}`);
+  else if (beforeFormat !== "legacy") fields.push(`wire ${beforeFormat}`);
   let before: Message | undefined;
   let after: Message | undefined;
   try {
@@ -46,26 +64,53 @@ function messageDifference(original: Uint8Array, returned: Uint8Array): string {
     const originalProgram = before?.accountKeys[instruction.programIdIndex];
     const returnedProgram = after?.accountKeys[replacement.programIdIndex];
     if (instruction.programIdIndex !== replacement.programIdIndex ||
-        !originalProgram || !returnedProgram || !originalProgram.equals(returnedProgram))
+        !originalProgram || !returnedProgram || !originalProgram.equals(returnedProgram)) {
       fields.push(`instruction ${index + 1} program`);
+      if (returnedProgram) fields.push(`returned ix ${index + 1} program=${returnedProgram.toBase58()}`);
+      if (originalProgram) fields.push(`expected ix ${index + 1} program=${originalProgram.toBase58()}`);
+    }
     if (instruction.accountKeyIndexes.length !== replacement.accountKeyIndexes.length ||
         instruction.accountKeyIndexes.some((key, keyIndex) => key !== replacement.accountKeyIndexes[keyIndex]))
       fields.push(`instruction ${index + 1} account indices`);
-    if (!same(instruction.data, replacement.data)) fields.push(`instruction ${index + 1} data`);
+    if (!same(instruction.data, replacement.data)) {
+      fields.push(`instruction ${index + 1} data`);
+      fields.push(`expected ix ${index + 1} dataLen=${instruction.data.length}`);
+      fields.push(`returned ix ${index + 1} dataLen=${replacement.data.length}`);
+    }
   });
+  const structural = ["header", "account keys/order", "instruction count", "unparseable legacy message", "wire "]
+    .some(token => fields.some(field => field.includes(token)));
   const first = original.findIndex((byte, index) => byte !== returned[index]);
   const offset = first < 0 ? Math.min(original.length, returned.length) : first;
   const digest = (bytes: Uint8Array) => Buffer.from(sha256(bytes)).toString("hex");
-  return `fields=${fields.join(", ") || "encoding"}; lengths=${original.length}/${returned.length}; first differing byte=${offset}; SHA-256=${digest(original)}/${digest(returned)}`;
+  const hint = structural
+    ? "; walletSurface=signAllTransactions-batch-may-recompile"
+    : "";
+  return `fields=${fields.join(", ") || "encoding"}; lengths=${original.length}/${returned.length}; first differing byte=${offset}; SHA-256=${digest(original)}/${digest(returned)}${hint}`;
 }
 
 // Snapshot messages before calling the adapter: some adapters return the same
-// mutable Transaction instances that they were passed.
+// mutable Transaction instances that they were passed. Pass cloneUnsignedTransactions()
+// first so Phantom only sees detached legacy transactions.
 export function reviewBatchMessages(transactions: Transaction[]): ReviewedBatchMessage[] {
   return transactions.map(tx => ({
     bytes: Uint8Array.from(tx.serializeMessage()),
     blockhash: tx.recentBlockhash,
   }));
+}
+
+function isVersionedTransaction(value: unknown): value is VersionedTransaction {
+  return value instanceof VersionedTransaction;
+}
+
+export async function signTransactionsExactly(
+  signTransaction: (transaction: Transaction) => Promise<Transaction>,
+  transactions: Transaction[],
+): Promise<Transaction[]> {
+  const cloned = cloneUnsignedTransactions(transactions);
+  const signed: Transaction[] = [];
+  for (const transaction of cloned) signed.push(await signTransaction(transaction));
+  return signed;
 }
 
 export function assertWalletSignedBatch(
@@ -77,6 +122,8 @@ export function assertWalletSignedBatch(
     throw Error("Wallet batch count differs from reviewed count");
   for (let index = 0; index < reviewed.length; index++) {
     const tx = signed[index];
+    if (isVersionedTransaction(tx))
+      throw Error(`Wallet returned a versioned transaction at ${index + 1}; upgrade batches require legacy bytes`);
     if (!(tx instanceof Transaction))
       throw Error(`Wallet returned an unexpected transaction representation at ${index + 1}`);
     let message: Uint8Array;

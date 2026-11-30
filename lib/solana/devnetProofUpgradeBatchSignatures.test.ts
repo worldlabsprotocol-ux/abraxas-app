@@ -1,7 +1,15 @@
 import { Buffer } from "buffer";
-import { Keypair, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
+import { Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction, VersionedTransaction, TransactionMessage } from "@solana/web3.js";
 import { describe, expect, it } from "vitest";
-import { assertWalletSignedBatch, buildUnsignedMemoProbe, reviewBatchMessages } from "./devnetProofUpgradeBatchSignatures";
+import {
+  assertWalletSignedBatch,
+  buildUnsignedMemoProbe,
+  cloneUnsignedTransactions,
+  messageDifference,
+  messageWireFormat,
+  reviewBatchMessages,
+  signTransactionsExactly,
+} from "./devnetProofUpgradeBatchSignatures";
 
 const memo = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
 const founder = Keypair.generate();
@@ -70,7 +78,7 @@ describe("founder batch-sign verification", () => {
     second[0].instructions[0].data = Buffer.from("tampered");
     second.forEach(tx => tx.partialSign(founder));
     expect(() => assertWalletSignedBatch(second, secondReview, founder.publicKey))
-      .toThrow(/fields=instruction 1 data; lengths=\d+\/\d+; first differing byte=\d+; SHA-256=[a-f0-9]{64}\/[a-f0-9]{64}/);
+      .toThrow(/fields=instruction 1 data, expected ix 1 dataLen=\d+, returned ix 1 dataLen=\d+; lengths=\d+\/\d+; first differing byte=\d+; SHA-256=[a-f0-9]{64}\/[a-f0-9]{64}/);
   });
 
   it("distinguishes added instructions and account-key changes without accepting them", () => {
@@ -95,6 +103,68 @@ describe("founder batch-sign verification", () => {
       return Transaction.from(tx.serialize());
     });
     expect(() => assertWalletSignedBatch(reconstructed, reviewed, founder.publicKey)).not.toThrow();
+  });
+
+  it("clones unsigned transactions so later instruction edits do not change reviewed bytes", () => {
+    const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 2);
+    const reviewed = reviewBatchMessages(transactions);
+    const clones = cloneUnsignedTransactions(transactions);
+    transactions[0].instructions[0].data = Buffer.from("mutated after review", "utf8");
+    expect(Buffer.from(clones[0].serializeMessage()).equals(Buffer.from(reviewed[0].bytes))).toBe(true);
+    expect(clones[0].instructions[0].data.toString()).not.toBe("mutated after review");
+  });
+
+  it("signs each transaction separately without changing the combined review contract", async () => {
+    const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 3);
+    const reviewed = reviewBatchMessages(transactions);
+    const signed = await signTransactionsExactly(async tx => {
+      tx.partialSign(founder);
+      return tx;
+    }, transactions);
+    expect(() => assertWalletSignedBatch(signed, reviewed, founder.publicKey)).not.toThrow();
+  });
+
+  it("rejects versioned wallet results before legacy message comparison", () => {
+    const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 1);
+    const reviewed = reviewBatchMessages(transactions);
+    const message = new TransactionMessage({
+      payerKey: founder.publicKey,
+      recentBlockhash: blockhash,
+      instructions: [{ programId: memo, keys: [], data: Buffer.from("v0 probe") }],
+    }).compileToV0Message();
+    expect(() => assertWalletSignedBatch([new VersionedTransaction(message)], reviewed, founder.publicKey))
+      .toThrow("versioned transaction");
+  });
+
+  it("reports versioned returned bytes and wallet batch hints without leaking memo text", () => {
+    const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 1);
+    const reviewed = reviewBatchMessages(transactions);
+    const message = new TransactionMessage({
+      payerKey: founder.publicKey,
+      recentBlockhash: blockhash,
+      instructions: [{ programId: memo, keys: [], data: Buffer.from("v0 probe") }],
+    }).compileToV0Message();
+    const versioned = new VersionedTransaction(message).message.serialize();
+    expect(messageWireFormat(versioned)).toBe("v0");
+    const diff = messageDifference(reviewed[0].bytes, versioned);
+    expect(diff).toContain("wire legacy->v0");
+    expect(diff).toContain("walletSurface=signAllTransactions-batch-may-recompile");
+    expect(diff).not.toContain("never submit");
+  });
+
+  it("flags phantom-style batch recompilation with structural field categories", () => {
+    const transactions = buildUnsignedMemoProbe(founder.publicKey, blockhash, 1);
+    const reviewed = reviewBatchMessages(transactions);
+    const replacement = new Transaction({ feePayer: founder.publicKey, recentBlockhash: blockhash })
+      .add(SystemProgram.transfer({ fromPubkey: founder.publicKey, toPubkey: founder.publicKey, lamports: 1 }));
+    replacement.partialSign(founder);
+    const diff = messageDifference(reviewed[0].bytes, replacement.serializeMessage());
+    expect(diff).toContain("account keys/order");
+    expect(diff).toContain("instruction 1 program");
+    expect(diff).toContain("instruction 1 data");
+    expect(diff).toContain(SystemProgram.programId.toBase58());
+    expect(diff).toContain(`expected ix 1 program=${memo.toBase58()}`);
+    expect(diff).toContain("walletSurface=signAllTransactions-batch-may-recompile");
   });
 
   it("distinguishes missing and invalid founder signatures without accepting either", () => {

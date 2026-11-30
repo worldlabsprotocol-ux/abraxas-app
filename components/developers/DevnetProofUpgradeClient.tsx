@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { Connection, Keypair, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { Buffer } from "buffer";
-import { assertWalletSignedBatch, buildUnsignedMemoProbe, reviewBatchMessages } from "@/lib/solana/devnetProofUpgradeBatchSignatures";
+import { assertWalletSignedBatch, buildUnsignedMemoProbe, cloneUnsignedTransactions, reviewBatchMessages } from "@/lib/solana/devnetProofUpgradeBatchSignatures";
 import { BEFORE_LENGTH, BEFORE_SHA256, CANDIDATE_LENGTH, CANDIDATE_SHA256, closeBuffer,
   createBuffer, DEVNET_GENESIS, enforceBudget, FOUNDER, hash, inspectBuffer, inspectCandidate, assertBatchRecovery,
   inspectProgram, LEGACY_TRANSACTION_LIMIT, MAX_ACTIONS, MAX_FEE_PER_ACTION, MAX_LAMPORTS, PROOF_PROGRAM,
@@ -442,8 +442,9 @@ export function DevnetProofUpgradeClient() {
         if (balance < quote.fee + 50_000_000) throw Error("Insufficient Devnet SOL including safety reserve");
         // Every returned transaction must be byte-for-byte the reviewed message, signed
         // by the founder. No transaction is submitted until the entire batch passes.
-        const reviewedMessages = reviewBatchMessages(quote.transactions);
-        const signed = await signAllTransactions(quote.transactions);
+        const walletTransactions = cloneUnsignedTransactions(quote.transactions);
+        const reviewedMessages = reviewBatchMessages(walletTransactions);
+        const signed = await signAllTransactions(walletTransactions);
         assertWalletSignedBatch(signed, reviewedMessages, FOUNDER);
         const pending: PendingAction = { action: "batch", buffer: buffer.toBase58(),
           lastValidBlockHeight, offset: state.nextOffset, endOffset };
@@ -488,7 +489,8 @@ export function DevnetProofUpgradeClient() {
     if (prepared.genesis !== DEVNET_GENESIS || typeof prepared.blockhash !== "string" ||
         !Number.isSafeInteger(prepared.lastValidBlockHeight))
       throw Error("Invalid Devnet RPC preparation; Phantom was not opened.");
-    const transactions = buildUnsignedMemoProbe(FOUNDER, prepared.blockhash, WRITE_BATCH);
+    const transactions = cloneUnsignedTransactions(
+      buildUnsignedMemoProbe(FOUNDER, prepared.blockhash, WRITE_BATCH));
     const reviewedMessages = reviewBatchMessages(transactions);
     return { transactions, reviewedMessages };
   }
