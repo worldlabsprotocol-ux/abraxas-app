@@ -43,8 +43,10 @@ export function DevnetProofUpgradeClient() {
   const wallet = useWallet();
   const [enabled, setEnabled] = useState(false);
   const [authorizedMaxLamports, setAuthorizedMaxLamports] = useState(0);
-  const [probeEnabled, setProbeEnabled] = useState(false);
-  const [probeApproval, setProbeApproval] = useState<string | null>(null);
+  const [batchProbeEnabled, setBatchProbeEnabled] = useState(false);
+  const [batchProbeApproval, setBatchProbeApproval] = useState<string | null>(null);
+  const [sequentialProbeEnabled, setSequentialProbeEnabled] = useState(false);
+  const [sequentialProbeApproval, setSequentialProbeApproval] = useState<string | null>(null);
   const [approval, setApproval] = useState<string | null>(null);
   const [candidate, setCandidate] = useState<Uint8Array | null>(null);
   const [candidateReady, setCandidateReady] = useState(false);
@@ -80,9 +82,12 @@ export function DevnetProofUpgradeClient() {
         const maxLamports = typeof x.maxLamports === "number" ? x.maxLamports : 0;
         setAuthorizedMaxLamports(maxLamports);
         setEnabled(x.enabled === true && maxLamports === MAX_LAMPORTS);
-        setApproval(x.approvalReference || null); setProbeEnabled(x.probeEnabled === true);
-        setProbeApproval(x.probeApprovalReference || null);
-      }).catch(() => { setEnabled(false); setProbeEnabled(false); setAuthorizedMaxLamports(0); });
+        setApproval(x.approvalReference || null);
+        setBatchProbeEnabled(x.batchProbeEnabled === true);
+        setBatchProbeApproval(x.batchProbeApprovalReference || null);
+        setSequentialProbeEnabled(x.sequentialProbeEnabled === true);
+        setSequentialProbeApproval(x.sequentialProbeApprovalReference || null);
+      }).catch(() => { setEnabled(false); setBatchProbeEnabled(false); setSequentialProbeEnabled(false); setAuthorizedMaxLamports(0); });
   }, []);
   useEffect(() => { setReview(null); }, [wallet.publicKey?.toBase58()]);
   useEffect(() => {
@@ -512,7 +517,7 @@ export function DevnetProofUpgradeClient() {
   }
 
   async function testBatchSigningOnly() {
-    if (!probeEnabled || !wallet.publicKey?.equals(FOUNDER) || !wallet.signAllTransactions ||
+    if (!batchProbeEnabled || !wallet.publicKey?.equals(FOUNDER) || !wallet.signAllTransactions ||
         busy || probeInFlight.current) return;
     probeInFlight.current = true;
     setBusy(true);
@@ -528,7 +533,7 @@ export function DevnetProofUpgradeClient() {
   }
 
   async function testSequentialSigningOnly() {
-    if (!probeEnabled || !wallet.publicKey?.equals(FOUNDER) || !wallet.signTransaction ||
+    if (!sequentialProbeEnabled || !wallet.publicKey?.equals(FOUNDER) || !wallet.signTransaction ||
         busy || probeInFlight.current) return;
     const signTransaction = wallet.signTransaction;
     probeInFlight.current = true;
@@ -549,8 +554,8 @@ export function DevnetProofUpgradeClient() {
     <p>Founder wallet: {FOUNDER.toBase58()} · Program: {PROOF_PROGRAM.toBase58()}</p>
     <p>Execution: {enabled ? "separately authorized Devnet Preview" : "disabled"} · Ceiling: {authorizedMaxLamports} lamports{enabled ? " (2.5 SOL authorized)" : " (execution gate off)"}</p>
     {approval && <p>Approval: <a href={approval}>Founder authorization</a></p>}
-    <p>Signing probes: {probeEnabled ? "separately authorized, signing only" : "disabled"}. Batch and sequential memo probes are separate actions; neither submits transactions or enables upgrade execution.</p>
-    {probeApproval && <p>Probe approval: <a href={probeApproval}>Founder authorization</a></p>}
+    <p>Signing probes: batch={batchProbeEnabled ? "authorized" : "disabled"}, sequential={sequentialProbeEnabled ? "authorized" : "disabled"}. Batch and sequential memo probes are separate actions; neither submits transactions or enables upgrade execution.</p>
+    {(batchProbeApproval || sequentialProbeApproval) && <p>Probe approvals: {batchProbeApproval && <a href={batchProbeApproval}>batch authorization</a>}{batchProbeApproval && sequentialProbeApproval && ", "}{sequentialProbeApproval && <a href={sequentialProbeApproval}>sequential authorization</a>}</p>}
     <p>Current: {BEFORE_SHA256} · Candidate: {CANDIDATE_SHA256}</p>
     <p>Review the exact {CANDIDATE_LENGTH}-byte CI ELF. The founder upgrade authority remains in Phantom. A one-time buffer address key exists only in this tab until initialization; the buffer authority is the founder wallet. Bounded batches may group {WRITE_BATCH} independently verified writes per Phantom request. Buffer creation, final upgrade and any pre-upgrade close remain separate approvals.</p>
     <input type="file" accept=".so" onChange={e => void selectElf(e.target.files?.[0])} />
@@ -561,9 +566,9 @@ export function DevnetProofUpgradeClient() {
     </button>
     {!wallet.connected && <button onClick={connectPhantom}>Connect Phantom</button>}
     {wallet.connected && <button onClick={() => void wallet.disconnect()}>Disconnect wallet</button>}
-    <button disabled={!probeEnabled || !wallet.publicKey?.equals(FOUNDER) || !wallet.signAllTransactions || busy}
+    <button disabled={!batchProbeEnabled || !wallet.publicKey?.equals(FOUNDER) || !wallet.signAllTransactions || busy}
       onClick={() => void testBatchSigningOnly()}>Test {WRITE_BATCH}-transaction Phantom batch signing only — no submission</button>
-    <button disabled={!probeEnabled || !wallet.publicKey?.equals(FOUNDER) || !wallet.signTransaction || busy}
+    <button disabled={!sequentialProbeEnabled || !wallet.publicKey?.equals(FOUNDER) || !wallet.signTransaction || busy}
       onClick={() => void testSequentialSigningOnly()}>Test {WRITE_BATCH} sequential Phantom signTransaction memo probe — no submission</button>
     {progress && <p>Buffer: {progress.buffer} · Finalized actions: {progress.signatures.length}. Refresh resumes only from finalized RPC state.</p>}
     {terminal && <p>This approved upgrade attempt is complete or closed. A new attempt requires a separately authorized recovery procedure.</p>}
