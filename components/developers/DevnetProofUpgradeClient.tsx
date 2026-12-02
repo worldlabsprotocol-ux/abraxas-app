@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { Connection, Keypair, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { Buffer } from "buffer";
-import { assertWalletSignedBatch, buildUnsignedMemoProbe, cloneUnsignedTransactions, legacyTransactionWithAuthorizedComputeBudget, reviewBatchMessages, signAndVerifyTransactionsSequentially } from "@/lib/solana/devnetProofUpgradeBatchSignatures";
+import { assertWalletSignedBatch, assertWalletSignedAt, buildUnsignedMemoProbe, cloneUnsignedTransactions, legacyTransactionWithAuthorizedComputeBudget, reviewBatchMessages, ReviewedBatchMessage, signAndVerifyTransactionsSequentially } from "@/lib/solana/devnetProofUpgradeBatchSignatures";
 import { BEFORE_LENGTH, BEFORE_SHA256, CANDIDATE_LENGTH, CANDIDATE_SHA256, closeBuffer,
   createBuffer, DEVNET_GENESIS, enforceBudget, FOUNDER, hash, inspectBuffer, inspectCandidate, assertBatchRecovery,
   inspectProgram, LEGACY_TRANSACTION_LIMIT, MAX_ACTIONS, MAX_FEE_PER_ACTION, MAX_LAMPORTS, PROOF_PROGRAM,
@@ -381,7 +381,10 @@ export function DevnetProofUpgradeClient() {
         throw Error("Conservative on-chain action-count budget exhausted");
       enforceBudget(progress ? progress.initialBalance - balance : 0, approved.debit, fee);
       if (signer) tx.partialSign(signer);
+      // Snapshot reviewed transaction bytes before Phantom handoff: reject any returned byte mismatch.
+      const reviewedMessage: ReviewedBatchMessage = { bytes: Uint8Array.from(tx.serializeMessage()), blockhash: tx.recentBlockhash };
       const signed = await signTransaction(tx);
+      assertWalletSignedAt(signed, reviewedMessage, 1, FOUNDER, "signTransaction-single");
       if (!signed.verifySignatures()) throw Error("Founder's or buffer's signature missing");
       if (signer) { localStorage.setItem(PENDING_BUFFER, JSON.stringify({ address: signer.publicKey.toBase58(), lastValidBlockHeight }));
         setRecoveryBuffer(signer.publicKey.toBase58()); }

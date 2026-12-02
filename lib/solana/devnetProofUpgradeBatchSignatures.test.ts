@@ -298,4 +298,57 @@ describe("founder batch-sign verification", () => {
     transactions[0].signatures[0].signature = Buffer.alloc(64);
     expect(() => assertWalletSignedBatch(transactions, reviewed, founder.publicKey)).toThrow("invalid");
   });
+
+  describe("single-transaction reviewed-byte verification for signReviewed()", () => {
+    it("snapshots reviewed message bytes before single-transaction signing and rejects any returned byte mismatch", () => {
+      const transaction = new Transaction({ feePayer: founder.publicKey, recentBlockhash: blockhash })
+        .add(new TransactionInstruction({ programId: memo, keys: [], data: Buffer.from("upgrade action") }));
+      const reviewed = { bytes: Uint8Array.from(transaction.serializeMessage()), blockhash };
+      transaction.partialSign(founder);
+      expect(() => assertWalletSignedAt(transaction, reviewed, 1, founder.publicKey, "signTransaction-single")).not.toThrow();
+    });
+
+    it("detects when a single-transaction wallet changes instruction data", () => {
+      const transaction = new Transaction({ feePayer: founder.publicKey, recentBlockhash: blockhash })
+        .add(new TransactionInstruction({ programId: memo, keys: [], data: Buffer.from("original action") }));
+      const reviewed = { bytes: Uint8Array.from(transaction.serializeMessage()), blockhash };
+      transaction.instructions[0].data = Buffer.from("mutated action");
+      transaction.partialSign(founder);
+      expect(() => assertWalletSignedAt(transaction, reviewed, 1, founder.publicKey, "signTransaction-single"))
+        .toThrow(/instruction 1 data/);
+    });
+
+    it("rejects single-transaction wallet-side blockhash mutation with proof of valid signature over original message", () => {
+      const transaction = new Transaction({ feePayer: founder.publicKey, recentBlockhash: blockhash })
+        .add(new TransactionInstruction({ programId: memo, keys: [], data: Buffer.from("action") }));
+      const reviewed = { bytes: Uint8Array.from(transaction.serializeMessage()), blockhash };
+      transaction.partialSign(founder);
+      const signed = Transaction.from(transaction.serialize());
+      signed.recentBlockhash = Keypair.generate().publicKey.toBase58();
+      expect(() => assertWalletSignedAt(signed, reviewed, 1, founder.publicKey, "signTransaction-single"))
+        .toThrow("blockhash");
+    });
+
+    it("surfaces the wallet surface name (signTransaction-single) in error messages for diagnostics", () => {
+      const transaction = new Transaction({ feePayer: founder.publicKey, recentBlockhash: blockhash })
+        .add(new TransactionInstruction({ programId: memo, keys: [], data: Buffer.from("action") }));
+      const reviewed = { bytes: Uint8Array.from(transaction.serializeMessage()), blockhash };
+      transaction.instructions[0].data = Buffer.from("changed");
+      transaction.partialSign(founder);
+      const error = () => assertWalletSignedAt(transaction, reviewed, 1, founder.publicKey, "signTransaction-single");
+      expect(error).toThrow("walletSurface=signTransaction-single");
+    });
+
+    it("requires exact Ed25519 signature verification over reviewed message bytes, not modified bytes", () => {
+      const transaction = new Transaction({ feePayer: founder.publicKey, recentBlockhash: blockhash })
+        .add(new TransactionInstruction({ programId: memo, keys: [], data: Buffer.from("action") }));
+      const reviewed = { bytes: Uint8Array.from(transaction.serializeMessage()), blockhash };
+      transaction.partialSign(founder);
+      const signed = transaction;
+      const reviewedModified = { ...reviewed, bytes: Uint8Array.from(Buffer.from("modified")) };
+      expect(() => assertWalletSignedAt(signed, reviewedModified, 1, founder.publicKey, "signTransaction-single"))
+        .toThrow("transaction message at 1");
+    });
+  });
 });
+
