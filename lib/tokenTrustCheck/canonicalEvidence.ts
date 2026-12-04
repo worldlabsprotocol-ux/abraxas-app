@@ -2,7 +2,7 @@
  * Canonical Evidence Representation and Hashing
  *
  * Produces deterministic, cryptographically-bound evidence for token assessments.
- * Compatible with Abraxas EvidenceCommitmentV1 format for independent verification.
+ * This commitment supports unsigned evidence integrity checks.
  */
 
 import { createHash } from "node:crypto";
@@ -36,7 +36,7 @@ export interface TokenEvidenceEntry {
 }
 
 /**
- * Evidence commitment (compatible with Abraxas format).
+ * Unsigned Token Trust Check evidence commitment.
  */
 export interface TokenEvidenceCommitment {
   schema: typeof TOKEN_ASSESSMENT_EVIDENCE_SCHEMA;
@@ -90,13 +90,9 @@ export function buildTokenEvidenceCommitment(entries: TokenEvidenceEntry[]): Tok
 }
 
 /**
- * Verify evidence commitment integrity (critical for independent verification).
+ * Recompute the digest of the supplied unsigned manifest.
  *
- * This ensures that evidence hasn't been tampered with:
- * - Price changed
- * - Volume changed
- * - Timestamp altered
- * - Entries removed
+ * A mismatch detects changes relative to the supplied digest.
  */
 export function verifyTokenEvidenceCommitment(input: {
   commitment: TokenEvidenceCommitment | null | undefined;
@@ -126,8 +122,7 @@ export function verifyTokenEvidenceCommitment(input: {
 /**
  * Export evidence for portable verification.
  *
- * This format allows a third party to verify the assessment independently,
- * without trusting the Token Trust Check application.
+ * A third party can recompute the digest from this export.
  */
 export interface PortableTokenEvidence {
   schema_version: "1.0.0";

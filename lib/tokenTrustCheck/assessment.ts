@@ -1,20 +1,22 @@
-/**
- * Type definitions for Token Trust Check API responses
- */
-
-import type { PortableTokenEvidence } from "@/lib/tokenTrustCheck/canonicalEvidence";
+import {
+  buildTokenEvidenceCommitment,
+  buildTokenEvidenceEntry,
+  exportPortableEvidence,
+  type PortableTokenEvidence,
+} from "./canonicalEvidence";
+import type { SolanaMintObservation } from "./solanaMint";
+import {
+  classifyDecisionForDisplay,
+  evaluateTokenTrust,
+  type TokenEvidenceSnapshot,
+  type TokenTrustAssessmentExplanation,
+} from "./tokenTrustPolicy";
 
 export interface TokenAssessmentResponse {
   success: true;
   mint: string;
-  assessment: {
-    decision: "sufficient_evidence" | "limited_evidence" | "inconclusive" | "unavailable";
+  assessment: TokenTrustAssessmentExplanation & {
     label: string;
-    summary: string;
-    findings: string[];
-    limitations: string[];
-    evidence_quality: "high" | "medium" | "low";
-    policy_version: string;
   };
   evidence: {
     digest: string;
@@ -23,19 +25,43 @@ export interface TokenAssessmentResponse {
   };
   portable_evidence: PortableTokenEvidence;
   verification_options: {
-    can_verify_evidence: boolean;
-    receipt_issuance_status: string;
+    can_verify_evidence: true;
+    receipt_issuance_status: "blocked";
   };
 }
 
-export interface VerificationResult {
-  result: "verified" | "failed" | "unable_to_verify";
-  token_mint: string;
-  evidence_valid: boolean;
-  evidence_digest_match: boolean;
-  entry_count_match: boolean;
-  no_tampering_detected: boolean;
-  checks_performed: string[];
-  failures: string[];
-  details: Record<string, unknown>;
+/** Apply the official policy to provider observations and produce portable unsigned evidence. */
+export function buildTokenAssessment(
+  evidenceSnapshot: TokenEvidenceSnapshot,
+  onchain: SolanaMintObservation,
+): TokenAssessmentResponse {
+  if (evidenceSnapshot.solana_mint !== onchain.address || evidenceSnapshot.network !== onchain.network) {
+    throw new Error("Token assessment observations do not match");
+  }
+
+  const policyEvaluation = evaluateTokenTrust(evidenceSnapshot);
+  const classifiedDecision = classifyDecisionForDisplay(policyEvaluation.decision);
+
+  const evidenceEntry = { ...buildTokenEvidenceEntry(evidenceSnapshot), onchain };
+  const commitment = buildTokenEvidenceCommitment([evidenceEntry]);
+  const portableEvidence = exportPortableEvidence(commitment);
+
+  return {
+    success: true,
+    mint: evidenceSnapshot.solana_mint,
+    assessment: {
+      ...policyEvaluation,
+      label: classifiedDecision.label,
+    },
+    evidence: {
+      digest: commitment.digest,
+      entry_count: commitment.entry_count,
+      timestamp: commitment.computed_at,
+    },
+    portable_evidence: portableEvidence,
+    verification_options: {
+      can_verify_evidence: true,
+      receipt_issuance_status: "blocked",
+    },
+  };
 }

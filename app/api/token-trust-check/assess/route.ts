@@ -11,13 +11,8 @@ import { resolveTokenEvidence } from "@/lib/tokenTrustCheck/coingeckoIntegration
 import { isValidSolanaMint } from "@/lib/tokenTrustCheck/mintAddress";
 import { isTokenTrustCheckEnabled } from "@/lib/tokenTrustCheck/config";
 import { readAssessmentBody, reserveTokenAssessment } from "@/lib/tokenTrustCheck/requestGuard";
-import { evaluateTokenTrust, classifyDecisionForDisplay } from "@/lib/tokenTrustCheck/tokenTrustPolicy";
+import { buildTokenAssessment } from "@/lib/tokenTrustCheck/assessment";
 import { inspectSolanaMint } from "@/lib/tokenTrustCheck/solanaMint";
-import {
-  buildTokenEvidenceEntry,
-  buildTokenEvidenceCommitment,
-  exportPortableEvidence,
-} from "@/lib/tokenTrustCheck/canonicalEvidence";
 
 export const runtime = "nodejs";
 
@@ -91,36 +86,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const policyEvaluation = evaluateTokenTrust(evidenceSnapshot);
-    const classifiedDecision = classifyDecisionForDisplay(policyEvaluation.decision);
-
-    const evidenceEntry = { ...buildTokenEvidenceEntry(evidenceSnapshot), onchain };
-    const commitment = buildTokenEvidenceCommitment([evidenceEntry]);
-    const portableEvidence = exportPortableEvidence(commitment);
-
-    return NextResponse.json({
-      success: true,
-      mint,
-      assessment: {
-        decision: policyEvaluation.decision,
-        label: classifiedDecision.label,
-        summary: policyEvaluation.summary,
-        findings: policyEvaluation.findings,
-        limitations: policyEvaluation.limitations,
-        evidence_quality: policyEvaluation.evidence_quality,
-        policy_version: policyEvaluation.policy_version,
-      },
-      evidence: {
-        digest: commitment.digest,
-        entry_count: commitment.entry_count,
-        timestamp: commitment.computed_at,
-      },
-      portable_evidence: portableEvidence,
-      verification_options: {
-        can_verify_evidence: true,
-        receipt_issuance_status: "blocked",
-      },
-    });
+    return NextResponse.json(buildTokenAssessment(evidenceSnapshot, onchain));
   } catch (error) {
     console.error("[/api/token-trust-check/assess]", error);
     return NextResponse.json(
