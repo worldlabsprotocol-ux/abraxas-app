@@ -42,6 +42,16 @@ describe("CoinGecko boundary", () => {
     expect(evaluateTokenTrust(evidence).decision).toBe("unavailable");
   });
 
+  it.each([
+    { ...coin(), name: undefined },
+    { ...coin(), market_data: { current_price: { usd: "1" } } },
+  ])("rejects malformed provider observations before assessment", async (data) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(data)));
+    const evidence = await resolveTokenEvidence(WSOL_MINT);
+    expect(evidence.retrieval_failure).toBe("upstream");
+    expect(evidence.coingecko_id).toBeNull();
+  });
+
   it("reports API failures as unavailable", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("rate limited", { status: 429 })));
     const evidence = await resolveTokenEvidence(WSOL_MINT);

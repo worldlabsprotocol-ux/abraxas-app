@@ -125,7 +125,7 @@ export async function fetchCoinGeckoByMint(mint: string): Promise<CoinGeckoToken
   }
 
   const data = (await response.json()) as CoinGeckoTokenData;
-  if (data.platforms?.solana !== mint) {
+  if (data?.platforms?.solana !== mint) {
     throw new Error("CoinGecko response did not bind the requested Solana mint");
   }
   return data;
@@ -163,9 +163,19 @@ export function normalizeCoinGeckoData(
     };
   }
 
+  if ([data.id, data.name, data.symbol].some((value) => typeof value !== "string" || !value.trim())) {
+    throw new Error("CoinGecko response missing token identity fields");
+  }
   const marketData = data.market_data;
   const price = marketData?.current_price?.usd ?? null;
-  const parsedTimestamp = Date.parse(marketData?.last_updated ?? "");
+  const marketCap = marketData?.market_cap?.usd ?? null;
+  const volume = marketData?.total_volume?.usd ?? null;
+  if ([price, marketCap, volume].some((value) => value !== null && !Number.isFinite(value))) {
+    throw new Error("CoinGecko response contains invalid market observations");
+  }
+  const parsedTimestamp = typeof marketData?.last_updated === "string"
+    ? Date.parse(marketData.last_updated)
+    : NaN;
   const priceTimestamp = Number.isFinite(parsedTimestamp) && parsedTimestamp <= now.getTime()
     ? new Date(parsedTimestamp)
     : null;
@@ -181,8 +191,8 @@ export function normalizeCoinGeckoData(
     token_symbol: data.symbol.toUpperCase(),
     current_price_usd: price,
     price_retrieved_at: priceTimestamp?.toISOString() ?? null,
-    market_cap_usd: marketData?.market_cap?.usd ?? null,
-    trading_volume_24h_usd: marketData?.total_volume?.usd ?? null,
+    market_cap_usd: marketCap,
+    trading_volume_24h_usd: volume,
     // The CoinGecko coin endpoint does not provide a directly verified liquidity field.
     liquidity_available: false,
     data_freshness_minutes: freshness,
