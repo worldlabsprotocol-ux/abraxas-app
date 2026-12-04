@@ -11,18 +11,18 @@ export function isValidSolanaMint(mint: string): boolean {
       "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 
     // Decode base58 to bytes
-    let decoded = 0n;
+    let decoded = BigInt(0);
     for (const char of mint) {
       const digit = base58Alphabet.indexOf(char);
       if (digit === -1) return false;
-      decoded = decoded * 58n + BigInt(digit);
+      decoded = decoded * BigInt(58) + BigInt(digit);
     }
 
     // Convert to bytes. Each leading base58 `1` represents a zero byte.
     const bytes: number[] = [];
-    while (decoded > 0n) {
-      bytes.unshift(Number(decoded & 0xffn));
-      decoded >>= 8n;
+    while (decoded > BigInt(0)) {
+      bytes.unshift(Number(decoded & BigInt(255)));
+      decoded >>= BigInt(8);
     }
 
     const leadingZeroBytes = mint.match(/^1*/)?.[0].length ?? 0;

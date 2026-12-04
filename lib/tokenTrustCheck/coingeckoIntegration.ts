@@ -74,7 +74,12 @@ async function diagnoseResponse(response: Response, api: CoinGeckoApiConfig): Pr
   };
 }
 
-export function resolveCoinGeckoApiConfig(env: NodeJS.ProcessEnv = { COINGECKO_API_KEY: process.env.TOKEN_TRUST_CHECK_COINGECKO_API_KEY, COINGECKO_API_PLAN: process.env.TOKEN_TRUST_CHECK_COINGECKO_API_PLAN }): CoinGeckoApiConfig {
+export function resolveCoinGeckoApiConfig(
+  env: Partial<Record<"COINGECKO_API_KEY" | "COINGECKO_API_PLAN", string>> = {
+    COINGECKO_API_KEY: process.env.TOKEN_TRUST_CHECK_COINGECKO_API_KEY,
+    COINGECKO_API_PLAN: process.env.TOKEN_TRUST_CHECK_COINGECKO_API_PLAN,
+  },
+): CoinGeckoApiConfig {
   const apiKey = env.COINGECKO_API_KEY?.trim();
   const plan = env.COINGECKO_API_PLAN?.trim().toLowerCase();
   if (plan && plan !== "demo" && plan !== "pro") {
