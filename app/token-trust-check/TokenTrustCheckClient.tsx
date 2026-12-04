@@ -12,6 +12,7 @@ import { TokenSelection } from "@/components/tokenTrustCheck/TokenSelection";
 import { AssessmentReview } from "@/components/tokenTrustCheck/AssessmentReview";
 import { EvidenceVerification } from "@/components/tokenTrustCheck/EvidenceVerification";
 import type { TokenAssessmentResponse } from "@/lib/tokenTrustCheck/assessment";
+import styles from "./journey.module.css";
 
 type AppStage = "select" | "review" | "verify";
 
@@ -66,7 +67,7 @@ export default function TokenTrustCheckClient() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-950 text-gray-50">
+    <div className={styles.journey}>
       {/* Header */}
       <header className="border-b border-gray-800 px-4 py-6 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl">

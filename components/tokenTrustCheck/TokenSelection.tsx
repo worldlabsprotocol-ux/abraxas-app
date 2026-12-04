@@ -76,6 +76,7 @@ export function TokenSelection({ onTokenSelected, isLoading }: TokenSelectionPro
       {/* Primary CTA */}
       <button
         onClick={handleCheck}
+        data-primary
         disabled={!input.trim() || isLoading}
         className={`w-full rounded-lg px-4 py-3 font-semibold transition-colors ${
           !input.trim() || isLoading
