@@ -34,7 +34,6 @@ for (const [name, device] of [["desktop", devices["Desktop Chrome"]], ["mobile",
     });
     test("retries an assessment and downloads matching unsigned evidence (fixture)", async ({ page }, testInfo) => {
       await page.goto("/token-trust-check");
-      await page.waitForLoadState("networkidle");
       let requests = 0;
       await page.route("**/api/token-trust-check/assess", (route) => {
         if (++requests === 1) return route.fulfill({ status: 502, json: { error: "Market evidence unavailable." } });
@@ -45,8 +44,14 @@ for (const [name, device] of [["desktop", devices["Desktop Chrome"]], ["mobile",
           portable_evidence: evidence,
         } });
       });
-      await page.getByLabel("Solana Mint Address").fill(mint);
-      await page.getByRole("button", { name: "Check Token" }).click();
+      const input = page.getByLabel("Solana Mint Address");
+      const check = page.getByRole("button", { name: "Check Token" });
+      await expect(input).toBeVisible();
+      await expect.poll(async () => {
+        await input.fill(mint);
+        return check.isEnabled();
+      }).toBe(true);
+      await check.click();
       await expect(page.getByText("Market evidence unavailable.")).toBeVisible();
       await page.getByRole("button", { name: "Retry last mint" }).click();
       await expect(page.getByRole("heading", { name: "Solana mint account" })).toBeVisible();
