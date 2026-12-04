@@ -1,8 +1,25 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { POST } from "@/app/api/token-trust-check/assess/route";
+import { inspectSolanaMint } from "@/lib/tokenTrustCheck/solanaMint";
+import { checkUpstashRateLimitWithPrefix } from "@/lib/partner/partnerFlowUpstashStore";
 
 vi.mock("@/lib/tokenTrustCheck/solanaMint", () => ({ inspectSolanaMint: vi.fn().mockResolvedValue({}) }));
+vi.mock("@/lib/partner/partnerFlowUpstashStore", () => ({
+  isPartnerFlowUpstashConfigured: () => true,
+  checkUpstashRateLimitWithPrefix: vi.fn(),
+}));
+beforeEach(() => {
+  vi.stubEnv("TOKEN_TRUST_CHECK_ENABLED", "1");
+  vi.stubEnv("TOKEN_TRUST_CHECK_COINGECKO_API_KEY", "test-fixture");
+  vi.stubEnv("TOKEN_TRUST_CHECK_COINGECKO_API_PLAN", "pro");
+  vi.stubEnv("TOKEN_TRUST_CHECK_DAILY_LIMIT", "80");
+  vi.stubEnv("TOKEN_TRUST_CHECK_SOLANA_RPC_URL", "https://api.mainnet-beta.solana.com");
+  vi.mocked(inspectSolanaMint).mockClear();
+  vi.mocked(checkUpstashRateLimitWithPrefix).mockReset().mockResolvedValue({
+    allowed: true, attemptsInWindow: 1, retryAfterSec: 60,
+  });
+});
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
 it("makes no upstream request when the feature is disabled", async () => {
@@ -15,9 +32,6 @@ it("makes no upstream request when the feature is disabled", async () => {
 });
 
 it("reports upstream CoinGecko 400 as a retryable 502 without relaying provider text", async () => {
-  vi.stubEnv("TOKEN_TRUST_CHECK_ENABLED", "1");
-  vi.stubEnv("TOKEN_TRUST_CHECK_COINGECKO_API_KEY", "test-fixture");
-  vi.stubEnv("TOKEN_TRUST_CHECK_COINGECKO_API_PLAN", "pro");
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
     status: { error_code: 10010, error_message: "Provider message containing private configuration" },
   }, { status: 400 })));
@@ -35,4 +49,50 @@ it("reports upstream CoinGecko 400 as a retryable 502 without relaying provider 
     status: 400, providerCode: 10010, category: "plan_mismatch", responseType: "json",
   }));
   expect(JSON.stringify(warn.mock.calls)).not.toContain("private configuration");
+});
+
+const mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const submit = (value = mint) => POST(new NextRequest("http://localhost/api/token-trust-check/assess", {
+  method: "POST", body: JSON.stringify({ mint: value }),
+}));
+
+it("rejects invalid or oversized input before charging upstream quota", async () => {
+  expect((await submit("invalid")).status).toBe(400);
+  expect((await submit("x".repeat(1100))).status).toBe(413);
+  expect(checkUpstashRateLimitWithPrefix).not.toHaveBeenCalled();
+  expect(inspectSolanaMint).not.toHaveBeenCalled();
+});
+
+it("denies shared quota exhaustion before Solana or CoinGecko egress", async () => {
+  vi.mocked(checkUpstashRateLimitWithPrefix).mockResolvedValueOnce({ allowed: false, attemptsInWindow: 10, retryAfterSec: 15 });
+  const fetcher = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+  const response = await submit();
+  expect(response.status).toBe(429);
+  expect(response.headers.get("retry-after")).toBe("15");
+  expect(inspectSolanaMint).not.toHaveBeenCalled();
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
+it("fails closed when quota protection is unavailable", async () => {
+  vi.mocked(checkUpstashRateLimitWithPrefix).mockRejectedValueOnce(new Error("quota service unavailable"));
+  expect((await submit()).status).toBe(503);
+  expect(inspectSolanaMint).not.toHaveBeenCalled();
+});
+
+it("applies both distributed limits before returning an unsupported asset", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 404 })));
+  expect((await submit()).status).toBe(404);
+  expect(checkUpstashRateLimitWithPrefix).toHaveBeenNthCalledWith(1, expect.objectContaining({ limit: 10, windowSec: 60, failClosedOnTimeout: true }));
+  expect(checkUpstashRateLimitWithPrefix).toHaveBeenNthCalledWith(2, expect.objectContaining({ limit: 80, windowSec: 86400, failClosedOnTimeout: true }));
+});
+
+it("reports finalized Solana failure without calling CoinGecko", async () => {
+  vi.mocked(inspectSolanaMint).mockRejectedValueOnce(new Error("private RPC details"));
+  const fetcher = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+  const response = await submit();
+  expect(response.status).toBe(422);
+  expect(JSON.stringify(await response.json())).not.toContain("private RPC details");
+  expect(fetcher).not.toHaveBeenCalled();
 });

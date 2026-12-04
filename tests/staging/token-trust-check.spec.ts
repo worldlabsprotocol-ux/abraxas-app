@@ -1,7 +1,8 @@
 import { expect, test, devices } from "@playwright/test";
 import { buildTokenEvidenceCommitment, exportPortableEvidence } from "../../lib/tokenTrustCheck/canonicalEvidence";
 
-test.skip(process.env.RUN_TOKEN_TRUST_BROWSER !== "1", "Run against a Token Trust Check-enabled local server");
+const mode = process.env.RUN_TOKEN_TRUST_BROWSER;
+test.skip(mode !== "1" && mode !== "disabled", "Run against a local Token Trust Check fixture server");
 test.use({ launchOptions: { chromiumSandbox: true } });
 
 const mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
@@ -32,8 +33,24 @@ for (const [name, device] of [["desktop", devices["Desktop Chrome"]], ["mobile",
       isMobile: device.isMobile,
       hasTouch: device.hasTouch,
     });
-    test("retries an assessment and downloads matching unsigned evidence (fixture)", async ({ page }, testInfo) => {
+    test("hides the action and explains unavailability when disabled", async ({ page }, testInfo) => {
+      test.skip(mode !== "disabled");
+      await page.goto("/developers");
+      await expect(page.getByRole("heading", { name: "Prove it works in sandbox" })).toBeVisible();
+      await expect(page.getByRole("link", { name: /Token Trust Check/ })).toHaveCount(0);
       await page.goto("/token-trust-check");
+      await expect(page.getByText("Token assessments are unavailable in this environment.")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Check Token" })).toHaveCount(0);
+      await page.screenshot({ path: testInfo.outputPath("token-check-disabled.png"), fullPage: true });
+    });
+
+    test("retries an assessment and downloads matching unsigned evidence (fixture)", async ({ page }, testInfo) => {
+      test.skip(mode !== "1");
+      await page.goto("/developers");
+      const entry = page.getByRole("link", { name: /Token Trust Check/ });
+      await expect(entry).toBeVisible();
+      await entry.click();
+      await expect(page).toHaveURL(/\/token-trust-check$/);
       let requests = 0;
       await page.route("**/api/token-trust-check/assess", (route) => {
         if (++requests === 1) return route.fulfill({ status: 502, json: { error: "Market evidence unavailable." } });

@@ -10,6 +10,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { resolveTokenEvidence } from "@/lib/tokenTrustCheck/coingeckoIntegration";
 import { isValidSolanaMint } from "@/lib/tokenTrustCheck/mintAddress";
 import { isTokenTrustCheckEnabled } from "@/lib/tokenTrustCheck/config";
+import { readAssessmentBody, reserveTokenAssessment } from "@/lib/tokenTrustCheck/requestGuard";
 import { evaluateTokenTrust, classifyDecisionForDisplay } from "@/lib/tokenTrustCheck/tokenTrustPolicy";
 import { inspectSolanaMint } from "@/lib/tokenTrustCheck/solanaMint";
 import {
@@ -25,8 +26,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Token assessments are unavailable in this environment." }, { status: 503 });
   }
   try {
-    const body = await request.json().catch(() => null);
-    const mint = body?.mint;
+    let body: unknown;
+    try {
+      body = await readAssessmentBody(request);
+    } catch (error) {
+      const tooLarge = error instanceof RangeError;
+      return NextResponse.json(
+        { error: tooLarge ? "Assessment request exceeds 1 KiB." : "Invalid assessment request." },
+        { status: tooLarge ? 413 : 400 },
+      );
+    }
+    const mint = body && typeof body === "object" && "mint" in body ? body.mint : undefined;
 
     if (!mint || typeof mint !== "string") {
       return NextResponse.json(
@@ -40,6 +50,18 @@ export async function POST(request: NextRequest) {
         { error: "Invalid Solana mint address (must decode to a 32-byte public key)" },
         { status: 400 }
       );
+    }
+
+    try {
+      const quota = await reserveTokenAssessment();
+      if (!quota.allowed) {
+        return NextResponse.json(
+          { error: "Token assessment capacity is temporarily exhausted. Retry later." },
+          { status: 429, headers: { "Retry-After": String(quota.retryAfterSec) } },
+        );
+      }
+    } catch {
+      return NextResponse.json({ error: "Token assessment quota protection is unavailable. Retry later." }, { status: 503 });
     }
 
     let onchain;

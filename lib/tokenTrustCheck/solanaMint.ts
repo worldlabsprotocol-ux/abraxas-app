@@ -39,7 +39,7 @@ const extensionNames = [
 ];
 
 async function readRpc(method: "getGenesisHash" | "getAccountInfo", params: unknown[]) {
-  const response = await fetch(process.env.TOKEN_TRUST_CHECK_SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com", {
+  const response = await fetch(process.env.TOKEN_TRUST_CHECK_SOLANA_RPC_URL?.trim() || "https://api.mainnet-beta.solana.com", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: method, method, params }),
