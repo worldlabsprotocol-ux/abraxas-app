@@ -2,6 +2,7 @@ import { expect, test, devices } from "@playwright/test";
 import { buildTokenEvidenceCommitment, exportPortableEvidence } from "../../lib/tokenTrustCheck/canonicalEvidence";
 
 test.skip(process.env.RUN_TOKEN_TRUST_BROWSER !== "1", "Run against a Token Trust Check-enabled local server");
+test.use({ launchOptions: { chromiumSandbox: true } });
 
 const mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const commitment = buildTokenEvidenceCommitment([{
@@ -24,7 +25,13 @@ const evidence = exportPortableEvidence(commitment);
 
 for (const [name, device] of [["desktop", devices["Desktop Chrome"]], ["mobile", devices["Pixel 7"]]] as const) {
   test.describe(name, () => {
-    test.use({ ...device, launchOptions: { chromiumSandbox: true } });
+    test.use({
+      viewport: device.viewport,
+      userAgent: device.userAgent,
+      deviceScaleFactor: device.deviceScaleFactor,
+      isMobile: device.isMobile,
+      hasTouch: device.hasTouch,
+    });
     test("retries an assessment and downloads matching unsigned evidence (fixture)", async ({ page }, testInfo) => {
       await page.goto("/token-trust-check");
       await page.waitForLoadState("networkidle");
