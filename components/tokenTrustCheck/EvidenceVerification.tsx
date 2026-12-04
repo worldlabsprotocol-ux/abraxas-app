@@ -6,7 +6,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { evidenceDigestInput } from "@/lib/tokenTrustCheck/evidenceDigestInput";
+import {
+  canonicalEvidenceJson,
+  COMPLETE_TOKEN_ASSESSMENT_EVIDENCE_SCHEMA,
+  evidenceDigestInput,
+  tokenEvidenceEnvelopeVersion,
+} from "@/lib/tokenTrustCheck/evidenceDigestInput";
 import type { TokenAssessmentResponse } from "@/lib/tokenTrustCheck/assessment";
 
 interface EvidenceVerificationProps {
@@ -32,10 +37,18 @@ export function EvidenceVerification({
     async function check() {
       try {
         const manifest = portable.evidence_manifest;
-        const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(evidenceDigestInput(manifest)));
+        const { schema, entries, entry_count } = portable.evidence_commitment;
+        const input = evidenceDigestInput(manifest, schema);
+        const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
         const digest = Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
         const matches = digest === portable.evidence_commitment.digest && digest === assessment.evidence.digest
-          && manifest.length === 1 && portable.evidence_commitment.entry_count === 1
+          && portable.schema_version === tokenEvidenceEnvelopeVersion(schema)
+          && manifest.length === 1 && entry_count === 1
+          && (schema !== COMPLETE_TOKEN_ASSESSMENT_EVIDENCE_SCHEMA ||
+            (evidenceDigestInput(entries, schema) === input &&
+              canonicalEvidenceJson(manifest[0].assessment) === canonicalEvidenceJson(assessment.assessment) &&
+              manifest[0].coingecko_contract_address === mint &&
+              portable.network === manifest[0].network))
           && portable.mint_address === mint && manifest[0].token_mint === mint
           && manifest[0].onchain?.address === mint;
         if (active) setIntegrity(matches ? "Unsigned evidence digest matches" : "Unsigned evidence integrity check failed");

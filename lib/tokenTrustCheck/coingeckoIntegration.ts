@@ -140,7 +140,7 @@ export function normalizeCoinGeckoData(
   mint: string,
   data: CoinGeckoTokenData | null,
   error: string | null = null,
-): TokenEvidenceSnapshot {
+): TokenEvidenceSnapshot & { coingecko_contract_address: string | null } {
   const now = new Date();
 
   if (!data || error) {
@@ -148,6 +148,7 @@ export function normalizeCoinGeckoData(
       solana_mint: mint,
       network: "mainnet",
       coingecko_id: null,
+      coingecko_contract_address: null,
       token_name: null,
       token_symbol: null,
       current_price_usd: null,
@@ -175,6 +176,7 @@ export function normalizeCoinGeckoData(
     solana_mint: mint,
     network: "mainnet",
     coingecko_id: data.id,
+    coingecko_contract_address: data.platforms?.solana ?? null,
     token_name: data.name,
     token_symbol: data.symbol.toUpperCase(),
     current_price_usd: price,
@@ -196,6 +198,7 @@ export function normalizeCoinGeckoData(
  * Uses the exact Solana contract lookup and preserves the upstream failure type.
  */
 export async function resolveTokenEvidence(mint: string): Promise<TokenEvidenceSnapshot & {
+  coingecko_contract_address: string | null;
   retrieval_failure?: "not_found" | "upstream";
   upstream_diagnostic?: CoinGeckoFailure;
 }> {

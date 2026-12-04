@@ -96,3 +96,35 @@ it("reports finalized Solana failure without calling CoinGecko", async () => {
   expect(JSON.stringify(await response.json())).not.toContain("private RPC details");
   expect(fetcher).not.toHaveBeenCalled();
 });
+
+it("exports a v2 assessment bound to the requested mint, provider data and policy outcome", async () => {
+  const observedAt = "2026-12-03T12:00:00.000Z";
+  vi.mocked(inspectSolanaMint).mockResolvedValueOnce({
+    address: mint, source: "solana_rpc", network: "mainnet", commitment: "finalized", slot: 100,
+    genesis_hash: "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d", observed_at: observedAt,
+    program: "SPL Token", owner: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    decimals: 6, supply_base_units: "1000000", mint_authority: null, freeze_authority: null, extensions: [],
+  });
+  const providerUpdatedAt = new Date(Date.now() - 5 * 60_000).toISOString();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+    id: "usd-coin", name: "USDC", symbol: "usdc", platforms: { solana: mint },
+    market_data: {
+      last_updated: providerUpdatedAt,
+      current_price: { usd: 1 }, market_cap: { usd: 100 }, total_volume: { usd: 50 },
+    },
+  })));
+  const response = await submit();
+  expect(response.status).toBe(200);
+  const payload = await response.json();
+  expect(payload.portable_evidence).toMatchObject({
+    schema_version: "2.0.0",
+    evidence_commitment: { schema: "token_trust_assessment_v2", digest: payload.evidence.digest },
+    evidence_manifest: [{
+      coingecko_contract_address: mint, price_retrieved_at: providerUpdatedAt,
+      token_mint: mint, coingecko_id: "usd-coin", data_freshness_minutes: 5,
+      onchain: { address: mint, commitment: "finalized", slot: 100, observed_at: observedAt },
+      assessment: { ...payload.assessment, decision: "sufficient_evidence", policy_version: "token-trust-policy-v1" },
+    }],
+  });
+  expect(payload.verification_options.receipt_issuance_status).toBe("blocked");
+});

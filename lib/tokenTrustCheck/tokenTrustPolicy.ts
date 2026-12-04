@@ -104,7 +104,7 @@ export function evaluateTokenTrust(
   // Check market cap
   if (evidence.market_cap_usd !== null) {
     findings.push(
-      `✓ Market cap: $${evidence.market_cap_usd.toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
+      `✓ Market cap: $${evidence.market_cap_usd.toLocaleString("en-US", { maximumFractionDigits: 0 })}`,
     );
   } else {
     findings.push("⚠ Market cap not available.");
@@ -114,7 +114,7 @@ export function evaluateTokenTrust(
   // Check 24h volume
   if (evidence.trading_volume_24h_usd !== null && evidence.trading_volume_24h_usd > 0) {
     findings.push(
-      `✓ 24h trading volume: $${evidence.trading_volume_24h_usd.toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
+      `✓ 24h trading volume: $${evidence.trading_volume_24h_usd.toLocaleString("en-US", { maximumFractionDigits: 0 })}`,
     );
   } else {
     findings.push("⚠ 24h trading volume not available or zero.");

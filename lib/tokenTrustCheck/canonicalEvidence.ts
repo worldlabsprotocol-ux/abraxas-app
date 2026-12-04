@@ -6,24 +6,23 @@
  */
 
 import { createHash } from "node:crypto";
-import type { TokenEvidenceSnapshot } from "./tokenTrustPolicy";
-import type { SolanaMintObservation } from "./solanaMint";
-import { evidenceDigestInput } from "./evidenceDigestInput";
+import type { TokenEvidenceSnapshot, TokenTrustAssessmentExplanation } from "./tokenTrustPolicy";
+import type { decodeMint, SolanaMintObservation } from "./solanaMint";
+import {
+  COMPLETE_TOKEN_ASSESSMENT_EVIDENCE_SCHEMA,
+  evidenceDigestInput,
+  TOKEN_ASSESSMENT_EVIDENCE_SCHEMA,
+  tokenEvidenceEnvelopeVersion,
+  type TokenEvidenceSchema,
+} from "./evidenceDigestInput";
 export { TOKEN_ASSESSMENT_EVIDENCE_SCHEMA, EVIDENCE_COMMITMENT_DOMAIN } from "./evidenceDigestInput";
-import { TOKEN_ASSESSMENT_EVIDENCE_SCHEMA } from "./evidenceDigestInput";
-
-
-/**
- * Canonical JSON serialization (deterministic across JavaScript environments)
- * Ensures identical hash for identical content, regardless of key order or whitespace.
- */
 
 /**
  * Canonical evidence entry for token assessment.
  * Binds CoinGecko market data as a reusable fact.
  */
 export interface TokenEvidenceEntry {
-  onchain?: SolanaMintObservation;
+  onchain?: ReturnType<typeof decodeMint>;
   dependency_type: "reusable_fact";
   source: "coingecko";
   token_mint: string;
@@ -38,9 +37,21 @@ export interface TokenEvidenceEntry {
 /**
  * Unsigned Token Trust Check evidence commitment.
  */
-export interface TokenEvidenceCommitment {
-  schema: typeof TOKEN_ASSESSMENT_EVIDENCE_SCHEMA;
-  entries: TokenEvidenceEntry[];
+export interface CompleteTokenEvidenceEntry extends TokenEvidenceEntry {
+  onchain: SolanaMintObservation;
+  coingecko_contract_address: string;
+  token_name: string | null;
+  token_symbol: string | null;
+  price_retrieved_at: string | null;
+  liquidity_available: boolean;
+  data_freshness_minutes: number | null;
+  retrieval_error: string | null;
+  assessment: TokenTrustAssessmentExplanation & { label: string };
+}
+
+export interface TokenEvidenceCommitment<Entry extends TokenEvidenceEntry = TokenEvidenceEntry> {
+  schema: TokenEvidenceSchema;
+  entries: Entry[];
   digest: string; // SHA-256 hex
   entry_count: number;
   computed_at: string; // ISO 8601 timestamp
@@ -69,21 +80,27 @@ export function buildTokenEvidenceEntry(evidence: TokenEvidenceSnapshot): TokenE
  * This ensures that any change to evidence (price, volume, timestamp)
  * produces a different hash, binding the assessment to specific evidence.
  */
-export function computeTokenEvidenceCommitmentDigest(entries: TokenEvidenceEntry[]): string {
+export function computeTokenEvidenceCommitmentDigest(
+  entries: readonly TokenEvidenceEntry[],
+  schema: TokenEvidenceSchema = TOKEN_ASSESSMENT_EVIDENCE_SCHEMA,
+): string {
   // Hash with domain separation (prevents hash collisions across different contexts)
   return createHash("sha256")
-    .update(evidenceDigestInput(entries), "utf8")
+    .update(evidenceDigestInput(entries, schema), "utf8")
     .digest("hex");
 }
 
 /**
  * Build complete evidence commitment.
  */
-export function buildTokenEvidenceCommitment(entries: TokenEvidenceEntry[]): TokenEvidenceCommitment {
+export function buildTokenEvidenceCommitment<Entry extends TokenEvidenceEntry>(
+  entries: Entry[],
+  schema: TokenEvidenceSchema = TOKEN_ASSESSMENT_EVIDENCE_SCHEMA,
+): TokenEvidenceCommitment<Entry> {
   return {
-    schema: TOKEN_ASSESSMENT_EVIDENCE_SCHEMA,
+    schema,
     entries: entries.slice().sort((a, b) => a.token_mint.localeCompare(b.token_mint)),
-    digest: computeTokenEvidenceCommitmentDigest(entries),
+    digest: computeTokenEvidenceCommitmentDigest(entries, schema),
     entry_count: entries.length,
     computed_at: new Date().toISOString(),
   };
@@ -101,18 +118,28 @@ export function verifyTokenEvidenceCommitment(input: {
   if (!input.commitment) {
     return { ok: false, reason: "evidence_commitment_missing" };
   }
-  if (!input.manifest) {
+  if (!Array.isArray(input.manifest)) {
     return { ok: false, reason: "evidence_commitment_manifest_missing" };
   }
-  if (input.commitment.schema !== TOKEN_ASSESSMENT_EVIDENCE_SCHEMA) {
+  if (input.commitment.schema !== TOKEN_ASSESSMENT_EVIDENCE_SCHEMA &&
+      input.commitment.schema !== COMPLETE_TOKEN_ASSESSMENT_EVIDENCE_SCHEMA) {
     return { ok: false, reason: "evidence_commitment_schema_mismatch" };
   }
   if (input.commitment.entry_count !== input.manifest.length) {
     return { ok: false, reason: "evidence_commitment_entry_count_mismatch" };
   }
 
-  const computedDigest = computeTokenEvidenceCommitmentDigest(input.manifest);
-  if (computedDigest !== input.commitment.digest) {
+  const { schema, entries, digest } = input.commitment;
+  if (schema !== TOKEN_ASSESSMENT_EVIDENCE_SCHEMA &&
+      (input.manifest.length !== 1 || !Array.isArray(entries) || entries.length !== 1)) {
+    return { ok: false, reason: "evidence_commitment_entry_count_mismatch" };
+  }
+  const computedDigest = computeTokenEvidenceCommitmentDigest(input.manifest, schema);
+  if (schema !== TOKEN_ASSESSMENT_EVIDENCE_SCHEMA &&
+      computeTokenEvidenceCommitmentDigest(entries, schema) !== digest) {
+    return { ok: false, reason: "evidence_commitment_digest_mismatch" };
+  }
+  if (computedDigest !== digest) {
     return { ok: false, reason: "evidence_commitment_digest_mismatch" };
   }
 
@@ -124,20 +151,22 @@ export function verifyTokenEvidenceCommitment(input: {
  *
  * A third party can recompute the digest from this export.
  */
-export interface PortableTokenEvidence {
-  schema_version: "1.0.0";
+export interface PortableTokenEvidence<Entry extends TokenEvidenceEntry = TokenEvidenceEntry> {
+  schema_version: ReturnType<typeof tokenEvidenceEnvelopeVersion>;
   mint_address: string;
   network: string;
-  evidence_commitment: TokenEvidenceCommitment;
-  evidence_manifest: TokenEvidenceEntry[];
+  evidence_commitment: TokenEvidenceCommitment<Entry>;
+  evidence_manifest: Entry[];
   export_timestamp: string;
   source_application: "abraxas-token-trust-check";
   attribution: "Data by CoinGecko API";
 }
 
-export function exportPortableEvidence(commitment: TokenEvidenceCommitment): PortableTokenEvidence {
+export function exportPortableEvidence<Entry extends TokenEvidenceEntry>(
+  commitment: TokenEvidenceCommitment<Entry>,
+): PortableTokenEvidence<Entry> {
   return {
-    schema_version: "1.0.0",
+    schema_version: tokenEvidenceEnvelopeVersion(commitment.schema),
     mint_address: commitment.entries[0]?.token_mint ?? "unknown",
     network: commitment.entries[0]?.network ?? "unknown",
     evidence_commitment: commitment,

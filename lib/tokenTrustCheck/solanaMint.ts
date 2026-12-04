@@ -69,7 +69,11 @@ export async function inspectSolanaMint(mint: string) {
   }
   const data = Buffer.from(encoded, "base64");
   if (data.toString("base64") !== encoded) throw new Error("Invalid mint encoding");
-  return decodeMint(mint, slot, { owner: account.owner, executable: account.executable, data });
+  return {
+    ...decodeMint(mint, slot, { owner: account.owner, executable: account.executable, data }),
+    genesis_hash: MAINNET_GENESIS,
+    observed_at: new Date().toISOString(),
+  };
 }
 
 export function decodeMint(address: string, slot: number, account: { owner: string; executable: boolean; data: Buffer } | null) {
