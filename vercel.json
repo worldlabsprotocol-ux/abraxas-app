@@ -1,5 +1,10 @@
 {
   "framework": "nextjs",
+  "git": {
+    "deploymentEnabled": {
+      "feature/token-trust-check": false
+    }
+  },
   "ignoreCommand": "bash scripts/operations/vercel-ignored-build-step.sh",
   "buildCommand": "npm run build:vercel",
   "devCommand": "npm run dev",

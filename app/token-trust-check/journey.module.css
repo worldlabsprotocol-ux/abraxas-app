@@ -1,0 +1,52 @@
+.journey {
+  --trust-surface: #111a2b;
+  --trust-line: #29354a;
+  --trust-muted: #aebbd0;
+  min-height: 100dvh;
+  color: #f1f5ff;
+  background: #080e1b;
+  color-scheme: dark;
+}
+
+.journey, .journey * { box-sizing: border-box; }
+.journey > header, .journey > main, .journey > footer {
+  max-width: 46rem;
+  margin-inline: auto;
+  padding: 1.5rem clamp(1rem, 5vw, 2.25rem);
+}
+.journey > header, .journey > footer { border-block-end: 1px solid var(--trust-line); }
+.journey > footer { border-block-end: 0; border-block-start: 1px solid var(--trust-line); }
+.journey h1, .journey h2, .journey h3, .journey h4 { margin: 0 0 .5rem; line-height: 1.25; }
+.journey h1 { font-size: clamp(1.5rem, 5vw, 2rem); }
+.journey h2 { font-size: 1.3rem; }
+.journey p { margin: .35rem 0; color: var(--trust-muted); line-height: 1.55; }
+.journey main > div { display: grid; gap: 1.15rem; min-width: 0; }
+.journey main > div + div { margin-top: 1rem; }
+.journey main > div > div, .journey main section {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--trust-line);
+  border-radius: .8rem;
+  background: var(--trust-surface);
+}
+.journey label { display: block; margin-bottom: .5rem; font-weight: 650; }
+.journey input, .journey button {
+  min-height: 2.65rem;
+  max-width: 100%;
+  padding: .55rem .8rem;
+  border: 1px solid var(--trust-line);
+  border-radius: .5rem;
+  background: #0b1425;
+  color: inherit;
+  font: inherit;
+}
+.journey input { width: 100%; }
+.journey button { margin: .25rem .3rem .25rem 0; cursor: pointer; }
+.journey button:hover { border-color: #7ea0ee; }
+.journey button[data-primary] { background: #2357c7; border-color: #326ce8; font-weight: 650; }
+.journey button:disabled { cursor: default; opacity: .5; }
+.journey input:focus-visible, .journey button:focus-visible { outline: 2px solid #a3baff; outline-offset: 2px; }
+.journey code, .journey dd { overflow-wrap: anywhere; }
+.journey dd { margin: 0 0 .65rem; color: var(--trust-muted); }
+.journey pre { max-height: 15rem; overflow: auto; font-size: .78rem; }
+.journey [role="status"] { color: #a8e6cf; }

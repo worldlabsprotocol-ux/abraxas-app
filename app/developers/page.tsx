@@ -1,4 +1,3 @@
-"use client";
 // FILE: app/developers/page.tsx
 // Developer hub. routes to integrate, partner portal, API docs.
 
@@ -11,9 +10,11 @@ import { PublicJourneyNextSteps } from "@/components/product/PublicJourneyNextSt
 import { INTEGRATION_SDK_SNIPPET } from "@/lib/protocolIntegrations";
 import { PARTNER_ONBOARDING_HEADLINE, PARTNER_ONBOARDING_DOC_LINKS } from "@/lib/partner/partnerOnboardingPositioning";
 import { PRODUCTION_INTEGRATION_PATH } from "@/lib/relyingPartyProgram";
-import { ConceptDemoVideo } from "@/components/home/ConceptDemoVideo";
-import { BuildIntegrateCinematicDemo } from "@/components/home/cinematic/BuildIntegrateCinematicDemo";
+import { DeveloperDemo } from "./DeveloperDemo";
 import { ABRAXAS_FONT_SANS, ABRAXAS_FONT_MONO } from "@/lib/abraxasTypography";
+import { isTokenTrustCheckEnabled } from "@/lib/tokenTrustCheck/config";
+
+export const dynamic = "force-dynamic";
 
 const FONT = ABRAXAS_FONT_SANS;
 const MONO = ABRAXAS_FONT_MONO;
@@ -27,7 +28,7 @@ export default function DevelopersPage() {
         subtitle="Get a server-verifiable eligibility answer, a starter kit, and a private test application. Partner Flow and receipt verification are available in beta. Advanced paths stay behind outcome-based routing in Integration Studio."
       />
 
-      <ConceptDemoVideo demo={BuildIntegrateCinematicDemo} id="developers-demo" />
+      <DeveloperDemo />
 
       <div style={{ marginBottom: "1rem" }}>
         <NextActionCard
@@ -79,6 +80,7 @@ export default function DevelopersPage() {
         <div style={{ display: "grid", gap: "0.45rem", fontFamily: FONT, fontSize: "0.78rem" }}>
           {[
             { label: "Verify independently (no account)", href: "/verify" },
+            ...(isTokenTrustCheckEnabled() ? [{ label: "Token Trust Check", href: "/token-trust-check" }] : []),
             { label: "Integration Studio", href: "/developers/integration-studio" },
             { label: "Institutional integration workspace (Build #588)", href: "/developers/institutional-integration" },
             { label: "Institutional verification SDK (Build #587 tarball)", href: "/developers/institutional-verification" },

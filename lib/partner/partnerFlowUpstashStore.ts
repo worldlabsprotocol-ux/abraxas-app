@@ -114,6 +114,7 @@ export async function checkUpstashRateLimitWithPrefix(input: {
   bucketKey: string;
   limit: number;
   windowSec: number;
+  failClosedOnTimeout?: boolean;
   env?: Record<string, string | undefined>;
 }): Promise<UpstashRateLimitCheckResult> {
   const cacheKey = `${input.prefix}:${input.limit}:${input.windowSec}`;
@@ -124,7 +125,10 @@ export async function checkUpstashRateLimitWithPrefix(input: {
     windowSec: input.windowSec,
     env: input.env,
   });
-  const { success, limit, remaining, reset } = await ratelimit.limit(input.bucketKey);
+  const { success, limit, remaining, reset, reason } = await ratelimit.limit(input.bucketKey);
+  if (input.failClosedOnTimeout && reason === "timeout") {
+    throw new Error("upstash_rate_limit_timeout");
+  }
   const retryAfterSec = Math.max(1, Math.ceil((reset - Date.now()) / 1000));
   const attemptsInWindow = success ? limit - remaining : limit;
 
