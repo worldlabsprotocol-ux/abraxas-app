@@ -3,7 +3,6 @@
 import { useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import { IntegrationStudioClient } from "@/app/developers/integration-studio/IntegrationStudioClient";
-import { IntegrationStudioOperationalProvider } from "@/components/developers/integrationStudioOperationalContext";
 import { IntegrationStudioWorkspace } from "@/components/developers/IntegrationStudioWorkspace";
 import { UnifiedWorkspaceEmbedProvider } from "@/lib/developers/unifiedWorkspaceEmbedContext";
 import { isUnifiedWorkspaceIntegrationSearch } from "@/lib/developers/unifiedWorkspaceContinuity";
@@ -47,11 +46,9 @@ export function EmbeddedIntegrationStudioPanel({
       walletProofRecorded={walletProofRecorded}
       serverPolicyLocked={serverPolicyLocked}
     >
-      <IntegrationStudioOperationalProvider>
-        <IntegrationStudioWorkspace>
-          <IntegrationStudioClient variant="embedded_workspace" />
-        </IntegrationStudioWorkspace>
-      </IntegrationStudioOperationalProvider>
+      <IntegrationStudioWorkspace>
+        <IntegrationStudioClient variant="embedded_workspace" />
+      </IntegrationStudioWorkspace>
     </UnifiedWorkspaceEmbedProvider>
   );
 }
