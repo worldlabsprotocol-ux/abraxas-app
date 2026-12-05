@@ -2,7 +2,8 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
-      "feature/token-trust-check": false
+      "feature/token-trust-check": false,
+      "codex/token-trust-check-preview": false
     }
   },
   "ignoreCommand": "bash scripts/operations/vercel-ignored-build-step.sh",

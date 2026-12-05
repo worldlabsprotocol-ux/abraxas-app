@@ -4,6 +4,8 @@ import { POST } from "@/app/api/token-trust-check/assess/route";
 import { inspectSolanaMint } from "@/lib/tokenTrustCheck/solanaMint";
 import { checkUpstashRateLimitWithPrefix } from "@/lib/partner/partnerFlowUpstashStore";
 
+const { reservePostgres } = vi.hoisted(() => ({ reservePostgres: vi.fn() }));
+vi.mock("@/lib/tokenTrustCheck/postgresQuota", () => ({ reservePostgresTokenAssessment: reservePostgres }));
 vi.mock("@/lib/tokenTrustCheck/solanaMint", () => ({ inspectSolanaMint: vi.fn().mockResolvedValue({}) }));
 vi.mock("@/lib/partner/partnerFlowUpstashStore", () => ({
   isPartnerFlowUpstashConfigured: () => true,
@@ -127,4 +129,52 @@ it("exports a v2 assessment bound to the requested mint, provider data and polic
     }],
   });
   expect(payload.verification_options.receipt_issuance_status).toBe("blocked");
+});
+
+function configurePostgresQuota() {
+  vi.stubEnv("TOKEN_TRUST_CHECK_QUOTA_PROVIDER", "postgres");
+  vi.stubEnv("TOKEN_TRUST_CHECK_DAILY_LIMIT", "50");
+  vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("VERCEL_GIT_COMMIT_REF", "codex/token-trust-check-preview");
+  vi.stubEnv("TOKEN_TRUST_CHECK_QUOTA_DATABASE_URL",
+    "postgresql://token_trust_quota_login:fixture@db.ocntwbxarpjeixdnzide.supabase.co:5432/postgres");
+}
+
+it("denies quota with the database retry time and no provider calls", async () => {
+  configurePostgresQuota();
+  reservePostgres.mockResolvedValueOnce({ allowed: false, retryAfterSec: 90 });
+  vi.stubGlobal("fetch", vi.fn());
+  const response = await submit();
+  expect(response.status).toBe(429);
+  expect(response.headers.get("retry-after")).toBe("90");
+  expect(checkUpstashRateLimitWithPrefix).not.toHaveBeenCalled();
+  expect(inspectSolanaMint).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("fails closed on a PostgreSQL reservation timeout", async () => {
+  configurePostgresQuota();
+  reservePostgres.mockRejectedValueOnce(new Error("quota timeout"));
+  expect((await submit()).status).toBe(503);
+  expect(checkUpstashRateLimitWithPrefix).not.toHaveBeenCalled();
+  expect(inspectSolanaMint).not.toHaveBeenCalled();
+});
+
+it("refuses the PostgreSQL provider outside the isolated branch", async () => {
+  configurePostgresQuota();
+  vi.stubEnv("VERCEL_GIT_COMMIT_REF", "main");
+  reservePostgres.mockClear();
+  expect((await submit()).status).toBe(503);
+  expect(reservePostgres).not.toHaveBeenCalled();
+  expect(inspectSolanaMint).not.toHaveBeenCalled();
+});
+
+it("refuses a PostgreSQL binding to the known Production project", async () => {
+  configurePostgresQuota();
+  vi.stubEnv("TOKEN_TRUST_CHECK_QUOTA_DATABASE_URL",
+    "postgresql://token_trust_quota_login:fixture@db.bztwutzprwsdrtqdpymf.supabase.co:5432/postgres");
+  reservePostgres.mockClear();
+  expect((await submit()).status).toBe(503);
+  expect(reservePostgres).not.toHaveBeenCalled();
+  expect(inspectSolanaMint).not.toHaveBeenCalled();
 });
