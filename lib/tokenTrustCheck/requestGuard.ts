@@ -1,8 +1,15 @@
 import "server-only";
 import { checkUpstashRateLimitWithPrefix } from "@/lib/partner/partnerFlowUpstashStore";
-import { tokenTrustCheckDailyLimit } from "./config";
+import { tokenTrustCheckDailyLimit, tokenTrustQuotaProvider } from "./config";
 
 export async function reserveTokenAssessment() {
+  const quota = tokenTrustQuotaProvider();
+  if (!quota) throw new Error("token_trust_quota_not_configured");
+  if (quota.provider === "postgres") {
+    const { reservePostgresTokenAssessment } = await import("./postgresQuota");
+    return reservePostgresTokenAssessment(quota.connectionString);
+  }
+
   const dailyLimit = tokenTrustCheckDailyLimit();
   if (dailyLimit === null) throw new Error("token_trust_quota_not_configured");
   const prefix = "abraxas-token-trust-check-v1";

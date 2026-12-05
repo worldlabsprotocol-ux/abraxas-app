@@ -1,6 +1,35 @@
 import "server-only";
 import { isPartnerFlowUpstashConfigured } from "@/lib/partner/partnerFlowUpstashStore";
 
+import { DEMO_SUPABASE_PROJECT_REF } from "@/lib/supabase/projectRefs";
+
+export function tokenTrustQuotaProvider() {
+  const provider = process.env.TOKEN_TRUST_CHECK_QUOTA_PROVIDER?.trim() ?? "upstash";
+  if (provider === "upstash" && isPartnerFlowUpstashConfigured()) return { provider } as const;
+  if (provider !== "postgres" || process.env.VERCEL_ENV !== "preview" ||
+      process.env.VERCEL_GIT_COMMIT_REF !== "codex/token-trust-check-preview" ||
+      tokenTrustCheckDailyLimit() !== 50) return null;
+
+  const connectionString = process.env.TOKEN_TRUST_CHECK_QUOTA_DATABASE_URL?.trim();
+  if (!connectionString) return null;
+  try {
+    const url = new URL(connectionString);
+    const user = decodeURIComponent(url.username);
+    const direct = url.hostname === `db.${DEMO_SUPABASE_PROJECT_REF}.supabase.co` &&
+      user === "token_trust_quota_login" && (!url.port || url.port === "5432");
+    const pooler = /^[a-z0-9-]+\.pooler\.supabase\.com$/.test(url.hostname) &&
+      user === `token_trust_quota_login.${DEMO_SUPABASE_PROJECT_REF}` &&
+      (url.port === "5432" || url.port === "6543");
+    if (url.protocol === "postgresql:" && url.pathname === "/postgres" && url.password &&
+        !url.search && !url.hash && (direct || pooler)) {
+      return { provider, connectionString } as const;
+    }
+  } catch {
+    // Invalid configuration leaves assessments disabled.
+  }
+  return null;
+}
+
 export function tokenTrustCheckDailyLimit(): number | null {
   const raw = process.env.TOKEN_TRUST_CHECK_DAILY_LIMIT?.trim() ?? "";
   const limit = Number(raw);
@@ -14,7 +43,7 @@ export function isTokenTrustCheckEnabled(): boolean {
     && (plan === "demo" || plan === "pro")
     && tokenTrustCheckDailyLimit() !== null
     && hasConfiguredSolanaRpc()
-    && isPartnerFlowUpstashConfigured();
+    && tokenTrustQuotaProvider() !== null;
 }
 
 function hasConfiguredSolanaRpc(): boolean {
