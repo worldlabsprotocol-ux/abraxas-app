@@ -51,6 +51,10 @@ jobs:
         env:
           TOKEN_TRUST_QUOTA_TEST_DATABASE_URL: postgresql://quota_test_admin:local_test_only@127.0.0.1:5432/token_trust_quota_test
         run: node supabase/preview/token_trust_quota.test.mjs
+      - name: PostgreSQL hybrid succession atomicity and recovery fixture
+        env:
+          PQ_SUCCESSION_TEST_DATABASE_URL: postgresql://quota_test_admin:local_test_only@127.0.0.1:5432/token_trust_quota_test
+        run: node --import tsx packages/abraxas-independent-verifier/test/experimentalHybridSuccession.pg.ts
 
   typescript-validation:
     name: typescript-validation

@@ -4,7 +4,8 @@
     "deploymentEnabled": {
       "feature/token-trust-check": false,
       "codex/token-trust-check-preview": false,
-      "codex/pq-verifier-phase-1": false
+      "codex/pq-verifier-phase-1": false,
+      "codex/pq-governed-authority-phase-2a": false
     }
   },
   "ignoreCommand": "bash scripts/operations/vercel-ignored-build-step.sh",
