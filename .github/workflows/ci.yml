@@ -40,7 +40,7 @@ jobs:
       - name: Token assessment and existing workflow regressions
         run: >-
           npx vitest run app/api/token-trust-check/assess/route.test.ts
-          lib/tokenTrustCheck/assessment.test.ts lib/tokenTrustCheck/solanaMint.test.ts
+          lib/tokenTrustCheck/assessment.test.ts lib/tokenTrustCheck/solanaMint.test.ts lib/tokenTrustCheck/postgresQuota.test.ts
           lib/tokenTrustCheck/acceptance.test.ts lib/tokenTrustCheck/policy.test.ts
           lib/partner/partnerFlowRateLimit.test.ts lib/partner/launchpad/launchpadRateLimit.test.ts
           lib/product/demoRuntime.test.ts lib/product/institutionalPreviewRuntime.test.ts
