@@ -5,7 +5,7 @@ export const HYBRID_SUITE = "ed25519+ml-dsa-65:v1";
 export const MAX_HYBRID_BUNDLE_BYTES = 65_536;
 const algorithms = ["ed25519", "ml-dsa-65"] as const;
 type Algorithm = typeof algorithms[number];
-type Pair<T> = Record<Algorithm, T>;
+export type Pair<T> = Record<Algorithm, T>;
 type Context = {
   issuer: string; environment: string; tenant: string; audience: string; policy: string;
 };
@@ -16,7 +16,7 @@ type Body = {
   epoch: number; issuedAt: number; expiresAt: number; keyIds: Pair<string>; payload: Data;
 };
 type Envelope = { body: Body; signatures: Pair<string> };
-type Pin = {
+export type Pin = {
   context: Context;
   epoch: number;
   policyDigest: string;
@@ -28,29 +28,29 @@ const suites = {
   "ml-dsa-65": { publicBytes: 1974, signatureBytes: 3309 },
 } as const;
 
-function shape(value: unknown, keys: readonly string[]): value is Data {
+export function shape(value: unknown, keys: readonly string[]): value is Data {
   return value !== null && typeof value === "object" && !Array.isArray(value) &&
     Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
 }
 
-function pair(value: unknown): value is Pair<string> {
+export function pair(value: unknown): value is Pair<string> {
   return shape(value, algorithms) && algorithms.every(a => typeof value[a] === "string");
 }
 
-function context(value: unknown): value is Context {
+export function context(value: unknown): value is Context {
   const keys = ["issuer", "environment", "tenant", "audience", "policy"];
   return shape(value, keys) && keys.every(key => identifier(value[key]));
 }
 
-function identifier(value: unknown): value is string {
+export function identifier(value: unknown): value is string {
   return typeof value === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$/.test(value);
 }
 
-function digest(value: unknown): value is string {
+export function digest(value: unknown): value is string {
   return typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 }
 
-function integer(value: unknown): value is number {
+export function integer(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
@@ -99,20 +99,29 @@ function bodyDigest(body: Body): string {
 }
 
 function verifyBoth(envelope: Envelope, keys: Pair<string>): void {
-  const message = transcript(envelope.body);
+  verifyHybridDetached(transcript(envelope.body), keys, envelope.body.keyIds, envelope.signatures);
+}
+
+export function verifyHybridDetached(message: Uint8Array, keys: Pair<string>, keyIds: Pair<string>, signatures: Pair<string>): void {
   for (const algorithm of algorithms) {
     const format = suites[algorithm];
     const der = decode(keys[algorithm], format.publicBytes);
     const key = createPublicKey({ key: der, format: "der", type: "spki" });
     const keyId = createHash("sha256").update(algorithm + "\0").update(der).digest("hex");
     if (key.asymmetricKeyType !== algorithm || !der.equals(key.export({ format: "der", type: "spki" })) ||
-        keyId !== envelope.body.keyIds[algorithm] ||
-        !verify(null, message, key, decode(envelope.signatures[algorithm], format.signatureBytes))) throw Error();
+        keyId !== keyIds[algorithm] ||
+        !verify(null, message, key, decode(signatures[algorithm], format.signatureBytes))) throw Error();
   }
 }
 
 function active(body: Body, now: number): boolean {
   return body.issuedAt <= now && now < body.expiresAt;
+}
+
+export function verifyPinnedHybridPolicy(value: unknown, pin: Pin, now: number): void {
+  const policy = readEnvelope(value, "suite_policy", pin);
+  if (!active(policy.body, now) || bodyDigest(policy.body) !== pin.policyDigest) throw Error();
+  verifyBoth(policy, pin.rootKeys);
 }
 
 /** Offline fixture verifier for Node >=24.6. Replay consumption belongs to the caller. */
