@@ -3,7 +3,8 @@
   "git": {
     "deploymentEnabled": {
       "feature/token-trust-check": false,
-      "codex/token-trust-check-preview": false
+      "codex/token-trust-check-preview": false,
+      "codex/pq-verifier-phase-1": false
     }
   },
   "ignoreCommand": "bash scripts/operations/vercel-ignored-build-step.sh",

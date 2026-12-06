@@ -46,7 +46,7 @@ jobs:
           lib/product/demoRuntime.test.ts lib/product/institutionalPreviewRuntime.test.ts
           lib/supabase/runtimeSupabaseBinding.test.ts
           lib/decisionReceipts/issuanceFinalization.test.ts
-          packages/abraxas-independent-verifier/src/v1_1_0/adversarial.test.ts
+          packages/abraxas-independent-verifier/src
       - name: PostgreSQL atomic quota and permission tests
         env:
           TOKEN_TRUST_QUOTA_TEST_DATABASE_URL: postgresql://quota_test_admin:local_test_only@127.0.0.1:5432/token_trust_quota_test
