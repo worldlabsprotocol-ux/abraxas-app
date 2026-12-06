@@ -55,7 +55,7 @@ export function verifyHybridSuccessionChain(
     const approvals = new Set<string>();
     const governanceIds = fingerprints(governanceKeys);
     for (const step of chain as unknown[]) {
-      if (!shape(step, ["body", "successorKeys", "successorPolicy", "previous", "governance", "possession"]) ||
+      if (!shape(step, ["body", "previousPolicy", "successorKeys", "successorPolicy", "previous", "governance", "possession"]) ||
           !boundedKeys(step.successorKeys) || !pair(step.previous) || !pair(step.governance) ||
           !pair(step.possession) || !shape(step.body, bodyKeys)) return null;
       const b = step.body;
@@ -71,6 +71,7 @@ export function verifyHybridSuccessionChain(
           !integer(b.activatesAt) || b.activatesAt <= lastActivation || b.activatesAt > now ||
           !integer(b.expiresAt) || now >= b.expiresAt || !identifier(b.approvalId) ||
           approvals.has(b.approvalId)) return null;
+      verifyPinnedHybridPolicy(step.previousPolicy, pin, now, b.activatesAt);
       const bytes = canonicalizeJson(b);
       const message = (role: "previous" | "governance" | "possession") =>
         Buffer.from("abraxas:experimental-hybrid-succession:v1:" + role + "\0" + bytes, "utf8");

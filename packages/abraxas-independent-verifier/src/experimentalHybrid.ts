@@ -118,9 +118,9 @@ function active(body: Body, now: number): boolean {
   return body.issuedAt <= now && now < body.expiresAt;
 }
 
-export function verifyPinnedHybridPolicy(value: unknown, pin: Pin, now: number): void {
+export function verifyPinnedHybridPolicy(value: unknown, pin: Pin, now: number, authorizedAt = now): void {
   const policy = readEnvelope(value, "suite_policy", pin);
-  if (!active(policy.body, now) || bodyDigest(policy.body) !== pin.policyDigest) throw Error();
+  if (!active(policy.body, now) || !active(policy.body, authorizedAt) || bodyDigest(policy.body) !== pin.policyDigest) throw Error();
   verifyBoth(policy, pin.rootKeys);
 }
 

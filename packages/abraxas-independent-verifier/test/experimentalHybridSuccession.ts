@@ -17,8 +17,8 @@ const authority = keyPair();
 const status = keyPair();
 const scope = { issuer: "fixture-issuer", environment: "sandbox", tenant: "tenant", audience: "app", policy: "policy" };
 
-export function policyFixture(epoch: number, keys = keyPair(), context = scope) {
-  const body = { version: 1, suite: HYBRID_SUITE, purpose: "suite_policy", context, epoch, issuedAt: 100, expiresAt: 3000,
+export function policyFixture(epoch: number, keys = keyPair(), context = scope, validity = { issuedAt: 100, expiresAt: 3000 }) {
+  const body = { version: 1, suite: HYBRID_SUITE, purpose: "suite_policy", context, epoch, ...validity,
     keyIds: ids(keys), payload: { authorityKeys: publicKeys(authority), statusKeys: publicKeys(status), statusMaxAgeMs: 300 } };
   const bytes = Buffer.concat([Buffer.from("abraxas:experimental-hybrid-artifact:v1\0"), encode(body)]);
   const pin: Pin = { context, epoch, policyDigest: sha(bytes), rootKeys: publicKeys(keys) };
@@ -35,7 +35,7 @@ export function transition(previous: PolicyFixture, next: PolicyFixture, governa
   };
   const signed = (role: string, keys: Keys) =>
     signatures(Buffer.concat([Buffer.from("abraxas:experimental-hybrid-succession:v1:" + role + "\0"), encode(body)]), keys);
-  return { body, successorKeys: next.pin.rootKeys, successorPolicy: next.artifact,
+  return { body, previousPolicy: previous.artifact, successorKeys: next.pin.rootKeys, successorPolicy: next.artifact,
     previous: signed("previous", previous.keys), governance: signed("governance", governance),
     possession: signed("possession", next.keys) };
 }

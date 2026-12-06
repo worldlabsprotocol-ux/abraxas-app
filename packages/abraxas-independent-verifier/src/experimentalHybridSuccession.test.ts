@@ -44,6 +44,17 @@ describe("experimental hybrid succession", () => {
     expect(verify(encode([f.first]), f.previous.pin, f.governanceKeys, 2000)).toBeNull();
   });
 
+  it("requires the exact predecessor policy to be active at activation and execution", () => {
+    const f = successionFixture();
+    const expired = policyFixture(7, f.previous.keys, f.previous.pin.context, { issuedAt: 100, expiresAt: 900 });
+    const futureAtActivation = policyFixture(7, f.previous.keys, f.previous.pin.context, { issuedAt: 201, expiresAt: 3000 });
+    for (const predecessor of [expired, futureAtActivation]) {
+      const step = transition(predecessor, f.next, f.governance, "bad-predecessor-window");
+      expect(verify(encode([step]), predecessor.pin, f.governanceKeys, f.now)).toBeNull();
+    }
+    const substituted = { ...f.first, previousPolicy: expired.artifact };
+    expect(verify(encode([substituted]), f.previous.pin, f.governanceKeys, f.now)).toBeNull();
+  });
   it("rejects repeated approval identifiers inside an otherwise valid chain", () => {
     const f = successionFixture();
     const replay = transition(f.next, f.later, f.governance, "approval-8", 300);
