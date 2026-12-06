@@ -14,6 +14,44 @@ env:
   ONNXRUNTIME_NODE_INSTALL_CUDA: skip
 
 jobs:
+  token-trust-quota:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: quota_test_admin
+          POSTGRES_PASSWORD: local_test_only
+          POSTGRES_DB: token_trust_quota_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U quota_test_admin -d token_trust_quota_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Token assessment and existing workflow regressions
+        run: >-
+          npx vitest run app/api/token-trust-check/assess/route.test.ts
+          lib/tokenTrustCheck/assessment.test.ts lib/tokenTrustCheck/solanaMint.test.ts lib/tokenTrustCheck/postgresQuota.test.ts
+          lib/tokenTrustCheck/acceptance.test.ts lib/tokenTrustCheck/policy.test.ts
+          lib/partner/partnerFlowRateLimit.test.ts lib/partner/launchpad/launchpadRateLimit.test.ts
+          lib/product/demoRuntime.test.ts lib/product/institutionalPreviewRuntime.test.ts
+          lib/supabase/runtimeSupabaseBinding.test.ts
+          lib/decisionReceipts/issuanceFinalization.test.ts
+          packages/abraxas-independent-verifier/src/v1_1_0/adversarial.test.ts
+      - name: PostgreSQL atomic quota and permission tests
+        env:
+          TOKEN_TRUST_QUOTA_TEST_DATABASE_URL: postgresql://quota_test_admin:local_test_only@127.0.0.1:5432/token_trust_quota_test
+        run: node supabase/preview/token_trust_quota.test.mjs
+
   typescript-validation:
     name: typescript-validation
     runs-on: ubuntu-latest

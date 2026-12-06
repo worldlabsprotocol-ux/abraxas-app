@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AbxInstitutionalWorkspaceShell } from "@/components/design/AbxInstitutionalWorkspaceShell";
+import { IntegrationStudioOperationalProvider } from "@/components/developers/integrationStudioOperationalContext";
 import { IntegrationStudioStageGuide } from "@/components/developers/IntegrationStudioStageGuide";
 import { IntegrationStudioStageProvider } from "@/lib/developers/integrationStudioStageContext";
 import type { IntegrationStudioStageId } from "@/lib/developers/useIntegrationStudioStage";
@@ -95,7 +96,7 @@ export function IntegrationStudioWorkspace({
       ? hashStep
       : "policy";
 
-  return (
+  const workspace = (
     <IntegrationStudioStageProvider stage={studioStage}>
       <AbxInstitutionalWorkspaceShell
         className={
@@ -147,4 +148,5 @@ export function IntegrationStudioWorkspace({
       </AbxInstitutionalWorkspaceShell>
     </IntegrationStudioStageProvider>
   );
+  return <IntegrationStudioOperationalProvider>{workspace}</IntegrationStudioOperationalProvider>;
 }
