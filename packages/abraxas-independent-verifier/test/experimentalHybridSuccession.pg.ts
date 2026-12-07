@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { exerciseHybridCheckpointPostgres } from "./experimentalHybridCheckpoint.pg";
 import { encode } from "./experimentalHybrid";
 import { successionFixture, transition } from "./experimentalHybridSuccession";
 import { advance, fixtureClient, installCheckpoint, readAtCheckpoint, schema } from "./experimentalHybridSuccessionStore";
@@ -62,6 +63,7 @@ async function main() {
       assert.equal(await installCheckpoint(restarted, latest), true);
       assert.equal(await readAtCheckpoint(restarted, latest), f.later.pin);
     } finally { await restarted.end(); }
+    await exerciseHybridCheckpointPostgres(url);
     console.log("PostgreSQL succession: one concurrent winner, approval replay rollback, reconnect and trusted recovery passed");
   } finally {
     await Promise.allSettled([primary.end(), concurrent.end(), observer.end()]);
