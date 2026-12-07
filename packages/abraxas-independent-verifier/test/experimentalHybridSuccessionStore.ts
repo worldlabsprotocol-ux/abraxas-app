@@ -48,7 +48,7 @@ export async function readAtCheckpoint(client: Client, checkpoint: Checkpoint): 
 }
 
 /** Recovery requires the fresh authenticated checkpoint and its consumed-approval ledger. */
-export async function installCheckpoint(client: Client, checkpoint: Checkpoint): Promise<boolean> {
+export async function installCheckpoint(client: Client, checkpoint: Checkpoint, onApplied?: () => Promise<void>): Promise<boolean> {
   if (!validCheckpoint(checkpoint)) return false;
   const id = scope(checkpoint.pin);
   await client.query("BEGIN");
@@ -65,6 +65,7 @@ export async function installCheckpoint(client: Client, checkpoint: Checkpoint):
         [id, checkpoint.consumedApprovals],
       );
       if (await readAtCheckpoint(client, checkpoint)) {
+        await onApplied?.();
         await client.query("COMMIT");
         return true;
       }
@@ -80,6 +81,7 @@ export async function installCheckpoint(client: Client, checkpoint: Checkpoint):
 /** CAS and approval consumption share a transaction; the witness must match the starting state. */
 export async function advance(
   client: Client, wire: Uint8Array, checkpoint: Checkpoint, governanceKeys: Pair<string>, now: number,
+  onApplied?: () => Promise<void>,
 ): Promise<boolean> {
   if (!validCheckpoint(checkpoint)) return false;
   const previous = checkpoint.pin;
@@ -100,6 +102,7 @@ export async function advance(
       "INSERT INTO pq_succession_fixture.approvals (scope, approval_id) SELECT $1, unnest($2::text[])",
       [scope(previous), result.approvalIds],
     );
+    await onApplied?.();
     await client.query("COMMIT");
     return true;
   } catch (error) {
