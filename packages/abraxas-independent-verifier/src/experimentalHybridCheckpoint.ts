@@ -32,13 +32,13 @@ function ids(keys: Pair<string>): Pair<string> {
   return { ed25519: fingerprint("ed25519"), "ml-dsa-65": fingerprint("ml-dsa-65") };
 }
 
-/** Authenticate a portable, short-lived sandbox checkpoint without networking. */
+/** Authenticate checkpoint evidence offline. Its time window cannot establish current authority. */
 export function verifyHybridCheckpoint(
   wire: Uint8Array,
   trustedFloor: ContinuityState,
   governanceKeys: Pair<string>,
   now: number,
-): { state: ContinuityState; transition: Uint8Array | null } | null {
+): { state: ContinuityState; transition: Uint8Array | null; currentAuthority: "indeterminate" } | null {
   if (wire.byteLength > MAX_BYTES || !integer(now) || !validState(trustedFloor) || !pair(governanceKeys)) return null;
   try {
     const json = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(wire);
@@ -85,7 +85,7 @@ export function verifyHybridCheckpoint(
     const transcript = (role: string) => Buffer.from("abraxas:experimental-hybrid-checkpoint:v1:" + role + "\0" + bytes, "utf8");
     verifyHybridDetached(transcript("root"), state.pin.rootKeys, rootIds, value.root);
     verifyHybridDetached(transcript("governance"), governanceKeys, governanceIds, value.governance);
-    return { state, transition };
+    return { state, transition, currentAuthority: "indeterminate" };
   } catch {
     return null;
   }

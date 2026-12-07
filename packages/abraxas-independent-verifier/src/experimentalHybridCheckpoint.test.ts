@@ -11,7 +11,7 @@ describe("portable hybrid checkpoint", () => {
     const old = checkpointFixture(f, floor, f.previous, null, []);
     const latest = checkpointFixture(f, floor, f.later, [f.first, f.second], ["approval-8", "approval-9"]);
     const recovered = verify(encode(latest), floor, f.governanceKeys, f.now);
-    expect(recovered?.state).toEqual(latest.body.state);
+    expect(recovered).toMatchObject({ state: latest.body.state, currentAuthority: "indeterminate" });
     expect(verify(encode(old), recovered!.state, f.governanceKeys, f.now)).toBeNull();
   });
 
@@ -31,7 +31,8 @@ describe("portable hybrid checkpoint", () => {
     const prior = { pin: f.previous.pin, consumedApprovals: [] };
     const now = 2100;
     const refresh = checkpointFixture(f, floor, f.next, null, ["approval-8"], now);
-    expect(verify(encode(refresh), floor, f.governanceKeys, now)?.state).toEqual(floor);
+    expect(verify(encode(refresh), floor, f.governanceKeys, now))
+      .toMatchObject({ state: floor, currentAuthority: "indeterminate" });
     expect(verify(encode(refresh), prior, f.governanceKeys, now)).toBeNull();
     const expired = checkpointFixture(f, prior, f.next, [f.first], ["approval-8"], now);
     expect(verify(encode(expired), prior, f.governanceKeys, now)).toBeNull();
