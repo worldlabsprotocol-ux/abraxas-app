@@ -23,6 +23,23 @@ export function checkpointWireDigest(wire: Uint8Array): string {
   return createHash("sha256").update(wire).digest("hex");
 }
 
+/** Read role keys only from a successfully authenticated checkpoint and chain. */
+export function authenticatedCheckpointRoleKeys(wire: Uint8Array, checkpoint: VerifiedCheckpoint, floor: ContinuityState) {
+  type PolicyRoles = { body: { payload: { authorityKeys: Pair<string>; statusKeys: Pair<string> } } };
+  const evidence = JSON.parse(Buffer.from(wire).toString("utf8")) as { policy: PolicyRoles };
+  const verifiedChain = checkpoint.transition
+    ? JSON.parse(Buffer.from(checkpoint.transition).toString("utf8")) as Array<{
+      successorKeys: Pair<string>; previousPolicy: PolicyRoles; successorPolicy: PolicyRoles;
+    }>
+    : [];
+  const policies = [evidence.policy, ...verifiedChain.flatMap(step => [step.previousPolicy, step.successorPolicy])];
+  return [
+    floor.pin.rootKeys, checkpoint.state.pin.rootKeys,
+    ...verifiedChain.map(step => step.successorKeys),
+    ...policies.flatMap(({ body: { payload } }) => [payload.authorityKeys, payload.statusKeys]),
+  ];
+}
+
 /** Authenticate distribution bytes independently of transport. No authorization or state effects. */
 export function verifyDistributedCheckpoint(input: {
   checkpoint: Uint8Array;
@@ -56,20 +73,7 @@ export function verifyDistributedCheckpoint(input: {
         !integer(b.expiresAt) || b.expiresAt <= now || b.expiresAt > request.requestedAt + policy.maxAgeMs ||
         (b.state !== "active" && b.state !== "revoked") || !pair(b.witnessIds) ||
         canonicalizeJson(envelope) !== json) return indeterminate;
-    // These fields come from the checkpoint and succession chain already authenticated above.
-    type PolicyRoles = { body: { payload: { authorityKeys: Pair<string>; statusKeys: Pair<string> } } };
-    const evidence = JSON.parse(Buffer.from(wire).toString("utf8")) as { policy: PolicyRoles };
-    const verifiedChain = checkpoint.transition
-      ? JSON.parse(Buffer.from(checkpoint.transition).toString("utf8")) as Array<{
-        successorKeys: Pair<string>; previousPolicy: PolicyRoles; successorPolicy: PolicyRoles;
-      }>
-      : [];
-    const policies = [evidence.policy, ...verifiedChain.flatMap(step => [step.previousPolicy, step.successorPolicy])];
-    const occupiedRoles = [
-      governanceKeys, floor.pin.rootKeys, checkpoint.state.pin.rootKeys,
-      ...verifiedChain.map(step => step.successorKeys),
-      ...policies.flatMap(({ body: { payload } }) => [payload.authorityKeys, payload.statusKeys]),
-    ];
+    const occupiedRoles = [governanceKeys, ...authenticatedCheckpointRoleKeys(wire, checkpoint, floor)];
     if (occupiedRoles.some(keys => keys.ed25519 === policy.witnessKeys.ed25519 ||
         keys["ml-dsa-65"] === policy.witnessKeys["ml-dsa-65"])) return indeterminate;
     const transcript = Buffer.from("abraxas:experimental-checkpoint-freshness:v1\0" + canonicalizeJson(b), "utf8");

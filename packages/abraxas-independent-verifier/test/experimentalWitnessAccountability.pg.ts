@@ -35,9 +35,12 @@ async function retain(client: Client, artifact: Delivery, retained: Head): Promi
       return false;
     }
     const recorded = await client.query(
-      `INSERT INTO pq_succession_fixture.accountability_observations (sequence, nonce, observation, checkpoint, commit_evidence)
-       VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
-      [b.sequence, b.nonce, artifact.observation, artifact.delivery.checkpoint, artifact.commitEvidence],
+      `INSERT INTO pq_succession_fixture.accountability_observations (sequence, nonce, observation, checkpoint, commit_evidence, epoch, policy_digest, state)
+       SELECT $1, $2, $3, $4, $5, $6, $7, $8 WHERE $8 <> 'active' OR NOT EXISTS (
+         SELECT 1 FROM pq_succession_fixture.accountability_observations
+         WHERE epoch = $6 AND policy_digest = $7 AND state = 'revoked'
+       ) ON CONFLICT DO NOTHING`,
+      [b.sequence, b.nonce, artifact.observation, artifact.delivery.checkpoint, artifact.commitEvidence, b.epoch, b.policyDigest, b.state],
     );
     if (recorded.rowCount !== 1) {
       await client.query("ROLLBACK");
@@ -65,7 +68,8 @@ export async function exerciseWitnessAccountabilityPostgres(url: string) {
       INSERT INTO pq_succession_fixture.accountability_head VALUES (true, 0, NULL);
       CREATE TABLE pq_succession_fixture.accountability_commits (revision integer PRIMARY KEY, pin jsonb NOT NULL, checkpoint_digest text NOT NULL, state text NOT NULL);
       CREATE TABLE pq_succession_fixture.accountability_observations (
-        sequence integer PRIMARY KEY, nonce text UNIQUE NOT NULL, observation bytea NOT NULL, checkpoint bytea NOT NULL, commit_evidence bytea NOT NULL
+        sequence integer PRIMARY KEY, nonce text UNIQUE NOT NULL, observation bytea NOT NULL, checkpoint bytea NOT NULL, commit_evidence bytea NOT NULL,
+        epoch integer NOT NULL, policy_digest text NOT NULL, state text NOT NULL CHECK (state IN ('active', 'revoked'))
       );
     `);
     const allocate = async (client: Client) => (await client.query<{ sequence: number }>(
@@ -110,12 +114,23 @@ export async function exerciseWitnessAccountabilityPostgres(url: string) {
     assert.deepEqual(retainedWire.rows[0]?.checkpoint, observed.delivery.checkpoint);
     assert.deepEqual(retainedWire.rows[0]?.commit_evidence, observed.commitEvidence);
 
+    const revokedSequence = await allocate(a);
+    const revoked = f.build(revokedSequence, "revoked", { ...source.rows[0], state: "revoked", revision: 10 }, false, checkpoint);
+    assert.equal(await retain(b, revoked, retained), true);
+    const revokedHead = { sequence: revokedSequence,
+      digest: checkpointWireDigest(revoked.observation) };
+    await a.query("INSERT INTO pq_succession_fixture.accountability_commits VALUES ($1, $2, $3, $4)",
+      [11, JSON.stringify(f.f.next.pin), digest, "active"]);
+    const regression = f.build(await allocate(a), "active", { ...source.rows[0], revision: 11 }, false, checkpoint);
+    assert.equal(verifyWitnessConflict(revoked.observation, regression.observation, f.witnessPin), "revocation_regression");
+    assert.equal(await retain(restarted, regression, revokedHead), false);
+
     // Restore the local observation tables. The verifier still holds the independent high-water mark and evidence.
     await restarted.query("DELETE FROM pq_succession_fixture.accountability_observations");
     await restarted.query("UPDATE pq_succession_fixture.accountability_head SET sequence = 0, digest = NULL WHERE singleton");
-    assert.equal(await retain(restarted, observed, retained), false);
+    assert.equal(await retain(restarted, observed, revokedHead), false);
     assert.equal(verifyWitnessConflict(retainedWire.rows[0].observation, fork.observation, f.witnessPin), "sequence_equivocation");
-    console.log("PostgreSQL accountability: concurrent allocation, committed-state binding, restart, rollback and portable conflict passed");
+    console.log("PostgreSQL accountability: concurrent allocation, committed-state binding, restart, sticky revocation, rollback and portable conflict passed");
   } finally {
     await Promise.allSettled([a.end(), b.end(), restarted.end()]);
   }

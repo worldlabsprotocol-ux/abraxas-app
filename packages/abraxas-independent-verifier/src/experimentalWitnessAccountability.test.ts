@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { verifyCommittedWitnessObservation as verify, verifyWitnessConflict as conflict } from "./experimentalWitnessAccountability";
 import { accountabilityFixture } from "../test/experimentalWitnessAccountability";
+import { checkpointWireDigest } from "./experimentalCheckpointDistribution";
+import { checkpointFixture } from "../test/experimentalHybridCheckpoint";
+import { authority, keyPair } from "../test/experimentalHybridSuccession";
 import { encode } from "../test/experimentalHybrid";
 
 describe("offline witness accountability", () => {
@@ -25,7 +28,34 @@ describe("offline witness accountability", () => {
     expect(conflict(first.observation, revoked.observation, a.witnessPin)).toBe("sequence_equivocation");
     expect(conflict(revoked.observation, a.build(2, "active").observation, a.witnessPin)).toBe("revocation_regression");
     expect(conflict(first.observation, first.observation, a.witnessPin)).toBeNull();
-    expect(conflict(first.observation, a.build(1, "active").observation, a.witnessPin)).toBeNull();
+    const retry = a.build(1, "active", undefined, false, first.delivery.checkpoint, undefined, first.commitEvidence);
+    expect(retry.observation).not.toEqual(first.observation);
+    expect(verify(retry)).not.toBeNull();
+    expect(conflict(first.observation, retry.observation, a.witnessPin)).toBeNull();
+  });
+
+  it("commits each sequence to exact checkpoint and commit evidence bytes", () => {
+    const a = accountabilityFixture();
+    const first = a.build(1, "active");
+    const secondCommit = a.build(1, "active", {
+      pin: a.f.next.pin, checkpointDigest: checkpointWireDigest(first.delivery.checkpoint), state: "active", revision: 10,
+    }, false, first.delivery.checkpoint);
+    const checkpoint = encode(checkpointFixture(a.f, a.floor, a.f.next, [a.f.first], ["approval-8"], a.f.now - 1));
+    const refreshed = a.build(1, "active", undefined, false, checkpoint);
+    for (const valid of [first, secondCommit, refreshed]) expect(verify(valid)).not.toBeNull();
+    expect(conflict(first.observation, secondCommit.observation, a.witnessPin)).toBe("sequence_equivocation");
+    expect(conflict(first.observation, refreshed.observation, a.witnessPin)).toBe("sequence_equivocation");
+    expect(conflict(first.observation, a.build(2, "active", undefined, false, checkpoint).observation, a.witnessPin)).toBeNull();
+  });
+
+  it("rejects commit attestor keys reused from any authenticated role", () => {
+    const a = accountabilityFixture();
+    for (const signer of [authority, a.f.governance, a.f.previous.keys, a.f.next.keys]) {
+      expect(verify(a.build(1, "active", undefined, false, undefined, signer))).toBeNull();
+    }
+    const fresh = keyPair();
+    const mixed = { ...fresh, ed25519: authority.ed25519 };
+    expect(verify(a.build(1, "active", undefined, false, undefined, mixed))).toBeNull();
   });
 
   it.each(["issuer", "tenant", "audience", "policy", "environment"] as const)("rejects mismatched %s", field => {

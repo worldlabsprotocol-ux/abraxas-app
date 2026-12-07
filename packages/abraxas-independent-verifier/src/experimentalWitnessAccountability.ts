@@ -1,6 +1,6 @@
 import { canonicalizeJson } from "./canonical";
 import { HYBRID_SUITE, context, digest, identifier, integer, pair, shape, verifyHybridDetached, type Pair, type Pin } from "./experimentalHybrid";
-import { checkpointWireDigest, verifyDistributedCheckpoint } from "./experimentalCheckpointDistribution";
+import { authenticatedCheckpointRoleKeys, checkpointWireDigest, verifyDistributedCheckpoint } from "./experimentalCheckpointDistribution";
 
 type Scope = Pin["context"];
 type State = "active" | "revoked";
@@ -52,7 +52,8 @@ export function verifyWitnessConflict(first: Uint8Array, second: Uint8Array, pin
     const a = observation(first, pin), b = observation(second, pin);
     if (!a || !b) return null;
     if (a.sequence === b.sequence && (
-      a.epoch !== b.epoch || a.policyDigest !== b.policyDigest || a.state !== b.state
+      a.epoch !== b.epoch || a.policyDigest !== b.policyDigest || a.state !== b.state ||
+      a.checkpointDigest !== b.checkpointDigest || a.commitDigest !== b.commitDigest
     )) return "sequence_equivocation";
     const [earlier, later] = a.sequence < b.sequence ? [a, b] : [b, a];
     if (earlier.sequence < later.sequence && earlier.epoch === later.epoch &&
@@ -81,10 +82,11 @@ export function verifyCommittedWitnessObservation(input: {
     if (!committed || distributed.outcome !== "authenticated_checkpoint" ||
         distributed.freshness !== (b.state === "active" ? "freshly_attested" : "revoked")) return null;
     const { pin } = distributed.checkpoint.state;
+    const authorityRoles = authenticatedCheckpointRoleKeys(delivery.checkpoint, distributed.checkpoint, delivery.floor);
     if ((["ed25519", "ml-dsa-65"] as const).some(alg => {
       return witness.keys[alg] !== delivery.policy.witnessKeys[alg] ||
-        [witness.keys, pin.rootKeys, delivery.floor.pin.rootKeys, delivery.governanceKeys]
-          .some(keys => keys[alg] === commitKeys[alg]);
+        [witness.keys, delivery.governanceKeys, ...authorityRoles].some(keys => keys[alg] === commitKeys[alg]) ||
+        authorityRoles.some(keys => keys[alg] === delivery.governanceKeys[alg]);
     })) return null;
     if (b.checkpointDigest !== checkpointWireDigest(delivery.checkpoint) || b.epoch !== pin.epoch ||
         b.policyDigest !== pin.policyDigest || canonicalizeJson(b.scope) !== canonicalizeJson(pin.context) ||

@@ -13,7 +13,7 @@ const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("he
 export const ids = (keys: Keys) => pair(a => sha(Buffer.concat([Buffer.from(a + "\0"), der(keys, a)])));
 export const signatures = (bytes: Uint8Array, keys: Keys) => pair(a => sign(null, bytes, keys[a].privateKey).toString("base64url"));
 
-const authority = keyPair();
+export const authority = keyPair();
 const status = keyPair();
 const scope = { issuer: "fixture-issuer", environment: "sandbox", tenant: "tenant", audience: "app", policy: "policy" };
 
