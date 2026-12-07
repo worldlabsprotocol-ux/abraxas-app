@@ -8,7 +8,7 @@ const pair = <T>(fn: (a: typeof algs[number]) => T) =>
 export const keyPair = () => pair(a => a === "ed25519" ? generateKeyPairSync("ed25519") : generateKeyPairSync("ml-dsa-65"));
 type Keys = ReturnType<typeof keyPair>;
 const der = (keys: Keys, a: typeof algs[number]) => keys[a].publicKey.export({ type: "spki", format: "der" });
-const publicKeys = (keys: Keys) => pair(a => der(keys, a).toString("base64url"));
+export const publicKeys = (keys: Keys) => pair(a => der(keys, a).toString("base64url"));
 const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 export const ids = (keys: Keys) => pair(a => sha(Buffer.concat([Buffer.from(a + "\0"), der(keys, a)])));
 export const signatures = (bytes: Uint8Array, keys: Keys) => pair(a => sign(null, bytes, keys[a].privateKey).toString("base64url"));
