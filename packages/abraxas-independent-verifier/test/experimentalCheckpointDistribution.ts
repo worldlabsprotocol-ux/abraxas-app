@@ -4,7 +4,7 @@ import { checkpointWireDigest, type FreshnessPolicy, type FreshnessRequest } fro
 import { encode } from "./experimentalHybrid";
 import { ids, keyPair, publicKeys, signatures } from "./experimentalHybridSuccession";
 
-const witness = keyPair();
+export const witness = keyPair();
 export const freshnessPolicy: FreshnessPolicy = { maxAgeMs: 100, witnessKeys: publicKeys(witness) };
 
 export function freshnessRequest(now: number): FreshnessRequest {
