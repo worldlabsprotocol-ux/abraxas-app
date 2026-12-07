@@ -3,7 +3,7 @@ import { verifyDistributedCheckpoint as verify } from "./experimentalCheckpointD
 import { encode } from "../test/experimentalHybrid";
 import { checkpointFixture } from "../test/experimentalHybridCheckpoint";
 import { freshnessFixture, freshnessPolicy, freshnessRequest } from "../test/experimentalCheckpointDistribution";
-import { keyPair, successionFixture } from "../test/experimentalHybridSuccession";
+import { keyPair, publicKeys, successionFixture } from "../test/experimentalHybridSuccession";
 
 function scenario() {
   const f = successionFixture();
@@ -59,6 +59,30 @@ describe("transport-independent checkpoint distribution", () => {
     expect(verify({ ...input, attestation: unknown })).toMatchObject({ freshness: "indeterminate" });
   });
 
+  it("rejects witness keys shared with any authenticated root or governance role", () => {
+    const { f, input } = scenario();
+    const checkpoint = encode(checkpointFixture(f, input.floor, f.later, [f.first, f.second], ["approval-8", "approval-9"]));
+    for (const keys of [f.previous.keys, f.next.keys, f.later.keys, f.governance]) {
+      const attestation = encode(freshnessFixture(checkpoint, input.request, { keys }));
+      expect(verify({ ...input, checkpoint, attestation,
+        policy: { ...input.policy, witnessKeys: publicKeys(keys) } })).toMatchObject({ freshness: "indeterminate" });
+    }
+  });
+
+  it("treats malformed witness evidence as indeterminate and never upgrades current authority", () => {
+    const { f, input } = scenario();
+    expect(verify({ ...input, attestation: Uint8Array.of(255) })).toMatchObject({
+      freshness: "indeterminate", checkpoint: { currentAuthority: "indeterminate" },
+    });
+    const old = encode(checkpointFixture(f, input.floor, f.previous, null, []));
+    const attestation = encode(freshnessFixture(old, input.request));
+    // A witness with a lagging view can still authenticate its own observation.
+    expect(verify({ ...input, checkpoint: old, attestation })).toMatchObject({
+      freshness: "freshly_attested", checkpoint: { currentAuthority: "indeterminate" },
+    });
+    expect(verify({ ...input, checkpoint: old, attestation,
+      floor: { pin: f.next.pin, consumedApprovals: ["approval-8"] } })).toEqual({ outcome: "invalid_checkpoint" });
+  });
   it("cannot launder missing succession, rollback, corrupted bytes or another scope through a valid witness", () => {
     const { f, input } = scenario();
     const gap = encode(checkpointFixture(f, input.floor, f.next, null, []));

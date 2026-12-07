@@ -56,11 +56,22 @@ export function verifyDistributedCheckpoint(input: {
         !integer(b.expiresAt) || b.expiresAt <= now || b.expiresAt > request.requestedAt + policy.maxAgeMs ||
         (b.state !== "active" && b.state !== "revoked") || !pair(b.witnessIds) ||
         canonicalizeJson(envelope) !== json) return indeterminate;
-    for (const algorithm of ["ed25519", "ml-dsa-65"] as const) {
-      if (policy.witnessKeys[algorithm] === governanceKeys[algorithm] ||
-          policy.witnessKeys[algorithm] === checkpoint.state.pin.rootKeys[algorithm] ||
-          policy.witnessKeys[algorithm] === floor.pin.rootKeys[algorithm]) return indeterminate;
-    }
+    // These fields come from the checkpoint and succession chain already authenticated above.
+    type PolicyRoles = { body: { payload: { authorityKeys: Pair<string>; statusKeys: Pair<string> } } };
+    const evidence = JSON.parse(Buffer.from(wire).toString("utf8")) as { policy: PolicyRoles };
+    const verifiedChain = checkpoint.transition
+      ? JSON.parse(Buffer.from(checkpoint.transition).toString("utf8")) as Array<{
+        successorKeys: Pair<string>; previousPolicy: PolicyRoles; successorPolicy: PolicyRoles;
+      }>
+      : [];
+    const policies = [evidence.policy, ...verifiedChain.flatMap(step => [step.previousPolicy, step.successorPolicy])];
+    const occupiedRoles = [
+      governanceKeys, floor.pin.rootKeys, checkpoint.state.pin.rootKeys,
+      ...verifiedChain.map(step => step.successorKeys),
+      ...policies.flatMap(({ body: { payload } }) => [payload.authorityKeys, payload.statusKeys]),
+    ];
+    if (occupiedRoles.some(keys => keys.ed25519 === policy.witnessKeys.ed25519 ||
+        keys["ml-dsa-65"] === policy.witnessKeys["ml-dsa-65"])) return indeterminate;
     const transcript = Buffer.from("abraxas:experimental-checkpoint-freshness:v1\0" + canonicalizeJson(b), "utf8");
     verifyHybridDetached(transcript, policy.witnessKeys, b.witnessIds, envelope.signatures);
     return { ...authenticated, freshness: b.state === "active" ? "freshly_attested" : "revoked" };

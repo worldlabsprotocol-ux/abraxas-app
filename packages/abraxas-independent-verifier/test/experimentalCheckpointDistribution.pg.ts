@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import type { Client } from "pg";
 import { verifyDistributedCheckpoint } from "../src/experimentalCheckpointDistribution";
 import { encode } from "./experimentalHybrid";
@@ -8,12 +9,28 @@ import { successionFixture, transition } from "./experimentalHybridSuccession";
 import { advance, fixtureClient, installCheckpoint, readAtCheckpoint } from "./experimentalHybridSuccessionStore";
 
 type Delivery = Parameters<typeof verifyDistributedCheckpoint>[0];
+class WitnessRevocationRecorded extends Error {}
 
 /** Fixture only, no application effect. Pin, ledger and retained delivery commit together. */
 async function retain(client: Client, delivery: Delivery, interrupt = false): Promise<boolean> {
   const result = verifyDistributedCheckpoint(delivery);
-  if (result.outcome !== "authenticated_checkpoint" || result.freshness !== "freshly_attested") return false;
+  if (result.outcome !== "authenticated_checkpoint" || result.freshness === "indeterminate") return false;
+  const pinId = createHash("sha256").update(encode(result.checkpoint.state.pin)).digest("hex");
+  // The upsert serializes active retention and revocation for this exact scoped pin.
+  const recordObservation = async (revoked: boolean) => {
+    const { rows: [row] } = await client.query<{ revoked: boolean }>(
+      `INSERT INTO pq_succession_fixture.witness_state AS prior (pin_id, revoked) VALUES ($1, $2)
+       ON CONFLICT (pin_id) DO UPDATE SET revoked = prior.revoked OR EXCLUDED.revoked
+       RETURNING revoked`, [pinId, revoked],
+    );
+    return row.revoked;
+  };
+  if (result.freshness === "revoked") {
+    await recordObservation(true);
+    return false;
+  }
   const record = async () => {
+    if (await recordObservation(false)) throw new WitnessRevocationRecorded();
     await client.query(
       "INSERT INTO pq_succession_fixture.deliveries (nonce, checkpoint, attestation) VALUES ($1, $2, $3)",
       [delivery.request.nonce, Buffer.from(delivery.checkpoint), Buffer.from(delivery.attestation!)],
@@ -25,6 +42,7 @@ async function retain(client: Client, delivery: Delivery, interrupt = false): Pr
       ? await advance(client, result.checkpoint.transition, delivery.floor, delivery.governanceKeys, delivery.now, record)
       : await installCheckpoint(client, result.checkpoint.state, record);
   } catch (error) {
+    if (error instanceof WitnessRevocationRecorded) return false;
     if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") return false;
     throw error;
   }
@@ -42,6 +60,7 @@ export async function exerciseCheckpointDistributionPostgres(url: string) {
   try {
     await Promise.all([a.connect(), b.connect()]);
     await a.query("CREATE TABLE pq_succession_fixture.deliveries (nonce text PRIMARY KEY, checkpoint bytea NOT NULL, attestation bytea NOT NULL)");
+    await a.query("CREATE TABLE pq_succession_fixture.witness_state (pin_id text PRIMARY KEY, revoked boolean NOT NULL)");
     const initial = deliver(encode(checkpointFixture(f, floor, f.previous, null, [])));
     assert.equal(await retain(a, { ...initial, attestation: null }), false);
     assert.equal(await retain(a, initial), true);
@@ -79,12 +98,18 @@ export async function exerciseCheckpointDistributionPostgres(url: string) {
     await restarted.query("UPDATE pq_succession_fixture.pins SET pin = $1::jsonb WHERE pin->'context'->>'tenant' = 'distribution-fixture'", [JSON.stringify(floor.pin)]);
     assert.equal(await readAtCheckpoint(restarted, accepted), null);
     const recovery = encode(checkpointFixture(f, accepted, winner, null, winningApprovals, 2100));
-    assert.equal(await retain(restarted, deliver(recovery, accepted, 2100, "revoked")), false);
+
     assert.equal(await retain(restarted, { ...deliver(recovery, accepted, 2100), attestation: null }), false);
     assert.equal(await retain(restarted, deliver(recovery, floor, 2100)), false);
     assert.equal(await retain(restarted, deliver(recovery, accepted, 2100)), true);
     assert.deepEqual(await readAtCheckpoint(restarted, accepted), accepted.pin);
-    console.log("PostgreSQL distribution: race, higher fork, replay, interrupted writes and authenticated restore passed");
+    // A previously issued, still-fresh active observation with an unused challenge loses after revocation.
+    const olderActive = deliver(recovery, accepted, 2100);
+    assert.equal(await retain(a, deliver(recovery, accepted, 2101, "revoked")), false);
+    assert.equal(await retain(restarted, { ...olderActive, now: 2102 }), false);
+    assert.equal(await retain(b, deliver(recovery, accepted, 2102)), false);
+    assert.equal((await b.query("SELECT 1 FROM pq_succession_fixture.deliveries WHERE nonce = $1", [olderActive.request.nonce])).rowCount, 0);
+    console.log("PostgreSQL distribution: race, higher fork, replay, interrupted writes, authenticated restore and sticky revocation passed");
   } finally {
     await Promise.allSettled([a.end(), b.end(), restarted.end()]);
   }
