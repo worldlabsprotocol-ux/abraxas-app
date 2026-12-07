@@ -10,8 +10,8 @@ type Keys = ReturnType<typeof keyPair>;
 const der = (keys: Keys, a: typeof algs[number]) => keys[a].publicKey.export({ type: "spki", format: "der" });
 const publicKeys = (keys: Keys) => pair(a => der(keys, a).toString("base64url"));
 const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-const ids = (keys: Keys) => pair(a => sha(Buffer.concat([Buffer.from(a + "\0"), der(keys, a)])));
-const signatures = (bytes: Uint8Array, keys: Keys) => pair(a => sign(null, bytes, keys[a].privateKey).toString("base64url"));
+export const ids = (keys: Keys) => pair(a => sha(Buffer.concat([Buffer.from(a + "\0"), der(keys, a)])));
+export const signatures = (bytes: Uint8Array, keys: Keys) => pair(a => sign(null, bytes, keys[a].privateKey).toString("base64url"));
 
 const authority = keyPair();
 const status = keyPair();
@@ -40,8 +40,8 @@ export function transition(previous: PolicyFixture, next: PolicyFixture, governa
     possession: signed("possession", next.keys) };
 }
 
-export function successionFixture() {
-  const previous = policyFixture(7), next = policyFixture(8), later = policyFixture(9), rival = policyFixture(8);
+export function successionFixture(context = scope) {
+  const previous = policyFixture(7, keyPair(), context), next = policyFixture(8, keyPair(), context), later = policyFixture(9, keyPair(), context), rival = policyFixture(8, keyPair(), context);
   const governance = keyPair();
   return { previous, next, later, rival, governance, governanceKeys: publicKeys(governance), now: 1000,
     first: transition(previous, next, governance, "approval-8"),
