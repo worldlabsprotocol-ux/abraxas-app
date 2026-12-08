@@ -73,3 +73,13 @@ Run the verifier suite and disposable PostgreSQL succession job as before. To re
 ```sh
 node --expose-gc --import tsx packages/abraxas-independent-verifier/test/experimentalCheckpointDistribution.bench.ts
 ```
+
+### Phase 2D witness accountability fixture
+
+A versioned witness observation binds the authenticated checkpoint wire digest, policy digest and epoch, issuer/tenant/audience/environment/policy scope, observed revocation state, witness identity and sequence, and the challenge and observation times. The witness also binds the digest of a separate hybrid committed-state attestation. The disposable fixture records a checkpoint revision in the same transaction as the Phase 2A pin and approval update. A separate fixture attestor signs the checkpoint and revision read from committed storage. Its independently pinned keys are distinct from the witness, governance, and authenticated root, authority and status roles in the supplied checkpoint and succession chain.
+
+Two signed observations are the portable conflict proof. The offline verifier authenticates them using the independently pinned witness and scope. Each sequence names one exact checkpoint and one exact committed-state envelope. Changing either signed digest or the claimed policy state at that sequence is conflict evidence. A retry may change the challenge nonce and timestamps while keeping those commitments fixed. A refreshed checkpoint or reissued committed-state envelope requires a new sequence. Revoked-to-active regression for the same policy is detectable across increasing sequences. A witness can sign a false claim, so conflict evidence authenticates the contradiction independently of whether either claim has matching committed-state evidence.
+
+The disposable database fixture demonstrates atomic sequence allocation, retained signed bytes and checkpoint evidence, and refusal of replay, sequence rollback and older committed revisions. The relying party must retain its high-water mark and any conflict evidence outside the database restore domain. Missing or restored state fails closed against that mark. The independent verifier requires a separately provided minimum committed revision. It reports current authority as indeterminate even when both attestations verify.
+
+Real deployment still needs a governed source of committed-state attestations and revision floors, independent retention and sharing of conflict evidence, controls against attestor and witness collusion, and a protocol to handle missing or unseen observations. Neither the database nor the witness alone proves completeness, and the fixture runs no issuance, wallet action or public service.

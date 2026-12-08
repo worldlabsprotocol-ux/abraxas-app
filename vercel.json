@@ -7,7 +7,8 @@
       "codex/pq-verifier-phase-1": false,
       "codex/pq-governed-authority-phase-2a": false,
       "codex/pq-checkpoint-recovery-phase-2b": false,
-      "codex/pq-checkpoint-distribution-phase-2c": false
+      "codex/pq-checkpoint-distribution-phase-2c": false,
+      "codex/pq-witness-accountability-phase-2d": false
     }
   },
   "ignoreCommand": "bash scripts/operations/vercel-ignored-build-step.sh",
