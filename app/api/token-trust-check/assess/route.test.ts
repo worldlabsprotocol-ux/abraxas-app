@@ -106,6 +106,9 @@ it("exports a v2 assessment bound to the requested mint, provider data and polic
     genesis_hash: "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d", observed_at: observedAt,
     program: "SPL Token", owner: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
     decimals: 6, supply_base_units: "1000000", mint_authority: null, freeze_authority: null, extensions: [],
+    holder_concentration: {
+      source: "solana_rpc", accounts_observed: 2, largest_account_share: 0.4, top10_share_of_supply: 0.7,
+    },
   });
   const providerUpdatedAt = new Date(Date.now() - 5 * 60_000).toISOString();
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
@@ -113,6 +116,7 @@ it("exports a v2 assessment bound to the requested mint, provider data and polic
     market_data: {
       last_updated: providerUpdatedAt,
       current_price: { usd: 1 }, market_cap: { usd: 100 }, total_volume: { usd: 50 },
+      price_change_percentage_24h: 0.1,
     },
   })));
   const response = await submit();
@@ -163,6 +167,37 @@ it("fails closed on a PostgreSQL reservation timeout", async () => {
 it("refuses the PostgreSQL provider outside the isolated branch", async () => {
   configurePostgresQuota();
   vi.stubEnv("VERCEL_GIT_COMMIT_REF", "main");
+  reservePostgres.mockClear();
+  expect((await submit()).status).toBe(503);
+  expect(reservePostgres).not.toHaveBeenCalled();
+  expect(inspectSolanaMint).not.toHaveBeenCalled();
+});
+
+it("accepts the Consumer hackathon Preview git ref for PostgreSQL quota gating", async () => {
+  configurePostgresQuota();
+  vi.stubEnv("VERCEL_GIT_COMMIT_REF", "hackathon/coingecko-consumer-ttc");
+  reservePostgres.mockResolvedValueOnce({ allowed: false, retryAfterSec: 30 });
+  vi.stubGlobal("fetch", vi.fn());
+  const response = await submit();
+  expect(response.status).toBe(429);
+  expect(reservePostgres).toHaveBeenCalledOnce();
+  expect(inspectSolanaMint).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("refuses PostgreSQL quota on Seeker or other non-allow-listed Preview refs", async () => {
+  configurePostgresQuota();
+  vi.stubEnv("VERCEL_GIT_COMMIT_REF", "hackathon/seeker-mobile");
+  reservePostgres.mockClear();
+  expect((await submit()).status).toBe(503);
+  expect(reservePostgres).not.toHaveBeenCalled();
+  expect(inspectSolanaMint).not.toHaveBeenCalled();
+});
+
+it("refuses PostgreSQL quota when VERCEL_ENV is production even on an allow-listed ref", async () => {
+  configurePostgresQuota();
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("VERCEL_GIT_COMMIT_REF", "hackathon/coingecko-consumer-ttc");
   reservePostgres.mockClear();
   expect((await submit()).status).toBe(503);
   expect(reservePostgres).not.toHaveBeenCalled();

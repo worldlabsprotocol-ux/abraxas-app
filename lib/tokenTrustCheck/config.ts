@@ -3,11 +3,24 @@ import { isPartnerFlowUpstashConfigured } from "@/lib/partner/partnerFlowUpstash
 
 import { DEMO_SUPABASE_PROJECT_REF } from "@/lib/supabase/projectRefs";
 
+/**
+ * Git refs allowed to use the Preview-only PostgreSQL Token Trust quota.
+ * Production and Demo never satisfy VERCEL_ENV=preview, so they cannot use this path.
+ */
+export const TOKEN_TRUST_POSTGRES_PREVIEW_GIT_REFS = Object.freeze([
+  "codex/token-trust-check-preview",
+  "hackathon/coingecko-consumer-ttc",
+] as const);
+
+export function isTokenTrustPostgresPreviewGitRef(ref: string | undefined): boolean {
+  return (TOKEN_TRUST_POSTGRES_PREVIEW_GIT_REFS as readonly string[]).includes(ref?.trim() ?? "");
+}
+
 export function tokenTrustQuotaProvider() {
   const provider = process.env.TOKEN_TRUST_CHECK_QUOTA_PROVIDER?.trim() ?? "upstash";
   if (provider === "upstash" && isPartnerFlowUpstashConfigured()) return { provider } as const;
   if (provider !== "postgres" || process.env.VERCEL_ENV !== "preview" ||
-      process.env.VERCEL_GIT_COMMIT_REF !== "codex/token-trust-check-preview" ||
+      !isTokenTrustPostgresPreviewGitRef(process.env.VERCEL_GIT_COMMIT_REF) ||
       tokenTrustCheckDailyLimit() !== 50) return null;
 
   const connectionString = process.env.TOKEN_TRUST_CHECK_QUOTA_DATABASE_URL?.trim();
