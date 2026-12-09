@@ -29,6 +29,34 @@ export interface TokenAssessmentResponse {
   };
 }
 
+/** Append Solana holder-concentration observations without changing market decision gates. */
+export function appendOnchainConcentrationFindings(
+  evaluation: ReturnType<typeof evaluateTokenTrust>,
+  onchain: SolanaMintObservation,
+): ReturnType<typeof evaluateTokenTrust> {
+  const next = {
+    ...evaluation,
+    findings: [...evaluation.findings],
+    limitations: [...evaluation.limitations],
+  };
+  const hc = onchain.holder_concentration;
+  if (!hc) return next;
+  if (hc.top10_share_of_supply !== null) {
+    next.findings.push(
+      `[On-chain] Top-10 token accounts hold ${(hc.top10_share_of_supply * 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}% of supply (${hc.accounts_observed} accounts observed).`,
+    );
+    if (hc.top10_share_of_supply >= 0.5) {
+      next.limitations.push(
+        "Holder concentration among the largest token accounts is high. Exchange or program accounts may dominate; this is not a fraud verdict.",
+      );
+    }
+  } else {
+    next.findings.push("[On-chain] Holder concentration could not be computed from largest-account balances.");
+    next.limitations.push("Largest-account balances were incomplete relative to mint supply.");
+  }
+  return next;
+}
+
 /** Apply the official policy to provider observations and produce portable unsigned evidence. */
 export function buildTokenAssessment(
   evidenceSnapshot: TokenEvidenceSnapshot & { coingecko_contract_address: string | null },
@@ -40,13 +68,30 @@ export function buildTokenAssessment(
     throw new Error("Token assessment observations do not match");
   }
 
-  const { current_price_usd, market_cap_usd, trading_volume_24h_usd, data_freshness_minutes } = evidenceSnapshot;
-  if ([current_price_usd, market_cap_usd, trading_volume_24h_usd, data_freshness_minutes]
-    .some((value) => value !== null && !Number.isFinite(value))) {
+  const {
+    current_price_usd,
+    market_cap_usd,
+    trading_volume_24h_usd,
+    price_change_24h_pct,
+    volume_to_market_cap_ratio,
+    data_freshness_minutes,
+  } = evidenceSnapshot;
+  if ([
+    current_price_usd,
+    market_cap_usd,
+    trading_volume_24h_usd,
+    price_change_24h_pct,
+    volume_to_market_cap_ratio,
+    data_freshness_minutes,
+  ].some((value) => value !== null && !Number.isFinite(value))) {
     throw new Error("Non-finite token assessment observations");
   }
 
-  const policyEvaluation = evaluateTokenTrust(evidenceSnapshot);
+  const policyEvaluation = appendOnchainConcentrationFindings(
+    evaluateTokenTrust(evidenceSnapshot),
+    onchain,
+  );
+
   const classifiedDecision = classifyDecisionForDisplay(policyEvaluation.decision);
 
   const assessment = { ...policyEvaluation, label: classifiedDecision.label };
@@ -57,6 +102,8 @@ export function buildTokenAssessment(
     token_name: evidenceSnapshot.token_name,
     token_symbol: evidenceSnapshot.token_symbol,
     price_retrieved_at: evidenceSnapshot.price_retrieved_at,
+    price_change_24h_pct: evidenceSnapshot.price_change_24h_pct,
+    volume_to_market_cap_ratio: evidenceSnapshot.volume_to_market_cap_ratio,
     liquidity_available: evidenceSnapshot.liquidity_available,
     data_freshness_minutes,
     retrieval_error: evidenceSnapshot.retrieval_error,

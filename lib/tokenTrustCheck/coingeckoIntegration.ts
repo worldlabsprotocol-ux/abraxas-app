@@ -28,6 +28,7 @@ export interface CoinGeckoTokenData {
     total_volume?: {
       usd: number | null;
     };
+    price_change_percentage_24h?: number | null;
     last_updated?: string;
   };
 }
@@ -155,6 +156,8 @@ export function normalizeCoinGeckoData(
       price_retrieved_at: null,
       market_cap_usd: null,
       trading_volume_24h_usd: null,
+      price_change_24h_pct: null,
+      volume_to_market_cap_ratio: null,
       liquidity_available: false,
       data_freshness_minutes: null,
       observation_timestamp: now.toISOString(),
@@ -170,7 +173,8 @@ export function normalizeCoinGeckoData(
   const price = marketData?.current_price?.usd ?? null;
   const marketCap = marketData?.market_cap?.usd ?? null;
   const volume = marketData?.total_volume?.usd ?? null;
-  if ([price, marketCap, volume].some((value) => value !== null && !Number.isFinite(value))) {
+  const priceChange = marketData?.price_change_percentage_24h ?? null;
+  if ([price, marketCap, volume, priceChange].some((value) => value !== null && !Number.isFinite(value))) {
     throw new Error("CoinGecko response contains invalid market observations");
   }
   const parsedTimestamp = typeof marketData?.last_updated === "string"
@@ -181,6 +185,10 @@ export function normalizeCoinGeckoData(
     : null;
   const freshness =
     price !== null && priceTimestamp ? Math.floor((now.getTime() - priceTimestamp.getTime()) / (1000 * 60)) : null;
+  const volumeToMcap =
+    volume !== null && marketCap !== null && marketCap > 0 ? volume / marketCap : null;
+  // Proxy only: positive 24h volume implies reported market activity, not order-book depth.
+  const liquidityAvailable = volume !== null && volume > 0;
 
   return {
     solana_mint: mint,
@@ -193,8 +201,9 @@ export function normalizeCoinGeckoData(
     price_retrieved_at: priceTimestamp?.toISOString() ?? null,
     market_cap_usd: marketCap,
     trading_volume_24h_usd: volume,
-    // The CoinGecko coin endpoint does not provide a directly verified liquidity field.
-    liquidity_available: false,
+    price_change_24h_pct: priceChange,
+    volume_to_market_cap_ratio: volumeToMcap,
+    liquidity_available: liquidityAvailable,
     data_freshness_minutes: freshness,
     observation_timestamp: now.toISOString(),
     source: "coingecko",

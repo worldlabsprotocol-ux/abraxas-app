@@ -43,6 +43,8 @@ export interface CompleteTokenEvidenceEntry extends TokenEvidenceEntry {
   token_name: string | null;
   token_symbol: string | null;
   price_retrieved_at: string | null;
+  price_change_24h_pct: number | null;
+  volume_to_market_cap_ratio: number | null;
   liquidity_available: boolean;
   data_freshness_minutes: number | null;
   retrieval_error: string | null;

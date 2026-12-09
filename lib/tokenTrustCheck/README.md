@@ -14,3 +14,12 @@ The test vectors pin v1 behavior to standalone commit `8a2ef6367a30f529f9769c80b
 For sandbox issuance, register the application to a named sandbox tenant, approve a policy version limited to token identity and evidence quality, and authorize an existing issuer for that application and policy. The operator must validate the v2 snapshot and independently recompute its digest and policy outcome, then finalize the canonical snapshot as an immutable evidence fact. Bind the fact's immutable reference through the existing v1.1 evidence finalization and receipt commitment. Use Authority to authenticate the registered issuer and application and Continuity to establish current signed status. Enforce issuance and expiry and the authorized workflow's replay and idempotency controls.
 
 The independent verifier must check the expected evidence digest, application, policy, pinned issuer authority, and current signed status. Until those checks pass for a genuine receipt, the product displays **Assessment Unsigned**.
+
+## Market context and provenance (hackathon consumer branch)
+
+Complete v2 entries may also bind:
+
+- `price_change_24h_pct` and `volume_to_market_cap_ratio` from CoinGecko `market_data`
+- `onchain.holder_concentration` from Solana `getTokenLargestAccounts` (top-10 share of supply)
+
+Findings are labeled `[Market]` or `[On-chain]`. Liquidity uses a volume/market-cap **proxy** and is disclosed as not order-book depth. Policy conclusions remain uncertain where data is missing; wallet signatures on the Seeker journey do not become issuer receipts.

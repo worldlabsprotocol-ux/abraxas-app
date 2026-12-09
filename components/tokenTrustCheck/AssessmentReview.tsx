@@ -56,9 +56,16 @@ export function AssessmentReview({
         </div>
       </div>
 
+      <p className="rounded-lg border border-gray-800 bg-gray-950/80 px-3 py-2 text-xs text-gray-400">
+        Provenance: <span className="text-emerald-300">On-chain</span> = Solana RPC facts ·{" "}
+        <span className="text-sky-300">Market</span> = CoinGecko third-party data ·{" "}
+        <span className="text-amber-300">Assessment</span> = policy conclusions that may remain uncertain.
+        Receipt status stays <strong className="text-gray-200">Assessment Unsigned</strong> until issuer-authorized issuance.
+      </p>
+
       {mintState && (
-        <section className="space-y-3 rounded-lg border border-gray-800 bg-gray-900 p-4">
-          <h3 className="font-semibold">Solana mint account</h3>
+        <section className="space-y-3 rounded-lg border border-emerald-500/20 bg-gray-900 p-4">
+          <h3 className="font-semibold text-emerald-200">On-chain facts (Solana RPC)</h3>
           <p className="text-sm text-gray-400">{mintState.program} · Mainnet · Finalized slot {mintState.slot}</p>
           <dl className="space-y-2 break-words text-sm">
             <div><dt>Decimals</dt><dd>{mintState.decimals}</dd></div>
@@ -68,14 +75,34 @@ export function AssessmentReview({
             {mintState.program === "Token-2022" && (
               <div><dt>Mint extensions</dt><dd>{mintState.extensions.join(", ") || "None recorded"}</dd></div>
             )}
+            {mintState.holder_concentration && (
+              <>
+                <div>
+                  <dt>Top-10 account share of supply</dt>
+                  <dd>
+                    {mintState.holder_concentration.top10_share_of_supply === null
+                      ? "Unavailable"
+                      : `${(mintState.holder_concentration.top10_share_of_supply * 100).toFixed(2)}%`}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Largest account share</dt>
+                  <dd>
+                    {mintState.holder_concentration.largest_account_share === null
+                      ? "Unavailable"
+                      : `${(mintState.holder_concentration.largest_account_share * 100).toFixed(2)}%`}
+                  </dd>
+                </div>
+              </>
+            )}
           </dl>
           <p className="text-xs text-gray-400">These account properties do not establish token safety.</p>
         </section>
       )}
       {evidence && (
         <div className="space-y-4">
-          <div className="border-t border-gray-800 pt-4">
-            <h3 className="font-semibold text-gray-50">CoinGecko market evidence</h3>
+          <div className="rounded-lg border border-sky-500/20 bg-gray-900 p-4">
+            <h3 className="font-semibold text-sky-200">Market evidence (CoinGecko)</h3>
 
             {/* CoinGecko Data */}
             <div className="mt-4 space-y-3">
@@ -106,6 +133,25 @@ export function AssessmentReview({
                 </div>
               )}
 
+              {evidence.price_change_24h_pct !== null && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-400">24h Price Change</span>
+                  <span className="font-mono text-gray-50">
+                    {evidence.price_change_24h_pct >= 0 ? "+" : ""}
+                    {evidence.price_change_24h_pct.toFixed(2)}%
+                  </span>
+                </div>
+              )}
+
+              {evidence.volume_to_market_cap_ratio !== null && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-400">Volume / Market Cap (liquidity proxy)</span>
+                  <span className="font-mono text-gray-50">
+                    {evidence.volume_to_market_cap_ratio.toFixed(4)}
+                  </span>
+                </div>
+              )}
+
               <div className="flex justify-between text-xs text-gray-500">
                 <span>Data Age</span>
                 <span>
@@ -113,6 +159,9 @@ export function AssessmentReview({
                 </span>
               </div>
             </div>
+            <p className="mt-3 text-xs text-gray-500">
+              Liquidity proxy is not DEX order-book depth. Market data can be stale or incomplete.
+            </p>
           </div>
 
           {/* Findings */}

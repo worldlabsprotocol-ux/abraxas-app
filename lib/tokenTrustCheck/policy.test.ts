@@ -18,6 +18,8 @@ describe("Policy Evaluation - Unit Tests (Mocked)", () => {
     price_retrieved_at: new Date().toISOString(),
     market_cap_usd: 900000000,
     trading_volume_24h_usd: 500000000,
+    price_change_24h_pct: 1.5,
+    volume_to_market_cap_ratio: 500000000 / 900000000,
     liquidity_available: true,
     data_freshness_minutes: 0,
     observation_timestamp: new Date().toISOString(),

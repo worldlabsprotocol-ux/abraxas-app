@@ -38,7 +38,10 @@ const extensionNames = [
   "PermissionedBurn",
 ];
 
-async function readRpc(method: "getGenesisHash" | "getAccountInfo", params: unknown[]) {
+async function readRpc(
+  method: "getGenesisHash" | "getAccountInfo" | "getTokenLargestAccounts",
+  params: unknown[],
+) {
   const response = await fetch(process.env.TOKEN_TRUST_CHECK_SOLANA_RPC_URL?.trim() || "https://api.mainnet-beta.solana.com", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -55,6 +58,56 @@ async function readRpc(method: "getGenesisHash" | "getAccountInfo", params: unkn
   return reply.result;
 }
 
+export type HolderConcentrationObservation = {
+  source: "solana_rpc";
+  accounts_observed: number;
+  largest_account_share: number | null;
+  top10_share_of_supply: number | null;
+};
+
+function holderConcentrationFromLargestAccounts(
+  supplyBaseUnits: string,
+  value: { amount: string; address: string; decimals: number; uiAmountString?: string }[] | undefined,
+): HolderConcentrationObservation {
+  const supply = BigInt(supplyBaseUnits);
+  const accounts = Array.isArray(value) ? value : [];
+  if (supply <= 0n || accounts.length === 0) {
+    return {
+      source: "solana_rpc",
+      accounts_observed: accounts.length,
+      largest_account_share: null,
+      top10_share_of_supply: null,
+    };
+  }
+  let top10 = 0n;
+  let largest = 0n;
+  for (const account of accounts.slice(0, 10)) {
+    if (typeof account?.amount !== "string" || !/^\d+$/.test(account.amount)) {
+      return {
+        source: "solana_rpc",
+        accounts_observed: accounts.length,
+        largest_account_share: null,
+        top10_share_of_supply: null,
+      };
+    }
+    const amount = BigInt(account.amount);
+    top10 += amount;
+    if (amount > largest) largest = amount;
+  }
+  const share = (part: bigint): number | null => {
+    if (part < 0n || part > supply) return null;
+    // Fixed-point ratio avoids Number overflow on large supplies.
+    const scaled = Number((part * 1_000_000n) / supply);
+    return Number.isFinite(scaled) ? scaled / 1_000_000 : null;
+  };
+  return {
+    source: "solana_rpc",
+    accounts_observed: Math.min(accounts.length, 10),
+    largest_account_share: share(largest),
+    top10_share_of_supply: share(top10),
+  };
+}
+
 export async function inspectSolanaMint(mint: string) {
   if (!isValidSolanaMint(mint)) throw new Error("Invalid Solana address");
   if (await readRpc("getGenesisHash", []) !== MAINNET_GENESIS) throw new Error("Unexpected Solana network");
@@ -69,8 +122,25 @@ export async function inspectSolanaMint(mint: string) {
   }
   const data = Buffer.from(encoded, "base64");
   if (data.toString("base64") !== encoded) throw new Error("Invalid mint encoding");
+  const decoded = decodeMint(mint, slot, { owner: account.owner, executable: account.executable, data });
+  let holder_concentration: HolderConcentrationObservation = {
+    source: "solana_rpc",
+    accounts_observed: 0,
+    largest_account_share: null,
+    top10_share_of_supply: null,
+  };
+  try {
+    const largest = await readRpc("getTokenLargestAccounts", [mint, { commitment: "finalized" }]);
+    holder_concentration = holderConcentrationFromLargestAccounts(
+      decoded.supply_base_units,
+      largest?.value,
+    );
+  } catch {
+    // Mint inspection still succeeds; concentration remains unavailable.
+  }
   return {
-    ...decodeMint(mint, slot, { owner: account.owner, executable: account.executable, data }),
+    ...decoded,
+    holder_concentration,
     genesis_hash: MAINNET_GENESIS,
     observed_at: new Date().toISOString(),
   };
