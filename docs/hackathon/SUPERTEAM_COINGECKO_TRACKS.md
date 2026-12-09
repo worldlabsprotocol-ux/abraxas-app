@@ -1,28 +1,29 @@
-# Superteam CoinGecko — two distinct Abraxas submissions
+# Superteam CoinGecko — Seeker Mobile Apps track (this branch)
 
-Branch base: Abraxas `codex/token-trust-check-preview` @ `f7205610` (Token Trust Check + CoinGecko Pro already integrated).
+**Branch:** `hackathon/seeker-mobile`  
+**Base:** current `origin/main` + Token Trust Check market/concentration/provenance work  
+**Sibling:** `hackathon/coingecko-consumer-ttc` (Consumer Apps — submit separately)
 
-| Track | Product journey | Branch | Reuses |
-|-------|-----------------|--------|--------|
-| **Consumer Apps** | Web `/token-trust-check` — select mint → assess → verify unsigned evidence | `hackathon/coingecko-consumer-ttc` | CoinGecko Pro, Solana RPC, canonical digests, policy v1 |
-| **Seeker Mobile Apps** | Native Android + `/seeker/token-trust` wallet-signed acknowledgment of the **same** assessment API | `hackathon/seeker-mobile` | Same `/api/token-trust-check/assess` — different UX and signing surface |
+| Surface | Status on this branch |
+|---------|------------------------|
+| Shared assessment API `/api/token-trust-check/assess` | Reused (CoinGecko Pro + Solana RPC + digests) |
+| Interim web harness `/seeker/token-trust` | Wallet connect + digest acknowledgment signing for API/dev testing |
+| **Native Android APK + Solana Mobile Wallet Adapter** | **Not complete** — scaffold only under `apps/seeker-android/` |
 
-## What is already verified in-repo
+## Hard rule for submission language
 
-- CoinGecko Solana contract lookup (`lib/tokenTrustCheck/coingeckoIntegration.ts`)
-- Solana mint inspection + (consumer branch) holder concentration via `getTokenLargestAccounts`
-- Canonical evidence digests v1/v2 + client integrity check
-- Explicit **Assessment Unsigned** until issuer-authorized receipt issuance
-- Feature gated by env; Production/Demo left untouched by hackathon branches
+Do **not** describe the web harness as a completed native Seeker app. The Seeker track requires an installable Android application with real MWA wallet connection, signing, and device-tested behavior.
 
-## Distinct journeys (do not submit the same feature twice)
+## What is preserved
 
-1. **Consumer:** market context, liquidity proxy, concentration, provenance-labeled findings, independent digest verification — no wallet signature required.  
-2. **Seeker:** connect Solana wallet → run assessment → **sign** a message binding wallet pubkey + evidence digest — mobile-native path documented under `apps/seeker-android/`.
+- **Assessment Unsigned** until issuer-authorized receipt  
+- Evidence provenance labels (`[On-chain]` / `[Market]`)  
+- No CoinGecko keys in the Android tree  
+- Production/Demo flags untouched  
 
-## Explicit non-goals
+## Next implementation (authorized Preview URL required)
 
-- No duplicate CoinGecko API client  
-- No experimental post-quantum / Continuity issuance changes  
-- No fabricating signed receipts  
-- No Production/Demo flag flips without founder authorization  
+1. Gradle app with Solana Mobile Stack / MWA  
+2. Call Preview assess API  
+3. `signMessages` for `abraxas:seeker-token-trust:v1`  
+4. Device evidence (screenshots / video)  

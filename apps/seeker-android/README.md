@@ -1,32 +1,33 @@
-# Abraxas Seeker Android (Superteam Seeker Mobile track)
+# Abraxas Seeker Android — status: scaffold only
 
-Native Android shell for the **Seeker** submission. Assessment logic stays on Abraxas (`POST /api/token-trust-check/assess`). This app owns wallet connection + message signing via **Solana Mobile Wallet Adapter (MWA)**.
+**This is not a completed Seeker Mobile Apps submission.**
 
-## Distinct from Consumer track
+| Deliverable | Status |
+|-------------|--------|
+| Installable APK / AAB | Missing |
+| Solana Mobile Wallet Adapter session | Missing |
+| Device-tested connect + sign | Missing |
+| Kotlin `MainActivity` placeholder | Present |
+| Interim web harness (not native) | `/seeker/token-trust` on this branch |
 
-| | Consumer | Seeker |
-|--|----------|--------|
-| Entry | `/token-trust-check` | This app → `/seeker/token-trust` or MWA sign flow |
-| Wallet | Optional | Required |
-| Signature | None | Wallet signs `abraxas:seeker-token-trust:v1` digest message |
-| Claim | Unsigned evidence + digest verify | Same assessment + **wallet acknowledgment** (still not an issuer receipt) |
+## Intent
 
-## Build plan (authorized Preview URL required)
+Reuse Abraxas `POST /api/token-trust-check/assess` (CoinGecko Pro + Solana RPC + canonical digests). The Android app must own MWA connection and message signing over:
 
-1. Point `ABRAXAS_PREVIEW_BASE_URL` at the authorized Token Trust Preview host.  
-2. Use Solana Mobile Stack / MWA to connect a Seed Vault or compatible wallet.  
-3. Call assess API with a mint; display provenance-labeled result.  
-4. `signMessages` over the canonical acknowledgment string (see `SeekerTokenTrustClient.tsx`).  
-5. Show signature + digest; never display CoinGecko API keys.
-
-## Scaffold status
-
-- Kotlin package path: `app/src/main/java/com/abraxas/seeker/`
-- Web fallback journey already in Abraxas: `/seeker/token-trust`
-- Full Gradle/MWA wiring is next implementation step once Preview base URL is authorized
+```text
+abraxas:seeker-token-trust:v1
+wallet=<pubkey>
+mint=<mint>
+digest=<evidence digest>
+receipt=unsigned
+```
 
 ## Security
 
-- No CoinGecko credentials in the APK  
-- Do not claim cryptographic issuer receipts from wallet signatures alone  
-- Do not enable post-quantum experimental paths for this hackathon track  
+- Never embed `TOKEN_TRUST_CHECK_COINGECKO_API_KEY` in the APK  
+- Wallet signature ≠ issuer Authority/Continuity receipt  
+- Keep **Assessment Unsigned** labeling  
+
+## Build blocker
+
+Requires an authorized Preview base URL with Token Trust Check enabled. See `docs/hackathon/COINGECKO_PREVIEW_ACTIVATION.md`. Do not flip Production/Demo flags without founder authorization.
