@@ -56,3 +56,44 @@ describe("tokenTrustQuotaProvider postgres Preview isolation", () => {
     expect((await loadConfig()).tokenTrustQuotaProvider()).toBeNull();
   });
 });
+
+describe("getTokenTrustCheckEnablementDiagnostics", () => {
+  it("reports failed gates without exposing secret values", async () => {
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("VERCEL_GIT_COMMIT_REF", "hackathon/coingecko-consumer-ttc");
+    vi.stubEnv("TOKEN_TRUST_CHECK_ENABLED", "1");
+    vi.stubEnv("TOKEN_TRUST_CHECK_COINGECKO_API_KEY", "test-key");
+    vi.stubEnv("TOKEN_TRUST_CHECK_COINGECKO_API_PLAN", "pro");
+    vi.stubEnv("TOKEN_TRUST_CHECK_DAILY_LIMIT", "50");
+    vi.stubEnv("TOKEN_TRUST_CHECK_QUOTA_PROVIDER", "postgres");
+    vi.stubEnv("TOKEN_TRUST_CHECK_SOLANA_RPC_URL", "https://example-rpc.invalid");
+    vi.stubEnv(
+      "TOKEN_TRUST_CHECK_QUOTA_DATABASE_URL",
+      "postgresql://token_trust_quota_login:fixture@db.ocntwbxarpjeixdnzide.supabase.co:5432/postgres",
+    );
+    const { getTokenTrustCheckEnablementDiagnostics } = await loadConfig();
+    const d = getTokenTrustCheckEnablementDiagnostics();
+    expect(d.enabled).toBe(true);
+    expect(d.failed_for_enablement).toEqual([]);
+    expect(d.git_commit_ref).toBe("hackathon/coingecko-consumer-ttc");
+    expect(JSON.stringify(d)).not.toMatch(/fixture|test-key|postgresql:\/\//);
+  });
+
+  it("names the enabled_flag gate when TOKEN_TRUST_CHECK_ENABLED is missing", async () => {
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("VERCEL_GIT_COMMIT_REF", "hackathon/coingecko-consumer-ttc");
+    vi.stubEnv("TOKEN_TRUST_CHECK_COINGECKO_API_KEY", "test-key");
+    vi.stubEnv("TOKEN_TRUST_CHECK_COINGECKO_API_PLAN", "pro");
+    vi.stubEnv("TOKEN_TRUST_CHECK_DAILY_LIMIT", "50");
+    vi.stubEnv("TOKEN_TRUST_CHECK_QUOTA_PROVIDER", "postgres");
+    vi.stubEnv("TOKEN_TRUST_CHECK_SOLANA_RPC_URL", "https://example-rpc.invalid");
+    vi.stubEnv(
+      "TOKEN_TRUST_CHECK_QUOTA_DATABASE_URL",
+      "postgresql://token_trust_quota_login:fixture@db.ocntwbxarpjeixdnzide.supabase.co:5432/postgres",
+    );
+    const { getTokenTrustCheckEnablementDiagnostics } = await loadConfig();
+    const d = getTokenTrustCheckEnablementDiagnostics();
+    expect(d.enabled).toBe(false);
+    expect(d.failed_for_enablement).toContain("enabled_flag_is_1");
+  });
+});

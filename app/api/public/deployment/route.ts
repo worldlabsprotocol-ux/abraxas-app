@@ -7,9 +7,11 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   const git_commit_sha = process.env.VERCEL_GIT_COMMIT_SHA?.trim() || null;
+  const git_commit_ref = process.env.VERCEL_GIT_COMMIT_REF?.trim() || null;
   return NextResponse.json({
     ok: true,
     git_commit_sha,
+    git_commit_ref,
     vercel_env: process.env.VERCEL_ENV?.trim() || null,
   });
 }
