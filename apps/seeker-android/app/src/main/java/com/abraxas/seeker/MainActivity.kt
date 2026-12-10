@@ -1,15 +1,28 @@
 package com.abraxas.seeker
 
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import com.abraxas.seeker.ui.SeekerApp
+import com.solana.mobilewalletadapter.clientlib.ActivityResultSender
+
 /**
- * Placeholder Activity for the Seeker Mobile Apps track.
+ * Native Seeker track entrypoint.
  *
- * Next wiring (authorized Preview URL required):
- * - Solana Mobile Wallet Adapter session
- * - HTTPS call to {PREVIEW}/api/token-trust-check/assess
- * - signMessages for abraxas:seeker-token-trust:v1 digest acknowledgment
- *
- * Do not embed CoinGecko API keys in this application.
+ * - MWA connect / signMessages for digest acknowledgment
+ * - HTTPS assess API (CoinGecko + Solana evidence stay server-side)
+ * - Never embeds CoinGecko credentials
  */
-class MainActivity {
-  // Intentionally minimal until MWA + Preview host are authorized for build.
+class MainActivity : ComponentActivity() {
+    private lateinit var activityResultSender: ActivityResultSender
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        activityResultSender = ActivityResultSender(this)
+        setContent {
+            SeekerApp(sender = activityResultSender)
+        }
+    }
 }

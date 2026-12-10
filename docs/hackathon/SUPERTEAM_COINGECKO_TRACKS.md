@@ -7,8 +7,8 @@
 | Surface | Status on this branch |
 |---------|------------------------|
 | Shared assessment API `/api/token-trust-check/assess` | Reused (CoinGecko Pro + Solana RPC + digests) |
-| Interim web harness `/seeker/token-trust` | Wallet connect + digest acknowledgment signing for API/dev testing |
-| **Native Android APK + Solana Mobile Wallet Adapter** | **Not complete** — scaffold only under `apps/seeker-android/` |
+| Interim web harness `/seeker/token-trust` | Dev-only; **not** the Seeker submission |
+| **Native Android APK + Solana Mobile Wallet Adapter** | APK builds; MWA wired; **device signing still pending** — see `SEEKER_SUBMISSION.md` |
 
 ## Hard rule for submission language
 
@@ -20,10 +20,12 @@ Do **not** describe the web harness as a completed native Seeker app. The Seeker
 - Evidence provenance labels (`[On-chain]` / `[Market]`)  
 - No CoinGecko keys in the Android tree  
 - Production/Demo flags untouched  
+- Consumer Preview at `3700aee9` remains the default API host for the APK  
 
-## Next implementation (authorized Preview URL required)
+## Native app checklist
 
-1. Gradle app with Solana Mobile Stack / MWA  
-2. Call Preview assess API  
-3. `signMessages` for `abraxas:seeker-token-trust:v1`  
-4. Device evidence (screenshots / video)  
+1. Gradle Compose app + MWA connect / `signMessagesDetached` — **code complete**  
+2. Preview assess API (configurable `-PabraxasApiBaseUrl`, optional protection bypass) — **host-proven**  
+3. `abraxas:seeker-token-trust:v1` digest acknowledgment — **unit-tested message format**  
+4. Device / emulator evidence (screenshots / video) — **required for final GO** (not yet captured)  
+

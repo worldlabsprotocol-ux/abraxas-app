@@ -1,18 +1,35 @@
-# Abraxas Seeker Android — status: scaffold only
+# Abraxas Seeker Android
 
-**This is not a completed Seeker Mobile Apps submission.**
+Native Android client for the Superteam **Seeker Mobile Apps** track.
+
+## Status
 
 | Deliverable | Status |
 |-------------|--------|
-| Installable APK / AAB | Missing |
-| Solana Mobile Wallet Adapter session | Missing |
-| Device-tested connect + sign | Missing |
-| Kotlin `MainActivity` placeholder | Present |
-| Interim web harness (not native) | `/seeker/token-trust` on this branch |
+| Gradle / Compose app | Implemented |
+| Solana Mobile Wallet Adapter connect + `signMessages` | Implemented |
+| Assess API client (Preview base URL, no CoinGecko secrets) | Implemented |
+| Market / On-chain / Assessment Unsigned UI | Implemented |
+| Installable debug APK | **Built** — `app/build/outputs/apk/debug/app-debug.apk` |
+| Unit tests | SigningMessage + HTTP error formatting |
+| Host Preview USDC assess (`vercel curl`) | Pass on Consumer Preview `3700aee9` |
+| Physical Seeker / emulator MWA acceptance | **Pending** — no device/AVD on build host; see submission doc |
+| Public Preview assess without SSO/bypass | Blocked by Vercel Deployment Protection (401) |
 
-## Intent
+## Quick build
 
-Reuse Abraxas `POST /api/token-trust-check/assess` (CoinGecko Pro + Solana RPC + canonical digests). The Android app must own MWA connection and message signing over:
+```powershell
+cd apps/seeker-android
+.\gradlew.bat :app:assembleDebug
+```
+
+Default API host is the authorized Consumer Preview deployment. Override with:
+
+```powershell
+.\gradlew.bat :app:assembleDebug "-PabraxasApiBaseUrl=https://YOUR-PREVIEW"
+```
+
+## Message domain
 
 ```text
 abraxas:seeker-token-trust:v1
@@ -22,12 +39,7 @@ digest=<evidence digest>
 receipt=unsigned
 ```
 
-## Security
+## Related
 
-- Never embed `TOKEN_TRUST_CHECK_COINGECKO_API_KEY` in the APK  
-- Wallet signature ≠ issuer Authority/Continuity receipt  
-- Keep **Assessment Unsigned** labeling  
-
-## Build blocker
-
-Requires an authorized Preview base URL with Token Trust Check enabled. See `docs/hackathon/COINGECKO_PREVIEW_ACTIVATION.md`. Do not flip Production/Demo flags without founder authorization.
+- Submission notes: `docs/hackathon/SEEKER_SUBMISSION.md`
+- Interim web harness (not the native submission): `/seeker/token-trust`
