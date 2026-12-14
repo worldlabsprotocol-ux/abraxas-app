@@ -3,6 +3,7 @@
 // Sandbox-first homepage — hero · sandbox · how it works · evidence · build.
 
 import Link from "next/link";
+import styles from "./RedesignHome.module.css";
 import type { CSSProperties, ReactNode } from "react";
 import { HomeUnifiedProductEntry } from "@/components/home/HomeUnifiedProductEntry";
 import { HomeProtocolSignalMarquee } from "@/components/home/HomeProtocolSignalMarquee";
@@ -29,12 +30,14 @@ function HomeContent({ hero }: { hero: ReactNode }) {
         className="abx-premium-home__spine abx-premium-home__spine--shell abx-premium-home__spine--unified abx-premium-home__spine--sandbox-first"
         style={SHELL}
       >
-        <HomeUnifiedProductEntry />
-        <section aria-label="Explore Trade Edge" style={{ maxWidth: 660, margin: "2rem auto 0", padding: "1.25rem", border: "1px solid #473b60", borderRadius: 16 }}>
-          <h2 className="text-lg font-semibold">Trade Edge</h2>
-          <p className="my-2">See what changed between token checks and share the evidence.</p>
-          <Link href="/trade-edge" style={{ color: "#ded1ff", textDecoration: "underline" }}>Explore Trade Edge</Link>
+        <section aria-labelledby="trade-edge-discovery" className={styles.discovery}>
+          <div>
+            <h2 id="trade-edge-discovery">Trade Edge</h2>
+            <p>Compare finalized Solana observations. Verify what changed and share the evidence.</p>
+          </div>
+          <Link href="/trade-edge">Explore Trade Edge <span aria-hidden="true">↗</span></Link>
         </section>
+        <HomeUnifiedProductEntry />
       </div>
       <HomeProtocolSignalMarquee />
 

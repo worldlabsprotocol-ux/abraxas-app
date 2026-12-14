@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import styles from "./trade-edge.module.css";
 import { compareTradeEdge, RULES, snapshot, type Bundle, type Packet } from "@/lib/tokenTrustCheck/tradeEdgeComparison";
@@ -8,10 +9,14 @@ const usdc = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const storageKey = "abraxas.trade-edge.baseline";
 type Result = Awaited<ReturnType<typeof compareTradeEdge>>;
 
+const observationTime = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "medium", timeZone: "UTC" });
+const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 6 });
+
 function amount(value: string, decimals: number) {
-  if (decimals === 0) return value;
   const padded = value.padStart(decimals + 1, "0");
-  return (padded.slice(0, -decimals) + "." + padded.slice(-decimals)).replace(/\.?0+$/, "");
+  const whole = decimals ? padded.slice(0, -decimals) : value;
+  const fraction = decimals ? padded.slice(-decimals).replace(/0+$/, "") : "";
+  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (fraction ? "." + fraction : "");
 }
 
 export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEnabled: boolean }) {
@@ -103,56 +108,86 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
     ? rawSymbol : "Token";
   const supplyValues = change && typeof change.before === "string" && typeof change.now === "string" && verified
     ? { before: amount(change.before, verified.result.decimals), now: amount(change.now, verified.result.decimals),
+        delta: amount((BigInt(change.now) < BigInt(change.before)
+          ? BigInt(change.before) - BigInt(change.now) : BigInt(change.now) - BigInt(change.before)).toString(), verified.result.decimals),
         dropped: BigInt(change.now) < BigInt(change.before) } : undefined;
 
-  return <section className={styles.surface}>
-    <h1 className="text-3xl font-semibold">Trade Edge</h1>
-    <p>See what changed between finalized Solana checks.</p>
-    {assessmentsEnabled ? <form className="space-y-3" onSubmit={event => { event.preventDefault(); void assess(); }}>
-      <label className="block">Solana mint
-        <input className="mt-1 block w-full rounded-lg border border-white/20 bg-black/20 px-3 py-2" value={mint}
-          required minLength={32} maxLength={44} disabled={busy}
-          onChange={event => { setMint(event.target.value); setLatest(undefined); setVerified(undefined); setError(""); setNotice(""); }} />
-      </label>
-      <button className={styles.button} disabled={busy}>{comparisonBaseline?.mint_address === mint.trim() ? "What changed?" : "Check token"}</button>
-      {baseline && <button className={styles.secondary} type="button" disabled={busy} onClick={() => {
-        try { localStorage.removeItem(storageKey); setBaseline(undefined); setNotice("Baseline removed."); setError(""); }
-        catch { setError("The baseline could not be removed."); }
-      }}>Forget baseline</button>}
-    </form> : <p>Live assessments are unavailable in this environment. You can still verify a saved signal.</p>}
-    <label className="block text-sm">Verify a signal file
-      <input className="mt-1 block max-w-full" type="file" accept=".json,application/json" disabled={busy} onChange={event => {
-        const file = event.target.files?.[0];
-        if (file) void importSignal(file);
-        event.target.value = "";
-      }} />
-    </label>
-    {busy && <p role="status">Checking evidence…</p>}
+  return <section className={styles.surface} aria-busy={busy}>
+    <header className={styles.intro}>
+      <h1>Trade Edge</h1>
+      <p>See what changed between finalized Solana observations and verify the evidence.</p>
+    </header>
+
     {error && <p role="alert" className={styles.error}>{error}</p>}
-    {notice && <p role="status">{notice}</p>}
-    {latest && <div className="space-y-2">
-      <p>Assessment Unsigned</p>
-      <button className={styles.secondary} onClick={saveBaseline}>{baseline?.mint_address === latest.mint_address ? "Replace baseline" : "Save baseline"}</button>
-    </div>}
-    {verified && <article className={styles.card}>
-      <h2 className="text-2xl font-semibold">{supplyValues ? symbol + (supplyValues.dropped ? " supply dropped." : " supply rose.")
-        : holderChange ? "Largest token accounts’ share changed." : verified.result.outcome}</h2>
-      {verified.historical && <p>Historical comparison. The signal does not establish current conditions.</p>}
-      {supplyValues && <p>Supply went from {supplyValues.before} to {supplyValues.now} between finalized Solana checks. The reason is unknown.</p>}
-      <p className="break-words">{verified.result.observations.join(" → ")}</p>
-      {holderChange && typeof holderChange.before === "number" && typeof holderChange.now === "number" && <p>
-        The ten largest token accounts held {Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 6 }).format(holderChange.before)} before
-        {" and "}{Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 6 }).format(holderChange.now)} at the latest check.
-      </p>}
-      <p>{verified.result.holderCoverage ? "Comparable coverage for the ten largest token accounts."
-        : "Largest-account share couldn’t be compared across both checks."} Large-wallet activity couldn’t be verified.</p>
-      <details className="space-y-2">
-        <summary className="cursor-pointer text-violet-200">Verify evidence</summary>
-        <p>Both evidence digests matched. Assessment Unsigned. This checks integrity against the supplied commitments.</p>
-        <p>{verified.result.ruleVersion}</p>
-        {verified.result.changes.map(item => <p className="break-all" key={item.rule}>{item.rule} · {String(item.before)} → {String(item.now)}</p>)}
-        <button className={styles.secondary} onClick={exportSignal}>Export signal</button>
+    {busy && <p role="status" className={styles.status}>Checking evidence…</p>}
+    {notice && <p role="status" className={styles.status}>{notice}</p>}
+
+    {verified && <article className={styles.result} aria-label="Comparison result">
+      <div className={styles.resultMain}>
+        <div className={styles.meta}><span>{symbol} / Solana</span><span>{verified.historical ? "Historical comparison" : "Latest comparison"}</span></div>
+        <h2>{supplyValues ? symbol + (supplyValues.dropped ? " supply dropped." : " supply rose.")
+          : holderChange ? "Largest token accounts’ share changed." : verified.result.outcome}</h2>
+        {supplyValues && <p className={styles.magnitude}>{supplyValues.dropped ? "−" : "+"}{supplyValues.delta} {symbol === "Token" ? "tokens" : symbol}</p>}
+        {verified.historical && <p className={styles.muted}>These recorded observations do not establish current conditions.</p>}
+        {supplyValues && <p className={styles.muted}>The change was observed between finalized Solana checks. The cause is unknown.</p>}
+        <dl className={styles.observations}>
+          {verified.result.observations.map((time, index) => <div key={time}>
+            <dt>{index ? "Later observation" : "Earlier observation"}</dt>
+            {supplyValues && <dd className={styles.number}>{index ? supplyValues.now : supplyValues.before}</dd>}
+            <dd><time dateTime={time}>{observationTime.format(new Date(time))} UTC</time></dd>
+          </div>)}
+        </dl>
+        {holderChange && typeof holderChange.before === "number" && typeof holderChange.now === "number" && <p className={styles.muted}>
+          The ten largest token accounts held {percent.format(holderChange.before)} before and {percent.format(holderChange.now)} at the later check.
+        </p>}
+      </div>
+      <dl className={styles.coverage}>
+        <div><dt>Evidence integrity</dt><dd>Both commitments match</dd></div>
+        <div><dt>Assessment</dt><dd>Unsigned</dd></div>
+        <div><dt>Largest-account share</dt><dd>{verified.result.holderCoverage ? "Comparable across both checks" : "Coverage unavailable"}</dd></div>
+        <div><dt>Holder activity</dt><dd>Couldn’t be verified</dd></div>
+      </dl>
+      <details className={styles.proof}>
+        <summary>Verify evidence</summary>
+        <p>Both V2 commitments were recomputed from the supplied observations. Integrity checks do not establish issuer authorization or market safety.</p>
+        <dl>
+          <dt>Solana mint</dt><dd><code>{verified.result.mint}</code></dd>
+          <dt>Comparison rule</dt><dd><code>{verified.result.ruleVersion}</code></dd>
+          <dt>Earlier commitment</dt><dd><code>{verified.packet.baseline.evidence_commitment.digest}</code></dd>
+          <dt>Later commitment</dt><dd><code>{verified.packet.current.evidence_commitment.digest}</code></dd>
+        </dl>
+        {verified.result.changes.filter(item => item.rule !== "supply").map(item => <p key={item.rule}>{item.rule} · {String(item.before)} → {String(item.now)}</p>)}
+        <button className={styles.secondary} type="button" onClick={exportSignal}>Export signal</button>
       </details>
     </article>}
+
+    <div className={styles.actions}>
+      {assessmentsEnabled && <form onSubmit={event => { event.preventDefault(); void assess(); }}>
+        <label>Solana mint
+          <input value={mint} required minLength={32} maxLength={44} disabled={busy}
+            onChange={event => { setMint(event.target.value); setLatest(undefined); setVerified(undefined); setError(""); setNotice(""); }} />
+        </label>
+        <div className={styles.controls}>
+          <button className={styles.button} disabled={busy}>{comparisonBaseline?.mint_address === mint.trim() ? "What changed?" : "Check token"}</button>
+          {baseline && <button className={styles.secondary} type="button" disabled={busy} onClick={() => {
+            try { localStorage.removeItem(storageKey); setBaseline(undefined); setNotice("Baseline removed."); setError(""); }
+            catch { setError("The baseline could not be removed."); }
+          }}>Forget baseline</button>}
+        </div>
+      </form>}
+      {latest && <div className={styles.controls}>
+        <p>Assessment Unsigned</p>
+        <button className={styles.secondary} type="button" onClick={saveBaseline}>{baseline?.mint_address === latest.mint_address ? "Replace baseline" : "Save baseline"}</button>
+      </div>}
+      <label className={styles.importLabel}>{verified ? "Verify another signal file" : "Verify a signal file"}
+        <input type="file" accept=".json,application/json" disabled={busy} onChange={event => {
+          const file = event.target.files?.[0];
+          if (file) void importSignal(file);
+          event.target.value = "";
+        }} />
+      </label>
+      <p className={styles.muted}>{assessmentsEnabled ? "Imported signals are verified in this browser." : "Live assessments are unavailable in this environment. Saved signals can be verified in this browser."}</p>
+    </div>
+    <p className={styles.receipts}>Have an issuer’s decision receipt? <Link href="/verify">Verify it independently</Link>.</p>
   </section>;
 }
