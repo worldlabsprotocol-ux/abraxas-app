@@ -36,6 +36,7 @@ export const PUBLIC_NAV_MENUS: readonly PublicNavMenuGroup[] = [
       { href: "/", label: "Overview" },
       { href: "/try", label: "Public demo" },
       { href: "/passport", label: "Passport" },
+      { href: "/trade-edge", label: "Trade Edge" },
     ],
   },
   {
