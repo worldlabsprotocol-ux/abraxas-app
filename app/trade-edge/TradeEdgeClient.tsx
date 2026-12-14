@@ -127,7 +127,7 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
         <div className={styles.meta}><span>{symbol} / Solana</span><span>{verified.historical ? "Historical comparison" : "Latest comparison"}</span></div>
         <h2>{supplyValues ? symbol + (supplyValues.dropped ? " supply dropped." : " supply rose.")
           : holderChange ? "Largest token accounts’ share changed." : verified.result.outcome}</h2>
-        {supplyValues && <p className={styles.magnitude}>{supplyValues.dropped ? "−" : "+"}{supplyValues.delta} {symbol === "Token" ? "tokens" : symbol}</p>}
+        {supplyValues && <p className={styles.magnitude}>{supplyValues.dropped ? "−" : "+"}{supplyValues.delta}<span className={styles.unit}>{symbol === "Token" ? "tokens" : symbol}</span></p>}
         {verified.historical && <p className={styles.muted}>These recorded observations do not establish current conditions.</p>}
         {supplyValues && <p className={styles.muted}>The change was observed between finalized Solana checks. The cause is unknown.</p>}
         <dl className={styles.observations}>

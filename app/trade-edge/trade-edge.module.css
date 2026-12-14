@@ -10,6 +10,7 @@
 .meta { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.4rem 1rem; color:#c7c4ce; font-size:.8rem; letter-spacing:.045em; }
 .result h2 { font-size:clamp(1.55rem,4.5vw,2.6rem); letter-spacing:-.045em; line-height:1.06; }
 .magnitude { font-size:clamp(1.85rem,5.5vw,3.6rem); font-weight:700; line-height:1.04; letter-spacing:-.055em; color:#f2efff; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.unit { display:inline-block; margin-inline-start:.35em; font-size:.42em; letter-spacing:0; vertical-align:baseline; color:#d0cad8; }
 .observations,.coverage { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px; background:#36353a; }
 .observations { border:1px solid #36353a; border-radius:.55rem; overflow:hidden; }
 .observations div,.coverage div { background:#19191c; min-width:0; padding:.85rem clamp(.65rem,2vw,1rem); }
@@ -33,4 +34,4 @@
 .error,.status { padding:.75rem; border:1px solid #554944; border-radius:.45rem; color:#ffdaab; }
 .status { color:inherit; border-color:#474550; }
 .receipts { font-size:.9rem; }
-@media (max-width:370px) { .observations { grid-template-columns:1fr; } }
+@media (max-width:480px) { .observations { grid-template-columns:1fr; } }
