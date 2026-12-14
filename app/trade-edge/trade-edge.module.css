@@ -1,0 +1,17 @@
+.surface { max-width: 38rem; margin-inline: auto; padding-block: 1.5rem; display: grid; gap: 1.1rem; }
+.surface h1, .surface h2, .surface p { margin: 0; }
+.surface h1 { font-size: clamp(2rem, 6vw, 3rem); letter-spacing: -.045em; }
+.surface h2 { font-size: clamp(1.5rem, 5vw, 2rem); letter-spacing: -.035em; }
+.surface form, .card { display: grid; gap: .8rem; }
+.surface label { display: grid; gap: .4rem; }
+.surface input { box-sizing: border-box; width: 100%; min-width: 0; color: inherit; }
+.surface input:not([type=file]) { background: #15141c; border: 1px solid #555063; border-radius: .6rem; padding: .7rem; }
+.surface input::file-selector-button { border: 1px solid #555063; border-radius: .5rem; background: #201a30; color: #eee7ff; padding: .45rem .7rem; margin-inline-end: .5rem; }
+.button, .secondary { justify-self: start; border-radius: .55rem; padding: .6rem .85rem; cursor: pointer; font: inherit; }
+.button { background: #6544b3; color: white; border: 1px solid #8261ca; font-weight: 600; }
+.secondary { background: transparent; color: #ded1ff; border: 1px solid #6f608b; }
+.surface button:disabled { opacity: .6; cursor: default; }
+.card { padding: clamp(1rem, 4vw, 1.5rem); border-radius: 1rem; border: 1px solid #473b60; background: #171320; overflow-wrap: anywhere; }
+.card summary { color: #ded1ff; cursor: pointer; }
+.card details > :not(summary) { margin-top: .65rem; }
+.error { color: #ffd292; }

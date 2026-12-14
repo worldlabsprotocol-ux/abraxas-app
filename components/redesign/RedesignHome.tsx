@@ -2,6 +2,7 @@
 // FILE: components/redesign/RedesignHome.tsx
 // Sandbox-first homepage — hero · sandbox · how it works · evidence · build.
 
+import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { HomeUnifiedProductEntry } from "@/components/home/HomeUnifiedProductEntry";
 import { HomeProtocolSignalMarquee } from "@/components/home/HomeProtocolSignalMarquee";
@@ -29,6 +30,11 @@ function HomeContent({ hero }: { hero: ReactNode }) {
         style={SHELL}
       >
         <HomeUnifiedProductEntry />
+        <section aria-label="Explore Trade Edge" style={{ maxWidth: 660, margin: "2rem auto 0", padding: "1.25rem", border: "1px solid #473b60", borderRadius: 16 }}>
+          <h2 className="text-lg font-semibold">Trade Edge</h2>
+          <p className="my-2">See what changed between token checks and share the evidence.</p>
+          <Link href="/trade-edge" style={{ color: "#ded1ff", textDecoration: "underline" }}>Explore Trade Edge</Link>
+        </section>
       </div>
       <HomeProtocolSignalMarquee />
 

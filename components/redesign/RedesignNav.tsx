@@ -3,6 +3,7 @@
 // Primary public header — Product · Developers · Solutions · one primary build CTA · account · language.
 
 import Link from "next/link";
+import styles from "./RedesignNav.module.css";
 import { AbraxasLogo } from "@/components/brand/AbraxasLogo";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { PublicNavConnectButton } from "@/components/nav/PublicNavConnectButton";
@@ -26,7 +27,7 @@ export function RedesignNav(_props: { showHomeStartBuilding?: boolean }) {
 
   return (
     <nav
-      className="rd-nav-root"
+      className={`rd-nav-root ${styles.root}`}
       style={{
         position: "sticky",
         top: 0,
@@ -121,28 +122,6 @@ export function RedesignNav(_props: { showHomeStartBuilding?: boolean }) {
         )}
       </AnimatePresence>
 
-      <style>{`
-        @media (min-width: 920px) {
-          .rd-nav-right { display: flex !important; }
-          .rd-nav-mobile { display: none !important; }
-          .rd-nav-menus-desktop { display: flex; align-items: center; gap: 0.15rem; margin-left: 0.75rem; }
-        }
-        @media (max-width: 919px) {
-          .rd-nav-menus-desktop { display: none; }
-        }
-        .rd-nav-root { position: sticky; flex-wrap: wrap; }
-        .rd-nav-section-menu__trigger[aria-current="page"] { color: var(--text-primary); }
-        .rd-nav-primary-action--compact {
-          display: none;
-        }
-        @media (max-width: 919px) {
-          .rd-nav-primary-action--compact {
-            display: inline-flex;
-            padding: 0.35rem 0.65rem;
-            font-size: 0.72rem;
-          }
-        }
-      `}</style>
     </nav>
   );
 }

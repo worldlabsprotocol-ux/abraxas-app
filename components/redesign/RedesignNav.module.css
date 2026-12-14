@@ -1,0 +1,20 @@
+@media (min-width: 920px) {
+  .root :global(.rd-nav-right) { display: flex !important; }
+  .root :global(.rd-nav-mobile) { display: none !important; }
+  .root :global(.rd-nav-menus-desktop) { display: flex; align-items: center; gap: 0.15rem; margin-left: 0.75rem; }
+}
+@media (max-width: 919px) {
+  .root :global(.rd-nav-menus-desktop) { display: none; }
+}
+.root { position: sticky; flex-wrap: wrap; }
+.root :global(.rd-nav-section-menu__trigger[aria-current="page"]) { color: var(--text-primary); }
+.root :global(.rd-nav-primary-action--compact) {
+  display: none;
+}
+@media (max-width: 919px) {
+  .root :global(.rd-nav-primary-action--compact) {
+    display: inline-flex;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.72rem;
+  }
+}
