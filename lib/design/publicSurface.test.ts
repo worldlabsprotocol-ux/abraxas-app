@@ -30,6 +30,7 @@ describe("public surface tokens", () => {
 
     expect(productLinks("/").some((link) => link.href === "/")).toBe(false);
     expect(productLinks("/verify").some((link) => link.href === "/")).toBe(true);
+    expect(productLinks("/")).toContainEqual({ href: "/trade-edge", label: "Trade Edge" });
   });
 
   it("mounts Solana WalletProvider once at the application root", () => {
