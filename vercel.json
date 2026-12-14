@@ -6,6 +6,7 @@
       "codex/token-trust-check-preview": false,
       "codex/trade-edge-main-integration": false,
       "codex/frontend-evolution": false,
+      "codex/frontend-verification-results": false,
       "codex/pq-verifier-phase-1": false,
       "codex/pq-governed-authority-phase-2a": false,
       "codex/pq-checkpoint-recovery-phase-2b": false,
