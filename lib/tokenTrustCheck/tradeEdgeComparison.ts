@@ -47,12 +47,12 @@ function holderUnits(o: Awaited<ReturnType<typeof snapshot>>) {
 function concentrationUnits(value: number) {
   const [mantissa, exponent = "0"] = value.toString().split("e");
   const [whole, fraction = ""] = mantissa.split(".");
-  return BigInt(whole + fraction) * BigInt(10) ** BigInt(340 + Number(exponent) - fraction.length);
+  return BigInt(whole + fraction + "0".repeat(340 + Number(exponent) - fraction.length));
 }
 
 function materialConcentrationChange(before: number, after: number) {
   const difference = concentrationUnits(after) - concentrationUnits(before);
-  const threshold = BigInt(10) ** BigInt(338);
+  const threshold = BigInt("1" + "0".repeat(338));
   return difference <= -threshold || difference >= threshold;
 }
 
