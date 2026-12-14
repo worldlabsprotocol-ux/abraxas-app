@@ -152,6 +152,7 @@ export function IndependentVerificationFlow() {
   const [err, setErr] = useState<string | null>(null);
   const [pasteHint, setPasteHint] = useState<string | null>(null);
   const [pasteRaw, setPasteRaw] = useState("");
+  const [tradeEdgeSignal, setTradeEdgeSignal] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -224,6 +225,7 @@ export function IndependentVerificationFlow() {
   }, [applyPayload, running]);
 
   const loadTeachingSample = useCallback(async () => {
+    setTradeEdgeSignal(false);
     if (running) return;
     setRunning(true);
     setErr(null);
@@ -242,6 +244,7 @@ export function IndependentVerificationFlow() {
   }, [running]);
 
   const runPaste = useCallback(async () => {
+    setTradeEdgeSignal(false);
     if (running) return;
     setRunning(true);
     setErr(null);
@@ -253,13 +256,19 @@ export function IndependentVerificationFlow() {
         setErr(INDEPENDENT_VERIFY_PASTE_COPY.errors.notJson);
         return;
       }
-      let bundle: PortableVerificationBundle;
+      let parsed: unknown;
       try {
-        bundle = JSON.parse(pasteRaw) as PortableVerificationBundle;
+        parsed = JSON.parse(pasteRaw);
       } catch {
         setErr(INDEPENDENT_VERIFY_PASTE_COPY.errors.notJson);
         return;
       }
+      if (parsed && typeof parsed === "object" && "rule_version" in parsed &&
+          typeof parsed.rule_version === "string" && /^abraxas-trade-edge-v\d+(?:\.\d+)*$/.test(parsed.rule_version)) {
+        setTradeEdgeSignal(true);
+        return;
+      }
+      const bundle = parsed as PortableVerificationBundle;
       setStep("result");
       const res = await fetch("/api/developers/verification-first/verify-bundle", {
         method: "POST",
@@ -280,12 +289,16 @@ export function IndependentVerificationFlow() {
         return;
       }
       applyPayload(json);
+    } catch {
+      setStep("paste");
+      setErr("Could not reach the receipt verifier. Your paste is still here. Try again when connected.");
     } finally {
       setRunning(false);
     }
   }, [applyPayload, pasteRaw, running]);
 
   const reset = () => {
+    setTradeEdgeSignal(false);
     setResult(null);
     setErr(null);
     setPasteHint(null);
@@ -294,6 +307,7 @@ export function IndependentVerificationFlow() {
   };
 
   const openPaste = () => {
+    setTradeEdgeSignal(false);
     setErr(null);
     setPasteHint(null);
     setStep("paste");
@@ -391,10 +405,16 @@ export function IndependentVerificationFlow() {
               {pasteHint}
             </StatusBanner>
           )}
+          {tradeEdgeSignal && (
+            <StatusBanner tone="info" title="Use Trade Edge for this signal">
+              This file contains a token comparison. Open <Link href="/trade-edge">Trade Edge</Link> and import the original file to verify it in your browser.
+            </StatusBanner>
+          )}
           <textarea
             value={pasteRaw}
             onChange={(e) => {
               setPasteRaw(e.target.value);
+              if (tradeEdgeSignal) setTradeEdgeSignal(false);
               if (err) setErr(null);
             }}
             placeholder={INDEPENDENT_VERIFY_PASTE_COPY.placeholder}
