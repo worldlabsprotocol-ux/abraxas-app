@@ -22,6 +22,15 @@ describe("homepage journey sequence", () => {
     expect(marqueeIdx).toBeGreaterThan(unifiedIdx);
   });
 
+  it("links the existing discovery section to the unified Solana token check", () => {
+    const shell = read("components/redesign/RedesignHome.tsx");
+    const discovery = shell.match(/<section aria-labelledby="trade-edge-discovery"[\s\S]*?<\/section>/)?.[0];
+    expect(discovery).toContain(">Abraxas Token Check</h2>");
+    expect(discovery).toContain("Check a Solana token. Explore verified evidence. See what changed.");
+    expect(discovery).toContain('href="/token-trust-check">Check a Token');
+    expect(shell.indexOf(discovery!)).toBeLessThan(shell.indexOf("<HomeUnifiedProductEntry"));
+  });
+
   it("unified entry leads with sandbox workspace only", () => {
     const unified = read("components/home/HomeUnifiedProductEntry.tsx");
     expect(unified).toContain("HomeNativeSandboxChapter");
