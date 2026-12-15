@@ -46,4 +46,16 @@ describe("PassportSolanaSignInButton wallet lifecycle", () => {
     await waitFor(() => expect(screen.getByText(/Wallet changed/)).toBeTruthy());
     expect(onSuccess).not.toHaveBeenCalled();
   });
+
+  it("recovers from a thrown network failure without leaving the button busy", async () => {
+    mocks.runAuth.mockRejectedValue(new TypeError("Failed to fetch"));
+    render(<PassportSolanaSignInButton />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with Solana wallet" }));
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent ?? "").toMatch(/Network interrupted/);
+    });
+    expect((screen.getByRole("button", { name: "Sign in with Solana wallet" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByRole("button", { name: "Try signing again" })).toBeTruthy();
+  });
 });

@@ -92,6 +92,20 @@ describe("PassportSolanaWalletConnection", () => {
     expect(screen.queryByRole("button", { name: /sign in/i })).not.toBeInTheDocument();
   });
 
+  it("lets the holder choose a different wallet before connecting", () => {
+    setWalletState({
+      wallet: {
+        adapter: { name: "Phantom" },
+        readyState: WalletReadyState.Installed,
+      },
+    });
+    render(<PassportSolanaWalletConnection />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Choose a different wallet" }));
+
+    expect(mocks.walletModal.setVisible).toHaveBeenCalledWith(true);
+  });
+
   it("shows the live connected account and disconnect action", async () => {
     const disconnect = vi.fn().mockResolvedValue(undefined);
     setWalletState({

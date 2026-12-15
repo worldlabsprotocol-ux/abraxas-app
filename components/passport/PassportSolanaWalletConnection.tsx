@@ -137,6 +137,11 @@ export function PassportSolanaWalletConnection() {
 
   return (
     <div style={{ display: "grid", gap: "0.5rem" }}>
+      {connecting ? (
+        <p role="status" style={{ margin: 0, color: "var(--text-secondary)", fontSize: "0.74rem" }}>
+          Connecting to {wallet?.adapter.name ?? "your wallet"}… Approve the connection request in the extension.
+        </p>
+      ) : null}
       {selectedWalletId ? (
         <>
           <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "0.74rem" }}>
@@ -150,6 +155,9 @@ export function PassportSolanaWalletConnection() {
             onClick={() => void connectWallet()}
           >
             {connecting ? "Connecting…" : `Connect ${wallet?.adapter.name}`}
+          </Btn>
+          <Btn size="sm" variant="ghost" disabled={connecting} onClick={() => setVisible(true)}>
+            Choose a different wallet
           </Btn>
           {!selectedWalletReady ? (
             <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "0.72rem" }}>

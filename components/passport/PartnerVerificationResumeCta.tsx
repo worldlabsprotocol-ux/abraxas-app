@@ -54,7 +54,11 @@ export function PartnerVerificationResumeCta() {
   if (!visible) return null;
 
   return (
-    <div style={{ margin: "0 0 1rem" }}>
+    <div style={{ margin: "0 0 1rem", display: "grid", gap: "0.55rem" }}>
+      <p style={{ margin: 0, fontSize: "0.82rem", lineHeight: 1.5, color: "var(--text-secondary)" }}>
+        A partner verification task is waiting. Returning restores that task so you can continue where you left off.
+        It does not grant consent, share a credential, or execute the partner action.
+      </p>
       <Btn
         size="lg"
         fullWidth
@@ -92,7 +96,7 @@ export function PartnerVerificationResumeCta() {
               setError("This partner verification can no longer be resumed.");
             })
             .catch(() => {
-              setError("This partner verification can no longer be resumed.");
+              setError("Could not reach the resume service. Your task is unchanged. Try again when connected.");
             })
             .finally(() => {
               setBusy(false);
@@ -102,7 +106,7 @@ export function PartnerVerificationResumeCta() {
         Return to partner verification
       </Btn>
       {error ? (
-        <p style={{ margin: "0.5rem 0 0", fontSize: "0.82rem", color: "#B45309" }}>{error}</p>
+        <p role="alert" style={{ margin: 0, fontSize: "0.82rem", color: "#B45309" }}>{error}</p>
       ) : null}
     </div>
   );

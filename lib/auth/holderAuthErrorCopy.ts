@@ -36,6 +36,9 @@ export function describeWalletVerifyRecoveryCode(
     case "expired":
     case "replay":
       return "That verification attempt expired. Try signing again to receive a fresh challenge.";
+    case "network_error":
+    case "fetch_failed":
+      return "Network interrupted before Abraxas could finish this step. Your wallet is still connected. Try again when you are online.";
     case "wrong_network":
       return "Your wallet network does not match this verification request. Switch Phantom to Devnet and try again.";
     case "wallet_adapter_not_ready":
@@ -50,7 +53,7 @@ export function describeWalletVerifyRecoveryCode(
         return "Wallet signature was not completed. Approve the message in Phantom or try signing again.";
       }
       if (phase === "verify") {
-        return describeWalletVerifyRecoveryCode(code, phase);
+        return "Abraxas could not finish verifying your wallet signature. Try signing again with a fresh approval.";
       }
       if (phase === "connect") {
         return "Could not connect your wallet. Confirm the extension is unlocked, then try again.";
