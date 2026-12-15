@@ -47,7 +47,9 @@ function PassportSessionRouter() {
     <AbxPageShell accent="passport" maxWidth={640} visualAtmosphere="calm">
       <p style={{ color: "var(--accent)", fontSize: "0.72rem", fontWeight: 700 }}>ABRAXAS PASSPORT</p>
       <h1>Your wallet. Your Passport.</h1>
-      <p>Connect your Solana wallet to open your Passport and control what you share.</p>
+      <p>{connected
+        ? "Sign a message to open your Passport. This step does not send a transaction or share a credential."
+        : "Connect your Solana wallet first. Then you can sign a message to open your Passport and choose what to share."}</p>
       {state.kind === "reconnect" ? (
         <p role="status">Connect the wallet that opened this Passport, or sign in with a different wallet to open its own Passport.</p>
       ) : null}

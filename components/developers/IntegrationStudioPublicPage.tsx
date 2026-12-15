@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/redesign/RedesignContent";
@@ -19,9 +20,10 @@ function IntegrationStudioPublicPageInner() {
           subtitle={`${ACCOUNT_ACCESS_FIRST_PAINT} Define policy, create a test app, run a holder step, receive a signed decision, and verify it independently before your app enforces permit, deny, or indeterminate.`}
         />
       ) : (
-        <PageHeader eyebrow="Developers" title="Integration Studio" subtitle="" />
+        <PageHeader eyebrow="Developers" title="Integration Studio" subtitle="Choose what your app needs to verify, then follow the workspace steps to test the integration." />
       )}
       <IntegrationStudioPageWorkspace />
+      <p>Already have a decision receipt? <Link href="/verify">Verify it independently</Link>.</p>
     </>
   );
 }
