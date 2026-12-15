@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { isValidSolanaMint } from "@/lib/tokenTrustCheck/mintAddress";
 import { useEffect, useState } from "react";
 import { TRADE_EDGE_BASELINE_KEY as storageKey } from "@/lib/tokenTrustCheck/tradeEdgeStorage";
 import styles from "./trade-edge.module.css";
 import { compareTradeEdge, freshSnapshot, RULES, snapshot, type Bundle, type Packet } from "@/lib/tokenTrustCheck/tradeEdgeComparison";
 
 const importedBaselineKey = "abraxas.trade-edge.imported-baseline";
-const usdc = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
 function retainImportedBaseline(bundle?: Bundle) {
   try {
@@ -32,7 +32,7 @@ function amount(value: string, decimals: number) {
 }
 
 export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEnabled: boolean }) {
-  const [mint, setMint] = useState(usdc);
+  const [mint, setMint] = useState("");
   const [baseline, setBaseline] = useState<Bundle>();
   const [latest, setLatest] = useState<Bundle>();
   const [verified, setVerified] = useState<{ packet: Packet; result: Result; historical: boolean }>();
@@ -62,7 +62,7 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
       const importedBundle = imported.status === "fulfilled" ? imported.value : undefined;
       setBaseline(savedBundle);
       setImportedBaseline(importedBundle);
-      setMint(importedBundle?.mint_address ?? savedBundle?.mint_address ?? usdc);
+      setMint(importedBundle?.mint_address ?? savedBundle?.mint_address ?? "");
       if (imported.status === "rejected") setError("The imported baseline could not be restored. Review the baseline shown before rechecking.");
       else if (saved.status === "rejected") setError("The saved baseline could not be read or verified. You can save a new baseline.");
       setRestoring(false);
@@ -74,10 +74,15 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
   const comparisonBaseline = importedBaseline ?? baseline;
 
   async function assess() {
+    if (!assessmentsEnabled || busy) return;
+    const requestedMint = mint.trim();
+    if (!isValidSolanaMint(requestedMint)) {
+      setError("Enter a valid Solana token mint address.");
+      return;
+    }
     setBusy(true); setError(""); setNotice(""); setLatest(undefined);
     if (!verified?.historical) setVerified(undefined);
     try {
-      const requestedMint = mint.trim();
       const response = await fetch("/api/token-trust-check/assess", {
         method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mint: requestedMint }),
@@ -112,25 +117,31 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
     } catch { setError("Browser storage is unavailable."); }
   }
 
-  async function importSignal(file: File) {
+  async function openSignal(read: () => Promise<Packet>, recordedExample = false) {
     setBusy(true); setError(""); setNotice(""); setVerified(undefined); setLatest(undefined);
     try {
-      if (file.size > 256_000) throw Error();
-      const packet = JSON.parse(await file.text()) as Packet;
+      const packet = await read();
       const result = await compareTradeEdge(packet);
       setVerified({ packet, result, historical: true });
       setImportedBaseline(packet.current);
-      if (!retainImportedBaseline(packet.current)) setNotice("The imported baseline is available until you reload this tab.");
+      const retained = retainImportedBaseline(packet.current);
+      if (!retained) setNotice("The imported baseline is available until you reload this tab.");
       setMint(result.mint);
-    } catch { setError("This signal is invalid, incompatible, or could not be verified."); }
+      if (recordedExample && !retained) {
+        setNotice("The recorded example is verified. This tab cannot retain its baseline after reload.");
+      } else if (recordedExample) {
+        setNotice("Recorded USDC example verified.");
+      }
+    } catch {
+      setError(recordedExample ? "The recorded example could not be verified. Try opening it again." : "This signal is invalid, incompatible, or could not be verified.");
+    }
     finally { setBusy(false); }
   }
 
-  function exportSignal() {
-    if (!verified) return;
-    const url = URL.createObjectURL(new Blob([JSON.stringify(verified.packet)], { type: "application/json" }));
+  function downloadEvidence(evidence: Packet | Bundle, filename: string) {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(evidence)], { type: "application/json" }));
     const link = document.createElement("a");
-    link.href = url; link.download = "abraxas-trade-edge-signal.json"; link.click();
+    link.href = url; link.download = filename; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
@@ -152,16 +163,22 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
   const candidate = latest ?? (verified?.historical ? verified.packet.current : undefined);
   const canSave = candidate && candidate.evidence_commitment.digest !== baseline?.evidence_commitment.digest;
   const activeIsSaved = Boolean(activeBaseline && !importedBaseline);
-  const signalImport = <div className={styles.signalImport}>
+  const signalImport = <details className={styles.advanced}>
+    <summary>Import evidence</summary>
+    <div className={styles.signalImport}>
       <label className={styles.importLabel}>{verified ? "Verify another signal file" : "Verify a signal file"}
         <input type="file" accept=".json,application/json" disabled={busy} onChange={event => {
           const file = event.target.files?.[0];
-          if (file) void importSignal(file);
+          if (file) void openSignal(async () => {
+            if (file.size > 256_000) throw Error();
+            return JSON.parse(await file.text()) as Packet;
+          });
           event.target.value = "";
         }} />
       </label>
-      <p className={styles.muted}>{assessmentsEnabled ? "Imported signals are verified in this browser." : "Live assessments are unavailable in this environment. Saved signals can be verified in this browser."}</p>
-  </div>;
+      <p className={styles.muted}>Signal files are verified in this browser.</p>
+    </div>
+  </details>;
   const controls = <section className={styles.comparisonControls} aria-label="Comparison controls">
     {activeBaseline && activeEntry && <div className={styles.reference} role="group" aria-label="Active baseline">
       <div>
@@ -176,9 +193,10 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
         <div className={styles.mint}><dt>Solana mint</dt><dd><code>{activeBaseline.mint_address}</code></dd></div>
       </dl>
     </div>}
-    {assessmentsEnabled && <form className={styles.recheck} onSubmit={event => { event.preventDefault(); void assess(); }}>
-      <label className={styles.mintField}>Solana mint
-        <input value={mint} required minLength={32} maxLength={44} disabled={busy}
+    <form className={styles.recheck} onSubmit={event => { event.preventDefault(); void assess(); }}>
+      <label className={styles.mintField}>Solana token mint
+        <input value={mint} required maxLength={44} disabled={busy} autoComplete="off" spellCheck={false}
+          placeholder="Paste a Solana mint address"
           onChange={event => {
             setMint(event.target.value);
             setImportedBaseline(undefined);
@@ -188,10 +206,24 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
             setError(retainImportedBaseline() ? "" : "The imported selection could not be cleared from this tab’s storage.");
           }} />
       </label>
-      <button className={styles.button} disabled={busy}>{activeBaseline ? "What changed?" : "Check token"}</button>
-    </form>}
-    {!assessmentsEnabled && signalImport}
-    {(baseline || canSave) && <details className={styles.manage}>
+      <button className={styles.button} disabled={busy || !assessmentsEnabled}>{activeBaseline && assessmentsEnabled ? "What changed?" : "Check Token"}</button>
+    </form>
+    {!assessmentsEnabled && <p className={styles.muted}>Live checks are currently unavailable.</p>}
+    {!latest && !verified && <div className={styles.example}>
+      <div>
+        <strong>USDC <span>· Solana</span></strong>
+        <p>Compare two recorded checks from Seeker.</p>
+      </div>
+      <button type="button" className={assessmentsEnabled ? styles.secondary : styles.button} disabled={busy}
+        onClick={() => void openSignal(async () => (await import("./recorded-seeker-usdc.json")).default as unknown as Packet, true)}>
+        Explore recorded USDC example
+      </button>
+    </div>}
+    {canSave && <button className={styles.secondary} type="button" disabled={busy} onClick={() => saveBaseline(candidate)}>
+      {latest ? (baseline ? "Replace baseline" : "Save baseline") :
+        (baseline ? "Replace baseline with later observation" : "Save later observation as baseline")}
+    </button>}
+    {baseline && <details className={styles.manage}>
       <summary>Manage saved baseline</summary>
       {baseline && !activeIsSaved && <dl className={styles.savedSummary}>
         <div><dt>Saved mint</dt><dd><code>{baseline.mint_address}</code></dd></div>
@@ -206,24 +238,52 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
             setError("");
           } catch { setError("The baseline could not be removed."); }
         }}>Forget baseline</button>}
-        {canSave && <button className={styles.secondary} type="button" disabled={busy} onClick={() => saveBaseline(candidate)}>
-          {latest ? (baseline ? "Replace baseline" : "Save baseline") :
-            (baseline ? "Replace baseline with later observation" : "Save later observation as baseline")}
-        </button>}
       </div>
     </details>}
   </section>;
 
   return <section className={styles.surface} aria-busy={busy}>
     <header className={styles.intro}>
-      <h1>Trade Edge</h1>
-      <p>See what changed between finalized Solana observations and verify the evidence.</p>
+      <h1>Abraxas Token Check</h1>
+      <p>Check a token. Understand the evidence. See what changed.</p>
     </header>
 
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {busy && <p role="status" className={styles.status}>{restoring ? "Restoring your baseline…" : "Checking evidence…"}</p>}
     {notice && <p role="status" className={styles.status}>{notice}</p>}
 
+    {latest && !verified && (() => {
+      const entry = latest.evidence_manifest[0];
+      const observation = entry.onchain;
+      return <article className={styles.result} aria-label="Token assessment">
+        <div className={styles.resultMain}>
+          <div className={styles.meta}><span>Solana</span><span>Latest observation</span></div>
+          <h2>{entry.token_name || entry.token_symbol || "Token assessment"}</h2>
+          <p className={styles.magnitude}>{amount(observation.supply_base_units, observation.decimals)}
+            <span className={styles.unit}>supply</span>
+          </p>
+          <p className={styles.resultStatus}>Commitment matches <span aria-hidden="true">·</span> Unsigned assessment</p>
+          <p className={styles.muted}>{entry.assessment.label} · {entry.assessment.summary}</p>
+          <dl className={styles.singleEvidence}>
+            <div><dt>Finalized Solana observation</dt><dd><time dateTime={observation.observed_at}>{observationTime.format(new Date(observation.observed_at))} UTC</time></dd></div>
+            <div><dt>Solana mint</dt><dd><code>{latest.mint_address}</code></dd></div>
+          </dl>
+        </div>
+        <details className={styles.proof}>
+          <summary>Verify evidence</summary>
+          <p>The V2 commitment matches the supplied evidence. Integrity does not establish issuer authorization or market safety.</p>
+          <dl className={styles.singleEvidence}>
+            <div><dt>Sources</dt><dd>Solana RPC · finalized. Market evidence from CoinGecko.</dd></div>
+            <div><dt>Mint authority</dt><dd>{observation.mint_authority ?? "None recorded"}</dd></div>
+            <div><dt>Freeze authority</dt><dd>{observation.freeze_authority ?? "None recorded"}</dd></div>
+            <div><dt>Commitment</dt><dd><code>{latest.evidence_commitment.digest}</code></dd></div>
+          </dl>
+          {entry.assessment.findings.length > 0 && <ul>{entry.assessment.findings.map((item, index) => <li key={index}>{item}</li>)}</ul>}
+          {entry.assessment.limitations.length > 0 && <ul>{entry.assessment.limitations.map((item, index) => <li key={index}>{item}</li>)}</ul>}
+          <button className={styles.secondary} type="button" onClick={() => downloadEvidence(latest, "abraxas-token-evidence.json")}>Export evidence</button>
+        </details>
+      </article>;
+    })()}
     <div role={verified ? "article" : undefined} className={verified ? styles.result : undefined} aria-label={verified ? "Comparison result" : undefined}>
       {verified && <div className={styles.resultMain}>
         <div className={styles.meta}><span>{symbol} / Solana</span><span>{verified.historical ? "Historical comparison" : "Latest comparison"}</span></div>
@@ -260,10 +320,10 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
           <dt>Later commitment</dt><dd><code>{verified.packet.current.evidence_commitment.digest}</code></dd>
         </dl>
         {verified.result.changes.filter(item => item.rule !== "supply").map(item => <p key={item.rule}>{item.rule} · {String(item.before)} → {String(item.now)}</p>)}
-        <button className={styles.secondary} type="button" onClick={exportSignal}>Export signal</button>
+        <button className={styles.secondary} type="button" onClick={() => downloadEvidence(verified.packet, "abraxas-token-comparison.json")}>Export signal</button>
       </details>}
     </div>
-    {assessmentsEnabled && <div className={styles.actions}>{signalImport}</div>}
+    {signalImport}
     <p className={styles.receipts}>Have an issuer’s decision receipt? <Link href="/verify">Verify it independently</Link>.</p>
   </section>;
 }
