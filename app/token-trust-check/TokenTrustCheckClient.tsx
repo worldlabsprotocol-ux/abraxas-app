@@ -9,7 +9,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { snapshot } from "@/lib/tokenTrustCheck/tradeEdgeComparison";
+import { freshSnapshot } from "@/lib/tokenTrustCheck/tradeEdgeComparison";
 import { TRADE_EDGE_BASELINE_KEY } from "@/lib/tokenTrustCheck/tradeEdgeStorage";
 import { TokenSelection } from "@/components/tokenTrustCheck/TokenSelection";
 import { AssessmentReview } from "@/components/tokenTrustCheck/AssessmentReview";
@@ -71,11 +71,11 @@ export default function TokenTrustCheckClient() {
     setBaselineError("");
     try {
       const bundle = assessment.portable_evidence;
-      await snapshot(bundle, selectedMint, assessment.evidence.digest);
+      await freshSnapshot(bundle, selectedMint, assessment.evidence.digest);
       localStorage.setItem(TRADE_EDGE_BASELINE_KEY, JSON.stringify(bundle));
       router.push("/trade-edge");
     } catch {
-      setBaselineError("Could not verify or save this baseline in your browser.");
+      setBaselineError("Could not verify fresh evidence or save the baseline. Run a new assessment or check browser storage.");
       setSavingBaseline(false);
     }
   }

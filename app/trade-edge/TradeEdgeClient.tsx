@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { TRADE_EDGE_BASELINE_KEY as storageKey } from "@/lib/tokenTrustCheck/tradeEdgeStorage";
 import styles from "./trade-edge.module.css";
-import { compareTradeEdge, RULES, snapshot, type Bundle, type Packet } from "@/lib/tokenTrustCheck/tradeEdgeComparison";
+import { compareTradeEdge, freshSnapshot, RULES, snapshot, type Bundle, type Packet } from "@/lib/tokenTrustCheck/tradeEdgeComparison";
 
 const usdc = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
@@ -25,7 +25,10 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
   const [baseline, setBaseline] = useState<Bundle>();
   const [latest, setLatest] = useState<Bundle>();
   const [verified, setVerified] = useState<{ packet: Packet; result: Result; historical: boolean }>();
-  const [busy, setBusy] = useState(false);
+  const [working, setBusy] = useState(false);
+  const [restoring, setRestoring] = useState(true);
+  const [importedBaseline, setImportedBaseline] = useState<Bundle>();
+  const busy = working || restoring;
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -38,11 +41,13 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
       await snapshot(saved, saved.mint_address);
       if (active) { setBaseline(saved); setMint(saved.mint_address); }
     }
-    void restore().catch(() => { if (active) setError("The saved baseline could not be read or verified."); });
+    void restore()
+      .catch(() => { if (active) setError("The saved baseline could not be read or verified. You can save a new baseline."); })
+      .finally(() => { if (active) setRestoring(false); });
     return () => { active = false; };
   }, []);
 
-  const comparisonBaseline = verified?.historical ? verified.packet.current : baseline;
+  const comparisonBaseline = importedBaseline ?? baseline;
 
   async function assess() {
     setBusy(true); setError(""); setNotice(""); setLatest(undefined);
@@ -61,7 +66,7 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
       const data = await response.json();
       const bundle = data.portable_evidence as Bundle;
       if (data.success !== true || typeof data.evidence?.digest !== "string") throw Error();
-      await snapshot(bundle, requestedMint, data.evidence.digest);
+      await freshSnapshot(bundle, requestedMint, data.evidence.digest);
       if (comparisonBaseline?.mint_address === requestedMint) {
         const packet = { baseline: comparisonBaseline, current: bundle, rule_version: RULES, evaluated_at: new Date().toISOString() };
         try { setVerified({ packet, result: await compareTradeEdge(packet), historical: false }); }
@@ -69,24 +74,27 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
       }
       setLatest(bundle);
     } catch {
-      setError("Could not verify a fresh check. Check your connection and try again.");
+      setError("Could not verify a fresh observation for this token. Check your connection and try again.");
     } finally { setBusy(false); }
   }
 
   function saveBaseline(bundle: Bundle) {
     try {
       localStorage.setItem(storageKey, JSON.stringify(bundle));
-      setBaseline(bundle); setNotice("Baseline saved in this browser."); setError("");
+      setBaseline(bundle); setImportedBaseline(undefined); setNotice("Baseline saved in this browser."); setError("");
     } catch { setError("Browser storage is unavailable."); }
   }
 
   async function importSignal(file: File) {
     setBusy(true); setError(""); setNotice(""); setVerified(undefined); setLatest(undefined);
+    setImportedBaseline(undefined);
     try {
       if (file.size > 256_000) throw Error();
       const packet = JSON.parse(await file.text()) as Packet;
       const result = await compareTradeEdge(packet);
-      setVerified({ packet, result, historical: true }); setMint(result.mint);
+      setVerified({ packet, result, historical: true });
+      setImportedBaseline(packet.current);
+      setMint(result.mint);
     } catch { setError("This signal is invalid, incompatible, or could not be verified."); }
     finally { setBusy(false); }
   }
@@ -121,7 +129,7 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
     </header>
 
     {error && <p role="alert" className={styles.error}>{error}</p>}
-    {busy && <p role="status" className={styles.status}>Checking evidence…</p>}
+    {busy && <p role="status" className={styles.status}>{restoring ? "Restoring your baseline…" : "Checking evidence…"}</p>}
     {notice && <p role="status" className={styles.status}>{notice}</p>}
 
     {verified && <article className={styles.result} aria-label="Comparison result">
@@ -177,7 +185,7 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
           </dl>
         </div>
         <button className={styles.secondary} type="button" disabled={busy} onClick={() => {
-          try { localStorage.removeItem(storageKey); setBaseline(undefined); setNotice("Baseline removed."); setError(""); }
+          try { localStorage.removeItem(storageKey); setBaseline(undefined); setImportedBaseline(undefined); setNotice("Baseline removed."); setError(""); }
           catch { setError("The baseline could not be removed."); }
         }}>Forget baseline</button>
       </section>}
@@ -186,10 +194,11 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
           {baseline ? "Replace baseline with later observation" : "Save later observation as baseline"}
         </button>
       </div>}
+      {assessmentsEnabled && importedBaseline && !verified?.historical && <p className={styles.muted}>Rechecks use the later observation from the imported signal.</p>}
       {assessmentsEnabled && <form onSubmit={event => { event.preventDefault(); void assess(); }}>
         <label>Solana mint
           <input value={mint} required minLength={32} maxLength={44} disabled={busy}
-            onChange={event => { setMint(event.target.value); setLatest(undefined); setVerified(undefined); setError(""); setNotice(""); }} />
+            onChange={event => { setMint(event.target.value); setImportedBaseline(undefined); setLatest(undefined); setVerified(undefined); setError(""); setNotice(""); }} />
         </label>
         <div className={styles.controls}>
           <button className={styles.button} disabled={busy}>{comparisonBaseline?.mint_address === mint.trim() ? "What changed?" : "Check token"}</button>
