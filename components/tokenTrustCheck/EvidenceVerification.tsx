@@ -17,8 +17,8 @@ import type { TokenAssessmentResponse } from "@/lib/tokenTrustCheck/assessment";
 interface EvidenceVerificationProps {
   assessment: TokenAssessmentResponse;
   mint: string;
-  onBack: () => void;
-  onReset: () => void;
+  onBack?: () => void;
+  onReset?: () => void;
 }
 
 export function EvidenceVerification({
@@ -28,7 +28,7 @@ export function EvidenceVerification({
   onReset,
 }: EvidenceVerificationProps) {
   const [showExport, setShowExport] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copying" | "copied" | "failed">("idle");
   const [integrity, setIntegrity] = useState("Checking unsigned evidence…");
 
   useEffect(() => {
@@ -60,10 +60,14 @@ export function EvidenceVerification({
     return () => { active = false; };
   }, [assessment, mint]);
 
-  const handleCopyDigest = () => {
-    navigator.clipboard.writeText(assessment.evidence.digest);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopyDigest = async () => {
+    setCopyStatus("copying");
+    try {
+      await navigator.clipboard.writeText(assessment.evidence.digest);
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("failed");
+    }
   };
 
   const handleExportJSON = () => {
@@ -89,25 +93,31 @@ export function EvidenceVerification({
 
       {/* Evidence Digest */}
       <div className="space-y-2">
-        <label className="block text-sm font-semibold text-gray-50">Evidence Digest</label>
+        <label htmlFor="token-evidence-digest" className="block text-sm font-semibold text-gray-50">Evidence Digest</label>
         <p className="text-xs text-gray-500 mb-2">
           SHA-256 commitment of canonical evidence. Any change to price, volume, or timestamp produces a different hash.
         </p>
         <div className="relative">
           <input
+            id="token-evidence-digest"
             type="text"
             value={assessment.evidence.digest}
             readOnly
             className="w-full rounded-lg border border-gray-700 bg-gray-900 px-4 py-2 font-mono text-xs text-gray-300"
           />
           <button
-            onClick={handleCopyDigest}
+            type="button"
+            disabled={copyStatus === "copying"}
+            onClick={() => void handleCopyDigest()}
             className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-500 hover:text-gray-300"
           >
-            {copied ? "✓ Copied" : "Copy"}
+            {copyStatus === "copying" ? "Copying…" : "Copy digest"}
           </button>
         </div>
       </div>
+
+      <p role="status">{copyStatus === "copied" ? "Digest copied." : copyStatus === "failed"
+        ? "Clipboard unavailable. Select the digest and copy it manually." : ""}</p>
 
       {/* Verification Status */}
       <p role="status" className="rounded-lg border border-gray-800 p-4 text-sm">{integrity}</p>
@@ -170,8 +180,7 @@ export function EvidenceVerification({
         </ol>
       </div>
 
-      {/* Actions */}
-      <div className="flex gap-3 border-t border-gray-800 pt-6">
+      {onBack && onReset && <div className="flex gap-3 border-t border-gray-800 pt-6">
         <button
           onClick={onBack}
           className="flex-1 rounded-lg border border-gray-700 px-4 py-2 text-sm font-semibold text-gray-300 hover:bg-gray-900/50 transition-colors"
@@ -185,7 +194,7 @@ export function EvidenceVerification({
         >
           Check Another Token
         </button>
-      </div>
+      </div>}
     </div>
   );
 }
