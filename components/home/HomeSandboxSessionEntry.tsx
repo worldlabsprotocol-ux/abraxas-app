@@ -109,8 +109,7 @@ export function HomeSandboxSessionEntry() {
   const showOptionalDiscovery =
     !discoveryComplete
     && mode !== "native_disabled"
-    && mode !== "native_unavailable"
-    && mode !== "loading";
+    && mode !== "native_unavailable";
 
   if (showOptionalDiscovery) {
     return (
