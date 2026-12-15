@@ -5,17 +5,23 @@ import { completeHomeBuilderDiscovery } from "./stagingStudioNavigation";
  * Founder journey — integration first, layout width, no route hop on create-app.
  */
 test.describe("Homepage founder journey architecture", () => {
-  test("integration discovery precedes wallet-only workspace chrome", async ({ page, baseURL }) => {
+  test("optional Build with Abraxas preserves platform discovery without blocking Token Check", async ({ page, baseURL }) => {
     const base = baseURL?.replace(/\/$/, "");
     if (!base) test.skip(true, "BLOCKED: set LAUNCHPAD_STAGING_URL");
 
-    await page.goto(`${base}/#start-sandbox`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${base}/`, { waitUntil: "domcontentloaded" });
     await page.evaluate(() => {
       window.sessionStorage.removeItem("abx_home_builder_discovery_v1");
       window.sessionStorage.removeItem("abx_homepage_create_app_unlocked_v1");
     });
     await page.reload({ waitUntil: "domcontentloaded" });
 
+    await expect(page.getByTestId("public-token-check")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("public-token-check-submit")).toBeVisible();
+
+    const buildWith = page.getByTestId("home-build-with-abraxas");
+    await expect(buildWith).toBeVisible({ timeout: 15_000 });
+    await buildWith.locator("summary").click();
     const discovery = page.getByTestId("home-builder-discovery");
     await expect(discovery).toBeVisible({ timeout: 15_000 });
     await expect(discovery.getByRole("heading", { name: /What are you building/i })).toBeVisible();
@@ -36,6 +42,10 @@ test.describe("Homepage founder journey architecture", () => {
       window.sessionStorage.removeItem("abx_home_builder_discovery_v1");
     });
     await page.reload({ waitUntil: "domcontentloaded" });
+    const buildWith = page.getByTestId("home-build-with-abraxas");
+    if (await buildWith.isVisible().catch(() => false)) {
+      await buildWith.locator("summary").click();
+    }
     const discovery = page.getByTestId("home-builder-discovery");
     if (await discovery.isVisible().catch(() => false)) {
       await completeHomeBuilderDiscovery(discovery);

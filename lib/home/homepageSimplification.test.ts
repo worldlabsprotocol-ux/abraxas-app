@@ -18,12 +18,12 @@ function read(rel: string): string {
 }
 
 describe("homepage simplification (#homepage-refinement)", () => {
-  it("hero keeps one primary CTA to sandbox", () => {
+  it("hero keeps one primary CTA to inline Token Check", () => {
     const hero = read("components/home/premium/PremiumHomeHero.tsx");
     expect(hero).toContain("CINEMATIC_HOME_CTA_PRIMARY");
     expect(hero).not.toContain("CINEMATIC_HOME_CTA_SECONDARY");
-    expect(CINEMATIC_HOME_CTA_PRIMARY).toBe("Start building");
-    expect(CINEMATIC_HOME_CTA_PRIMARY_HREF).toBe("#start-sandbox");
+    expect(CINEMATIC_HOME_CTA_PRIMARY).toBe("Check token");
+    expect(CINEMATIC_HOME_CTA_PRIMARY_HREF).toBe("#token-check");
   });
 
   it("uses one supporting hero line aligned with protocol lead", () => {

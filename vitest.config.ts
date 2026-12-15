@@ -12,6 +12,7 @@ export default defineConfig({
       "lib/**/*.test.ts",
       "components/**/*.test.tsx",
       "app/api/**/*.test.ts",
+      "app/passport/**/*.test.tsx",
       "scripts/demo/**/*.test.ts",
       "scripts/operations/**/*.test.ts",
       "scripts/launchpad-staging-smoke/**/*.test.ts",

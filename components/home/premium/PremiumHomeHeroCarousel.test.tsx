@@ -24,9 +24,9 @@ describe("homepage introduction", () => {
     vi.unstubAllGlobals();
   });
 
-  it("keeps one primary builder link and leaves education optional", async () => {
+  it("keeps one primary Token Check link and leaves education optional", async () => {
     render(<PremiumHomeHeroCarousel />);
-    expect(screen.getByRole("link", { name: "Start building" })).toHaveAttribute("href", "#start-sandbox");
+    expect(screen.getByRole("link", { name: "Check token" })).toHaveAttribute("href", "#token-check");
     expect(screen.queryByRole("button", { name: /Next|Previous|Pause presentation/i })).not.toBeInTheDocument();
     const disclosure = screen.getByText("Explore how Abraxas works").closest("details");
     expect(disclosure).not.toHaveAttribute("open");

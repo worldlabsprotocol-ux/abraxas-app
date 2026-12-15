@@ -15,6 +15,10 @@ test.describe("Build 897 product acceptance", () => {
     });
     await page.reload({ waitUntil: "domcontentloaded" });
 
+    const buildWith = page.getByTestId("home-build-with-abraxas");
+    if (await buildWith.isVisible().catch(() => false)) {
+      await buildWith.locator("summary").click();
+    }
     const discovery = page.getByTestId("home-builder-discovery");
     if (!(await discovery.isVisible().catch(() => false))) {
       test.skip(true, "Discovery not visible");

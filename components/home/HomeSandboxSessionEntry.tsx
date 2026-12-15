@@ -106,22 +106,31 @@ export function HomeSandboxSessionEntry() {
     </Link>
   );
 
-  const showDiscovery =
+  const showOptionalDiscovery =
     !discoveryComplete
     && mode !== "native_disabled"
-    && mode !== "native_unavailable"
-    && mode !== "loading";
+    && mode !== "native_unavailable";
 
-  if (showDiscovery) {
-    return <div className="abx-sandbox-entry"><HomeBuilderDiscovery onComplete={() => setDiscoveryComplete(true)} /></div>;
+  if (showOptionalDiscovery) {
+    return (
+      <div className="abx-sandbox-entry">
+        <details className="abx-home-build-with" data-testid="home-build-with-abraxas">
+          <summary>Build with Abraxas</summary>
+          <p className="abx-sandbox-entry__unavailable-msg">
+            Optional. Choose Website, Application, API/backend, or Just exploring when you are ready to integrate.
+          </p>
+          <HomeBuilderDiscovery onComplete={() => setDiscoveryComplete(true)} />
+        </details>
+      </div>
+    );
+  }
+
+  if (mode === "loading") {
+    return <div className="abx-sandbox-entry" data-testid="home-workspace-session-pending" hidden />;
   }
 
   return (
     <div className="abx-sandbox-entry">
-
-      {mode === "loading" ? (
-        <BuilderActiveTask taskKey="check-workspace" title="Checking workspace availability" state="pending" status="Loading your sandbox session" />
-      ) : null}
 
       {mode === "native_disabled" || mode === "native_unavailable" ? (
         <div className="abx-sandbox-entry__disabled">

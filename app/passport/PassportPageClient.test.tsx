@@ -37,6 +37,9 @@ vi.mock("@/components/passport/PassportSolanaWorkspace", () => ({
 vi.mock("@/components/passport/PartnerVerificationResumeCta", () => ({
   PartnerVerificationResumeCta: () => null,
 }));
+vi.mock("@/components/tokenTrustCheck/PublicTokenCheckPanel", () => ({
+  PublicTokenCheckPanel: () => <div data-testid="public-token-check">Token Check</div>,
+}));
 vi.mock("@/components/product/AccountAccessFirstPaint", () => ({
   AccountAccessFirstPaint: () => <div>Loading Passport</div>,
 }));
@@ -54,16 +57,17 @@ afterEach(() => {
 });
 
 describe("wallet-native Passport entry", () => {
-  it("offers one wallet action without Google setup when signed out", () => {
+  it("offers public Token Check before wallet connect without Google setup when signed out", () => {
     render(<PassportPageClient />);
-    expect(screen.getByRole("heading", { name: "Your wallet. Your Passport." })).toBeVisible();
+    expect(screen.getByTestId("public-token-check")).toBeVisible();
+    expect(screen.getByRole("heading", { name: /Connect when you need wallet-specific features/i })).toBeVisible();
     expect(screen.getByRole("button", { name: "Connect wallet" })).toBeVisible();
     expect(screen.queryByText(/Google|setup step/i)).toBeNull();
     expect(screen.queryByTestId("private-passport")).toBeNull();
   });
 
   it("requires wallet authentication before showing private Passport state", () => {
-    mocks.connected = true;
+    mocks.connected = !!1;
     render(<PassportPageClient />);
     expect(screen.getByRole("button", { name: "Open my Passport" })).toBeVisible();
     expect(screen.queryByTestId("private-passport")).toBeNull();
@@ -72,7 +76,7 @@ describe("wallet-native Passport entry", () => {
   });
 
   it("shows the bound Passport only for an authenticated session", () => {
-    mocks.connected = true;
+    mocks.connected = !!1;
     mocks.state = { kind: "authenticated", holderSubjectId: "abx_hs_example" };
     render(<PassportPageClient />);
     expect(screen.getByTestId("private-passport")).toHaveTextContent("abx_hs_example");
@@ -80,16 +84,25 @@ describe("wallet-native Passport entry", () => {
   });
 
   it("keeps private data hidden after wallet mismatch or backend failure", () => {
-    mocks.connected = true;
+    mocks.connected = !!1;
     mocks.state = { kind: "reconnect" };
     const view = render(<PassportPageClient />);
-    expect(screen.getByText(/Connect the wallet that opened this Passport/)).toBeVisible();
+    expect(screen.getByText(/waiting for the wallet that opened it/i)).toBeVisible();
     expect(screen.queryByTestId("private-passport")).toBeNull();
     mocks.state = { kind: "unavailable" };
     view.rerender(<PassportPageClient />);
+    expect(screen.getByTestId("public-token-check")).toBeVisible();
     expect(screen.queryByTestId("private-passport")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders public Token Check while the Passport session probe is still loading", () => {
+    mocks.state = { kind: "loading" };
+    render(<PassportPageClient />);
+    expect(screen.getByTestId("public-token-check")).toBeVisible();
+    expect(screen.queryByText("Loading Passport")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Connect wallet" })).toBeNull();
   });
 });
 

@@ -8,7 +8,7 @@ import {
   CINEMATIC_HOME_CTA_PRIMARY_HREF,
 } from "@/lib/home/cinematicHomeCopy";
 import { PUBLIC_JOURNEY_SURFACES } from "@/lib/product/publicJourneyManifest";
-import { PUBLIC_NAV_LINKS, PUBLIC_NAV_PRIMARY_CTA } from "@/lib/design/publicSurface";
+import { PUBLIC_NAV_LINKS } from "@/lib/design/publicSurface";
 import { resolveHolderFacingApiOrigin } from "@/lib/product/canonicalProductOrigin";
 
 const ROOT = process.cwd();
@@ -23,10 +23,9 @@ const HOLDER_JOURNEY_FILES = [
 ] as const;
 
 describe("Build #574 unified Passport product experience", () => {
-  it("routes homepage primary CTA and nav Launch App to Passport on the same origin", () => {
-    expect(CINEMATIC_HOME_CTA_PRIMARY).toMatch(/Passport/i);
-    expect(CINEMATIC_HOME_CTA_PRIMARY_HREF).toBe("/passport");
-    expect(PUBLIC_NAV_PRIMARY_CTA.href).toBe("/passport");
+  it("routes homepage primary CTA to inline Token Check and keeps Passport in public nav", () => {
+    expect(CINEMATIC_HOME_CTA_PRIMARY).toMatch(/Check token/i);
+    expect(CINEMATIC_HOME_CTA_PRIMARY_HREF).toBe("#token-check");
     expect(PUBLIC_NAV_LINKS.map((link) => link.label)).toContain("Passport");
     expect(PUBLIC_NAV_LINKS.some((link) => link.href === "/passport")).toBe(true);
   });

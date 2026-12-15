@@ -22,13 +22,13 @@ describe("homepage journey sequence", () => {
     expect(marqueeIdx).toBeGreaterThan(unifiedIdx);
   });
 
-  it("links the existing discovery section to the unified Solana token check", () => {
+  it("embeds Token Check inline before the unified sandbox entry", () => {
     const shell = read("components/redesign/RedesignHome.tsx");
     const discovery = shell.match(/<section aria-labelledby="trade-edge-discovery"[\s\S]*?<\/section>/)?.[0];
-    expect(discovery).toContain(">Abraxas Token Check</h2>");
-    expect(discovery).toContain("Check a Solana token. Explore verified evidence. See what changed.");
-    expect(discovery).toContain('href="/token-trust-check">Check a Token');
+    expect(discovery).toContain("PublicTokenCheckPanel");
+    expect(discovery).not.toContain('href="/token-trust-check"');
     expect(shell.indexOf(discovery!)).toBeLessThan(shell.indexOf("<HomeUnifiedProductEntry"));
+    expect(shell).toContain('href="/passport"');
   });
 
   it("unified entry leads with sandbox workspace only", () => {

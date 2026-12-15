@@ -1,12 +1,13 @@
 "use client";
 // FILE: components/redesign/RedesignHome.tsx
-// Sandbox-first homepage — hero · sandbox · how it works · evidence · build.
+// Value-first homepage — Token Check · Passport cue · optional builder · evidence.
 
 import Link from "next/link";
 import styles from "./RedesignHome.module.css";
 import type { CSSProperties, ReactNode } from "react";
 import { HomeUnifiedProductEntry } from "@/components/home/HomeUnifiedProductEntry";
 import { HomeProtocolSignalMarquee } from "@/components/home/HomeProtocolSignalMarquee";
+import { PublicTokenCheckPanel } from "@/components/tokenTrustCheck/PublicTokenCheckPanel";
 import { ABX_SPACING, abxAccentCssVars } from "@/lib/design/abraxasDesignSystem";
 import { ABX_V2_SHELL_CLASS } from "@/lib/design/institutionalV2Tokens";
 import { abxMotionCssVars } from "@/lib/design/abraxasMotion";
@@ -31,12 +32,20 @@ function HomeContent({ hero }: { hero: ReactNode }) {
         style={SHELL}
       >
         <section aria-labelledby="trade-edge-discovery" className={styles.discovery}>
-          <div>
-            <h2 id="trade-edge-discovery">Abraxas Token Check</h2>
-            <p>Check a Solana token. Explore verified evidence. See what changed.</p>
-          </div>
-          <Link href="/token-trust-check">Check a Token <span aria-hidden="true">↗</span></Link>
+          <PublicTokenCheckPanel headingLevel="h2" showPassportCue={false} />
         </section>
+
+        <section className={styles.passportCue} aria-labelledby="passport-cue-heading">
+          <div>
+            <p className={styles.passportEyebrow}>Your Passport</p>
+            <h2 id="passport-cue-heading">Connect when you need wallet-specific features.</h2>
+            <p>Public token checks stay permissionless. Wallet connection, authentication, and consent remain separate steps.</p>
+          </div>
+          <Link href="/passport" className={styles.passportLink}>
+            Open Passport <span aria-hidden="true">↗</span>
+          </Link>
+        </section>
+
         <HomeUnifiedProductEntry />
       </div>
       <HomeProtocolSignalMarquee />
