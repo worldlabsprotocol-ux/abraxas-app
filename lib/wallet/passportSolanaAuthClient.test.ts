@@ -41,4 +41,33 @@ describe("runPassportSolanaWalletAuth", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.code).toBe("stale");
   });
+
+  it("returns network_error when the challenge request fails to reach the server", async () => {
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const result = await runPassportSolanaWalletAuth({
+      walletAddress: "abc",
+      signMessage: vi.fn(async () => new Uint8Array([1])),
+      intendedAction: HOLDER_AUTH_ACTIONS.passportSignIn,
+    });
+    expect(result).toEqual({ ok: false, code: "network_error", phase: "challenge" });
+  });
+
+  it("returns network_error when verify fails after a successful signature", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          ok: true,
+          challenge: { challenge_id: "c1", message: "sign-me" },
+        }),
+      } as Response)
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+    const result = await runPassportSolanaWalletAuth({
+      walletAddress: "abc",
+      signMessage: vi.fn(async () => new Uint8Array([1, 2, 3])),
+      intendedAction: HOLDER_AUTH_ACTIONS.passportSignIn,
+    });
+    expect(result).toEqual({ ok: false, code: "network_error", phase: "verify" });
+  });
 });

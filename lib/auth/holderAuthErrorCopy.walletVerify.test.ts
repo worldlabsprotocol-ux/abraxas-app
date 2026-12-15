@@ -17,4 +17,9 @@ describe("describeWalletVerifyRecoveryCode", () => {
     expect(describeWalletVerifyRecoveryCode("verify_failed", "verify")).toContain("verify");
     expect(describeWalletVerifyRecoveryCode("connect_succeeded_without_public_key", "connect")).toContain("address");
   });
+
+  it("maps network interruptions without recursing on unknown verify codes", () => {
+    expect(describeWalletVerifyRecoveryCode("network_error", "challenge")).toContain("Network interrupted");
+    expect(describeWalletVerifyRecoveryCode("unknown_verify_code", "verify")).toContain("verifying your wallet signature");
+  });
 });

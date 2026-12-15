@@ -10,6 +10,19 @@ export type PassportSolanaAuthResult =
   | { ok: true }
   | { ok: false; code: string; phase: "challenge" | "sign" | "verify" };
 
+function networkOrAbortFailure(
+  error: unknown,
+  phase: "challenge" | "sign" | "verify",
+): PassportSolanaAuthResult {
+  if (error instanceof DOMException && error.name === "AbortError") {
+    return { ok: false, code: "aborted", phase };
+  }
+  if (error instanceof Error && /abort/i.test(error.name)) {
+    return { ok: false, code: "aborted", phase };
+  }
+  return { ok: false, code: "network_error", phase };
+}
+
 export async function runPassportSolanaWalletAuth(input: {
   walletAddress: string;
   signMessage: (message: Uint8Array) => Promise<Uint8Array>;
@@ -23,22 +36,29 @@ export async function runPassportSolanaWalletAuth(input: {
 
   if (isStale()) return { ok: false, code: "stale", phase: "challenge" };
 
-  const challengeRes = await fetch("/api/auth/passport-solana/challenge", {
-    method: "POST",
-    credentials: "include",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      wallet_address: input.walletAddress,
-      solana_network: solanaNetwork,
-      intended_action: input.intendedAction,
-    }),
-    signal: input.attempt?.abort.signal,
-  });
-  const challengeBody = await challengeRes.json() as {
+  let challengeRes: Response;
+  let challengeBody: {
     ok?: boolean;
     challenge?: { challenge_id: string; message: string };
     code?: string;
   };
+  try {
+    challengeRes = await fetch("/api/auth/passport-solana/challenge", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        wallet_address: input.walletAddress,
+        solana_network: solanaNetwork,
+        intended_action: input.intendedAction,
+      }),
+      signal: input.attempt?.abort.signal,
+    });
+    challengeBody = await challengeRes.json() as typeof challengeBody;
+  } catch (error) {
+    if (isStale()) return { ok: false, code: "stale", phase: "challenge" };
+    return networkOrAbortFailure(error, "challenge");
+  }
   if (isStale()) return { ok: false, code: "stale", phase: "challenge" };
   if (!challengeRes.ok || !challengeBody.challenge) {
     return { ok: false, code: challengeBody.code ?? "challenge_failed", phase: "challenge" };
@@ -65,20 +85,27 @@ export async function runPassportSolanaWalletAuth(input: {
   }
 
   input.onPhase?.("verify");
-  const verifyRes = await fetch("/api/auth/passport-solana/verify", {
-    method: "POST",
-    credentials: "include",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      challenge_id: challengeBody.challenge.challenge_id,
-      wallet_address: input.walletAddress,
-      solana_network: solanaNetwork,
-      signature,
-      intended_action: input.intendedAction,
-    }),
-    signal: input.attempt?.abort.signal,
-  });
-  const verifyBody = await verifyRes.json() as { ok?: boolean; code?: string };
+  let verifyRes: Response;
+  let verifyBody: { ok?: boolean; code?: string };
+  try {
+    verifyRes = await fetch("/api/auth/passport-solana/verify", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        challenge_id: challengeBody.challenge.challenge_id,
+        wallet_address: input.walletAddress,
+        solana_network: solanaNetwork,
+        signature,
+        intended_action: input.intendedAction,
+      }),
+      signal: input.attempt?.abort.signal,
+    });
+    verifyBody = await verifyRes.json() as { ok?: boolean; code?: string };
+  } catch (error) {
+    if (isStale()) return { ok: false, code: "stale", phase: "verify" };
+    return networkOrAbortFailure(error, "verify");
+  }
   if (isStale()) return { ok: false, code: "stale", phase: "verify" };
   if (!verifyRes.ok || !verifyBody.ok) {
     return { ok: false, code: verifyBody.code ?? "verify_failed", phase: "verify" };

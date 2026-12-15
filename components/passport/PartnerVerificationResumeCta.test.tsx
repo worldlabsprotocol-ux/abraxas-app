@@ -43,4 +43,20 @@ describe("PartnerVerificationResumeCta", () => {
     });
     expect(container.textContent).toBe("");
   });
+
+  it("explains that resume restores the task without granting consent", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      ok: true,
+      hasContinuation: true,
+      action: "return_to_partner_verification",
+    }), { status: 200 })));
+
+    render(<PartnerVerificationResumeCta />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Return to partner verification/i })).toBeTruthy();
+    });
+    expect(document.body.textContent).toMatch(/does not grant consent/i);
+    expect(document.body.textContent).toMatch(/does not.*execute the partner action/i);
+  });
 });
