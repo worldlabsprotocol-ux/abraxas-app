@@ -32,10 +32,10 @@ function HomeContent({ hero }: { hero: ReactNode }) {
       >
         <section aria-labelledby="trade-edge-discovery" className={styles.discovery}>
           <div>
-            <h2 id="trade-edge-discovery">Trade Edge</h2>
-            <p>Compare finalized Solana observations. Verify what changed and share the evidence.</p>
+            <h2 id="trade-edge-discovery">Abraxas Token Check</h2>
+            <p>Check a Solana token. Explore verified evidence. See what changed.</p>
           </div>
-          <Link href="/trade-edge">Explore Trade Edge <span aria-hidden="true">↗</span></Link>
+          <Link href="/token-trust-check">Check a Token <span aria-hidden="true">↗</span></Link>
         </section>
         <HomeUnifiedProductEntry />
       </div>

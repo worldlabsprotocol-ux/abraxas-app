@@ -3,6 +3,7 @@
 // Default /verify experience — plain language, two choices, no tab maze.
 
 import Link from "next/link";
+import styles from "./IndependentVerificationFlow.module.css";
 import { useCallback, useEffect, useId, useState } from "react";
 import { Btn } from "@/components/redesign/ui";
 import { StatusBanner } from "@/components/ui/StatusBanner";
@@ -41,51 +42,43 @@ const VERDICT_TONE: Record<
   "Not valid": "error",
 };
 
-function VerdictHero({ verdict }: { verdict: PlainVerificationVerdict }) {
-  const tone = VERDICT_TONE[verdict];
-  const colors = {
-    success: { border: "rgba(16,185,129,0.45)", bg: "rgba(16,185,129,0.12)", text: "#10B981" },
-    pending: { border: "rgba(245,158,11,0.45)", bg: "rgba(245,158,11,0.1)", text: "#F59E0B" },
-    error: { border: "rgba(239,68,68,0.45)", bg: "rgba(239,68,68,0.1)", text: "#EF4444" },
-  }[tone];
+function VerdictHero({ plain, teaching }: { plain: PlainResultSummary; teaching: boolean }) {
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      style={{
-        padding: "1.35rem 1.25rem",
-        borderRadius: 14,
-        border: `1px solid ${colors.border}`,
-        background: colors.bg,
-        textAlign: "center",
-      }}
-    >
-      <div
-        style={{
-          fontFamily: FONT,
-          fontSize: "0.68rem",
-          fontWeight: 700,
-          letterSpacing: "0.08em",
-          textTransform: "uppercase",
-          color: "var(--text-muted)",
-          marginBottom: "0.35rem",
-        }}
-      >
-        Verdict
-      </div>
-      <div
-        style={{
-          fontFamily: FONT,
-          fontSize: "clamp(1.5rem, 5vw, 1.85rem)",
-          fontWeight: 800,
-          letterSpacing: "-0.03em",
-          color: colors.text,
-          lineHeight: 1.15,
-        }}
-      >
-        {verdict}
-      </div>
-    </div>
+    <header className={styles.hero} data-tone={VERDICT_TONE[plain.verdict]} role="status">
+      <span className={styles.kicker}>{teaching ? "Hosted teaching receipt" : "Hosted receipt check"}</span>
+      <h1>{plain.verdict}</h1>
+      <p>{plain.whatThisMeans}</p>
+    </header>
+  );
+}
+
+function ReceiptChecks({ verification }: { verification: IndependentVerificationResult }) {
+  const checks = [
+    ["payload_integrity", "Receipt integrity"],
+    ["receipt_signature", "Receipt signature"],
+    ["issuer_current_authorization", "Issuer authorization"],
+    ["policy_audience", "Policy and audience"],
+    ["signed_status_evidence", "Signed status"],
+    ["current_acceptability", "Current acceptability"],
+    ["application_binding", "Application binding"],
+    ["evidence_commitment", "Evidence commitment"],
+  ] as const;
+  const labels = { pass: "Passed", fail: "Failed", blocked: "Blocked", skipped: "Skipped" } as const;
+  return (
+    <section className={styles.checks} aria-label="Receipt checks">
+      <h2>Receipt checks</h2>
+      {checks.map(([id, title]) => {
+        const phase = verification.phases.find(item => item.id === id);
+        return phase ? (
+          <details key={id} className={styles.check}>
+            <summary><span>{title}</span><span data-check-status={phase.status}>{labels[phase.status]}</span></summary>
+            <p>{phase.detail}</p>
+          </details>
+        ) : (
+          <div key={id} className={styles.missing}><span>{title}</span><span>Not reported</span></div>
+        );
+      })}
+    </section>
   );
 }
 
@@ -148,10 +141,12 @@ export function IndependentVerificationFlow() {
     plain: PlainResultSummary;
     verification: IndependentVerificationResult;
     offlineNote?: string;
+    teaching: boolean;
   } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [pasteHint, setPasteHint] = useState<string | null>(null);
   const [pasteRaw, setPasteRaw] = useState("");
+  const [tradeEdgeSignal, setTradeEdgeSignal] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -170,11 +165,12 @@ export function IndependentVerificationFlow() {
     };
   }, []);
 
-  const applyPayload = useCallback((json: VerifyPayload) => {
+  const applyPayload = useCallback((json: VerifyPayload, teaching: boolean) => {
     setResult({
       plain: json.plain,
       verification: json.verification,
       offlineNote: json.offline_verification_note,
+      teaching,
     });
     setStep("result");
     setErr(null);
@@ -194,7 +190,7 @@ export function IndependentVerificationFlow() {
       });
       const json = (await res.json()) as VerifyPayload & { ok: boolean };
       if (!res.ok || !json.ok || !json.plain) throw new Error("verify_failed");
-      applyPayload(json);
+      applyPayload(json, true);
     } catch {
       setStep("choose");
       setErr("Could not reach the verification service. Check your connection and try again.");
@@ -207,6 +203,8 @@ export function IndependentVerificationFlow() {
     if (running) return;
     setRunning(true);
     setErr(null);
+    setResult(null);
+    setStep("result");
     try {
       const res = await fetch("/api/developers/verification-first/verify", {
         method: "POST",
@@ -215,15 +213,17 @@ export function IndependentVerificationFlow() {
       });
       const json = (await res.json()) as VerifyPayload & { ok: boolean };
       if (!res.ok || !json.ok || !json.plain) throw new Error("verify_failed");
-      applyPayload(json);
+      applyPayload(json, true);
     } catch {
-      setErr("Example could not run.");
+      setStep("choose");
+      setErr("Example could not run. Try again.");
     } finally {
       setRunning(false);
     }
   }, [applyPayload, running]);
 
   const loadTeachingSample = useCallback(async () => {
+    setTradeEdgeSignal(false);
     if (running) return;
     setRunning(true);
     setErr(null);
@@ -242,6 +242,7 @@ export function IndependentVerificationFlow() {
   }, [running]);
 
   const runPaste = useCallback(async () => {
+    setTradeEdgeSignal(false);
     if (running) return;
     setRunning(true);
     setErr(null);
@@ -253,13 +254,19 @@ export function IndependentVerificationFlow() {
         setErr(INDEPENDENT_VERIFY_PASTE_COPY.errors.notJson);
         return;
       }
-      let bundle: PortableVerificationBundle;
+      let parsed: unknown;
       try {
-        bundle = JSON.parse(pasteRaw) as PortableVerificationBundle;
+        parsed = JSON.parse(pasteRaw);
       } catch {
         setErr(INDEPENDENT_VERIFY_PASTE_COPY.errors.notJson);
         return;
       }
+      if (parsed && typeof parsed === "object" && "rule_version" in parsed &&
+          typeof parsed.rule_version === "string" && /^abraxas-trade-edge-v\d+(?:\.\d+)*$/.test(parsed.rule_version)) {
+        setTradeEdgeSignal(true);
+        return;
+      }
+      const bundle = parsed as PortableVerificationBundle;
       setStep("result");
       const res = await fetch("/api/developers/verification-first/verify-bundle", {
         method: "POST",
@@ -279,13 +286,17 @@ export function IndependentVerificationFlow() {
         }
         return;
       }
-      applyPayload(json);
+      applyPayload(json, false);
+    } catch {
+      setStep("paste");
+      setErr("Could not reach the receipt verifier. Your paste is still here. Try again when connected.");
     } finally {
       setRunning(false);
     }
   }, [applyPayload, pasteRaw, running]);
 
   const reset = () => {
+    setTradeEdgeSignal(false);
     setResult(null);
     setErr(null);
     setPasteHint(null);
@@ -294,6 +305,7 @@ export function IndependentVerificationFlow() {
   };
 
   const openPaste = () => {
+    setTradeEdgeSignal(false);
     setErr(null);
     setPasteHint(null);
     setStep("paste");
@@ -391,10 +403,16 @@ export function IndependentVerificationFlow() {
               {pasteHint}
             </StatusBanner>
           )}
+          {tradeEdgeSignal && (
+            <StatusBanner tone="info" title="Use Trade Edge for this signal">
+              This file contains a token comparison. Open <Link href="/trade-edge">Trade Edge</Link> and import the original file to verify it in your browser.
+            </StatusBanner>
+          )}
           <textarea
             value={pasteRaw}
             onChange={(e) => {
               setPasteRaw(e.target.value);
+              if (tradeEdgeSignal) setTradeEdgeSignal(false);
               if (err) setErr(null);
             }}
             placeholder={INDEPENDENT_VERIFY_PASTE_COPY.placeholder}
@@ -448,19 +466,36 @@ export function IndependentVerificationFlow() {
       )}
 
       {result && (
-        <div style={{ display: "grid", gap: "1rem" }}>
-          <VerdictHero verdict={result.plain.verdict} />
-          <div style={{ display: "grid", gap: "0.85rem" }}>
-            <SummaryBlock label="What this means" value={result.plain.whatThisMeans} />
-            <SummaryBlock label="What was checked" value={result.plain.whatWasChecked} />
-            <SummaryBlock label="Important limitations" value={result.plain.limitations} />
-            <SummaryBlock label="What to do next" value={result.plain.next} />
+        <div className={styles.result}>
+          <VerdictHero plain={result.plain} teaching={result.teaching} />
+          <ReceiptChecks verification={result.verification} />
+          <div className={styles.limitations}>
+            <SummaryBlock label="Trust boundary" value={result.plain.limitations} />
           </div>
+          <SummaryBlock label="What to do next" value={result.plain.next} />
 
           <Btn size="md" variant="primary" onClick={reset}>
             Try another receipt
           </Btn>
 
+          {result.teaching && (
+            <details>
+              <summary>Try another teaching outcome</summary>
+              <div className={styles.examples}>
+                {[
+                  ["valid", "Valid example"],
+                  ["wrong_audience", "Wrong audience"],
+                  ["revoked", "Revoked receipt"],
+                  ["stale_status", "Stale status"],
+                  ["tampered_signature", "Altered signature"],
+                ].map(([scenario, label]) => (
+                  <Btn key={scenario} size="sm" variant="secondary" disabled={running} onClick={() => void runExample(scenario)}>
+                    {label}
+                  </Btn>
+                ))}
+              </div>
+            </details>
+          )}
           <VerificationFirstPartnerPathCard />
 
           <details aria-labelledby={advancedId}>
@@ -497,16 +532,6 @@ export function IndependentVerificationFlow() {
                 {result.offlineNote ?? OFFLINE_INDEPENDENT_VERIFICATION_NOTE}
               </p>
               <PhaseList verification={result.verification} />
-              <p style={{ fontFamily: FONT, fontSize: "0.72rem", color: "var(--text-muted)", margin: 0 }}>
-                More demo outcomes:
-              </p>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
-                {["wrong_audience", "revoked", "stale_status", "tampered_signature"].map((scenario) => (
-                  <Btn key={scenario} size="sm" variant="ghost" disabled={running} onClick={() => void runExample(scenario)}>
-                    {scenario.replace(/_/g, " ")}
-                  </Btn>
-                ))}
-              </div>
             </div>
           </details>
         </div>
