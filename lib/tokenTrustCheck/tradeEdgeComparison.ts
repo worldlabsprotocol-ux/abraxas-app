@@ -67,6 +67,16 @@ function epochNanoseconds(value: string) {
   return BigInt(millis) * BigInt(1_000_000) + BigInt(remainder);
 }
 
+export async function freshSnapshot(bundle: Bundle, mint: string, expectedDigest: string, now = Date.now()) {
+  const observation = await snapshot(bundle, mint, expectedDigest);
+  const age = BigInt(now) * BigInt(1_000_000) - epochNanoseconds(observation.observed_at);
+  // The receiving clock has millisecond precision while observations can have nanosecond precision.
+  if (age <= -BigInt(1_000_000) || age > BigInt(300_000_000_000)) {
+    throw Error("The latest observation is outside the freshness window");
+  }
+  return observation;
+}
+
 export async function compareTradeEdge(packet: Packet) {
   if (packet.rule_version !== RULES && packet.rule_version !== LEGACY_RULES) throw Error("Unsupported comparison rule");
   const start = performance.now();

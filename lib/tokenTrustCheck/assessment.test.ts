@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { buildTokenAssessment } from "./assessment";
 import { buildTokenEvidenceCommitment, buildTokenEvidenceEntry, exportPortableEvidence, verifyTokenEvidenceCommitment } from "./canonicalEvidence";
 import { COMPLETE_TOKEN_ASSESSMENT_EVIDENCE_SCHEMA, evidenceDigestInput } from "./evidenceDigestInput";
+import { freshSnapshot, snapshot as verifySnapshot } from "./tradeEdgeComparison";
 import type { SolanaMintObservation } from "./solanaMint";
 import { evaluateTokenTrust, type TokenEvidenceSnapshot } from "./tokenTrustPolicy";
 
@@ -45,6 +46,18 @@ const onchain: SolanaMintObservation = {
   genesis_hash: "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
   observed_at: observedAt,
 };
+
+it("keeps historical snapshots verifiable while disallowing stale, future, or wrong-mint fresh checks", async () => {
+  const { portable_evidence: evidence, evidence: { digest } } = buildTokenAssessment(snapshot, onchain);
+  const now = Date.parse(observedAt);
+
+  await expect(freshSnapshot(evidence, mint, digest, now + 300_000)).resolves.toEqual(onchain);
+  await expect(freshSnapshot(evidence, mint, digest, now + 300_001)).rejects.toThrow("freshness window");
+  await expect(freshSnapshot(evidence, mint, digest, now - 1)).rejects.toThrow("freshness window");
+  await expect(freshSnapshot(evidence, "So11111111111111111111111111111111111111112", digest, now)).rejects.toThrow("invalid");
+  await expect(freshSnapshot(evidence, mint, "0".repeat(64), now)).rejects.toThrow("invalid");
+  await expect(verifySnapshot(evidence, mint, digest)).resolves.toEqual(onchain);
+});
 
 // V1 vectors from worldlabsprotocol-ux/abraxas-token-trust-check at
 // 8a2ef6367a30f529f9769c80bed326bc946ec37d. V2 keeps the same policy decisions.
