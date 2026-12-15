@@ -1,0 +1,258 @@
+.panel {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  color: var(--text-primary, #f4f3f5);
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--accent, #c6b4ff);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(1.75rem, 5vw, 2.75rem);
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+}
+
+.lead {
+  margin: 0;
+  color: var(--text-secondary, #b9b7bd);
+  font-size: 1rem;
+  line-height: 1.5;
+  max-width: 42rem;
+}
+
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.65rem;
+  align-items: end;
+}
+
+.field {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+  font-size: 0.86rem;
+}
+
+.field input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #626068;
+  border-radius: 0.55rem;
+  background: #151517;
+  color: inherit;
+  padding: 0.75rem 0.85rem;
+  font: inherit;
+}
+
+.primary,
+.secondary {
+  border: 1px solid #68636f;
+  border-radius: 0.55rem;
+  padding: 0.65rem 1rem;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.primary {
+  background: #ebe7f2;
+  color: #141218;
+}
+
+.secondary {
+  background: transparent;
+  color: #eeeaf5;
+}
+
+.panel :is(button, input):disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.panel :is(a, button, input, summary):focus-visible {
+  outline: 2px solid #c6b4ff;
+  outline-offset: 4px;
+}
+
+.hint {
+  margin: 0;
+  color: var(--text-secondary, #b9b7bd);
+  font-size: 0.85rem;
+}
+
+.example {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  justify-content: space-between;
+  align-items: center;
+  border: 1px solid #454052;
+  border-radius: 0.85rem;
+  background: linear-gradient(125deg, #1d1925, #151519 62%);
+  padding: 0.9rem 1rem;
+}
+
+.example strong {
+  display: block;
+  font-size: 0.95rem;
+}
+
+.example p {
+  margin: 0.2rem 0 0;
+  color: var(--text-secondary, #b9b7bd);
+  font-size: 0.85rem;
+}
+
+.alert,
+.status {
+  margin: 0;
+  padding: 0.75rem 0.85rem;
+  border-radius: 0.55rem;
+  border: 1px solid #554944;
+  color: #ffdaab;
+}
+
+.status {
+  border-color: #474550;
+  color: inherit;
+}
+
+.result {
+  display: grid;
+  gap: 0.85rem;
+  overflow: hidden;
+  border: 1px solid #3a393f;
+  border-radius: 1rem;
+  background: #151517;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  min-width: 0;
+}
+
+.resultRecorded {
+  border-color: #6a5a3a;
+  background: linear-gradient(180deg, #1c1914 0%, #151517 42%);
+}
+
+.recordedBanner,
+.liveBanner {
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.55rem;
+  font-size: 0.86rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.recordedBanner {
+  border: 1px solid #8a7340;
+  background: rgba(180, 140, 60, 0.14);
+  color: #ffd789;
+}
+
+.liveBanner {
+  border: 1px solid #3f4f45;
+  background: rgba(70, 120, 90, 0.12);
+  color: #b7e0c5;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  color: #c7c4ce;
+  font-size: 0.8rem;
+  letter-spacing: 0.045em;
+}
+
+.resultTitle {
+  margin: 0;
+  font-size: clamp(1.35rem, 3.5vw, 2rem);
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+}
+
+.resultStatus {
+  margin: 0;
+  color: #e4d9ff;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.mintCode {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}
+
+.summary {
+  margin: 0;
+  color: var(--text-secondary, #b9b7bd);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.disclaimer {
+  margin: 0;
+  color: var(--text-secondary, #b9b7bd);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.details {
+  border-top: 1px solid #36353a;
+  padding-top: 0.15rem;
+}
+
+.details summary {
+  min-height: 44px;
+  padding-block: 0.7rem;
+  cursor: pointer;
+  color: #e4d9ff;
+  font-weight: 650;
+}
+
+.details[open] {
+  padding-bottom: 0.35rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+}
+
+.passportNote {
+  margin: 0;
+  color: var(--text-secondary, #b9b7bd);
+  font-size: 0.85rem;
+}
+
+.passportNote a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+@media (max-width: 600px) {
+  .form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .example .secondary,
+  .example .primary {
+    width: 100%;
+  }
+}

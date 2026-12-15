@@ -7,6 +7,7 @@ import { PassportSolanaWalletConnection } from "@/components/passport/PassportSo
 import { PassportSolanaSignInButton } from "@/components/passport/PassportSolanaSignInButton";
 import { PassportSolanaWorkspace } from "@/components/passport/PassportSolanaWorkspace";
 import { PartnerVerificationResumeCta } from "@/components/passport/PartnerVerificationResumeCta";
+import { PublicTokenCheckPanel } from "@/components/tokenTrustCheck/PublicTokenCheckPanel";
 import { AccountAccessFirstPaint } from "@/components/product/AccountAccessFirstPaint";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import { Btn } from "@/components/redesign/ui";
@@ -50,51 +51,64 @@ function PassportSessionRouter() {
   );
 
   return (
-    <AbxPageShell accent="passport" maxWidth={640} visualAtmosphere="calm">
-      <p style={{ color: "var(--accent)", fontSize: "0.72rem", fontWeight: 700 }}>ABRAXAS PASSPORT</p>
-      <h1>Your wallet. Your Passport.</h1>
-      <p>
-        {connected
-          ? "Sign a message to authenticate this browser session. This step does not send a transaction, share a credential, or approve a partner action."
-          : "Connect your Solana wallet first. Connection alone is not authentication."}
-      </p>
+    <AbxPageShell accent="passport" maxWidth={720} visualAtmosphere="calm">
+      <PublicTokenCheckPanel headingLevel="h1" showPassportCue={false} />
 
-      <ol
-        aria-label="Passport authentication steps"
+      <section
+        aria-labelledby="passport-wallet-heading"
         style={{
-          margin: "0 0 1rem",
-          padding: "0.85rem 0.85rem 0.85rem 1.5rem",
-          border: "1px solid var(--border)",
-          borderRadius: 12,
-          background: "var(--surface-inset)",
-          color: "var(--text-secondary)",
-          fontSize: "0.78rem",
-          lineHeight: 1.55,
+          marginTop: "1.5rem",
+          paddingTop: "1.25rem",
+          borderTop: "1px solid var(--border)",
+          display: "grid",
+          gap: "0.85rem",
         }}
       >
-        <li style={{ color: connected ? "var(--text-muted)" : "var(--text-primary)", fontWeight: connected ? 500 : 700 }}>
-          Connect a Solana wallet
-        </li>
-        <li style={{ color: connected ? "var(--text-primary)" : "var(--text-muted)", fontWeight: connected ? 700 : 500 }}>
-          Sign a message to authenticate
-        </li>
-        <li style={{ color: "var(--text-muted)" }}>
-          Choose what to share later — authentication is not consent
-        </li>
-      </ol>
+        <p style={{ color: "var(--accent)", fontSize: "0.72rem", fontWeight: 700, margin: 0 }}>YOUR PASSPORT</p>
+        <h2 id="passport-wallet-heading" style={{ margin: 0 }}>Connect when you need wallet-specific features.</h2>
+        <p style={{ margin: 0 }}>
+          {connected
+            ? "Sign a message to authenticate this browser session. This step does not send a transaction, share a credential, or approve a partner action."
+            : "Public token checks do not create a Passport session. Connect your Solana wallet only for wallet-specific actions. Connection alone is not authentication."}
+        </p>
 
-      {state.kind === "reconnect" ? (
-        <StatusBanner tone="pending" title="Reconnect to continue this Passport">
-          A Passport session is waiting for the wallet that opened it. Connect that wallet, or sign in with a different
-          wallet to open its own Passport. Switching wallets does not transfer credentials.
-        </StatusBanner>
-      ) : null}
+        <ol
+          aria-label="Passport authentication steps"
+          style={{
+            margin: 0,
+            padding: "0.85rem 0.85rem 0.85rem 1.5rem",
+            border: "1px solid var(--border)",
+            borderRadius: 12,
+            background: "var(--surface-inset)",
+            color: "var(--text-secondary)",
+            fontSize: "0.78rem",
+            lineHeight: 1.55,
+          }}
+        >
+          <li style={{ color: connected ? "var(--text-muted)" : "var(--text-primary)", fontWeight: connected ? 500 : 700 }}>
+            Connect a Solana wallet
+          </li>
+          <li style={{ color: connected ? "var(--text-primary)" : "var(--text-muted)", fontWeight: connected ? 700 : 500 }}>
+            Sign a message to authenticate
+          </li>
+          <li style={{ color: "var(--text-muted)" }}>
+            Choose what to share later — authentication is not consent
+          </li>
+        </ol>
 
-      <div style={{ display: "grid", gap: "0.85rem", marginTop: "0.85rem" }}>
-        <PassportSolanaWalletConnection />
-        {connected ? <PassportSolanaSignInButton onSuccess={() => void refresh()} label="Open my Passport" /> : null}
-        <PartnerVerificationResumeCta />
-      </div>
+        {state.kind === "reconnect" ? (
+          <StatusBanner tone="pending" title="Reconnect to continue this Passport">
+            A Passport session is waiting for the wallet that opened it. Connect that wallet, or sign in with a different
+            wallet to open its own Passport. Switching wallets does not transfer credentials.
+          </StatusBanner>
+        ) : null}
+
+        <div style={{ display: "grid", gap: "0.85rem" }}>
+          <PassportSolanaWalletConnection />
+          {connected ? <PassportSolanaSignInButton onSuccess={() => void refresh()} label="Open my Passport" /> : null}
+          <PartnerVerificationResumeCta />
+        </div>
+      </section>
     </AbxPageShell>
   );
 }

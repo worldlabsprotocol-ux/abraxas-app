@@ -72,8 +72,8 @@ export const CINEMATIC_HOME_LEAD = INSTITUTIONAL_TRUST_LEAD;
 export const CINEMATIC_HOME_PRIVACY_SUPPORT =
   "Prove only what a service needs. Holders keep documents private while partners receive a current, policy specific result.";
 
-export const CINEMATIC_HOME_CTA_PRIMARY = "Start building";
-export const CINEMATIC_HOME_CTA_PRIMARY_HREF = "#start-sandbox";
+export const CINEMATIC_HOME_CTA_PRIMARY = "Check token";
+export const CINEMATIC_HOME_CTA_PRIMARY_HREF = "#token-check";
 
 /** @deprecated Removed from hero — protocol section follows immediately below. */
 export const CINEMATIC_HOME_CTA_SECONDARY = "See how it works";

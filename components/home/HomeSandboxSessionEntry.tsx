@@ -106,14 +106,24 @@ export function HomeSandboxSessionEntry() {
     </Link>
   );
 
-  const showDiscovery =
+  const showOptionalDiscovery =
     !discoveryComplete
     && mode !== "native_disabled"
     && mode !== "native_unavailable"
     && mode !== "loading";
 
-  if (showDiscovery) {
-    return <div className="abx-sandbox-entry"><HomeBuilderDiscovery onComplete={() => setDiscoveryComplete(true)} /></div>;
+  if (showOptionalDiscovery) {
+    return (
+      <div className="abx-sandbox-entry">
+        <details className="abx-home-build-with" data-testid="home-build-with-abraxas">
+          <summary>Build with Abraxas</summary>
+          <p className="abx-sandbox-entry__unavailable-msg">
+            Optional. Choose Website, Application, API/backend, or Just exploring when you are ready to integrate.
+          </p>
+          <HomeBuilderDiscovery onComplete={() => setDiscoveryComplete(true)} />
+        </details>
+      </div>
+    );
   }
 
   return (
