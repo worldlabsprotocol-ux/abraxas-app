@@ -126,12 +126,12 @@ export function HomeSandboxSessionEntry() {
     );
   }
 
+  if (mode === "loading") {
+    return <div className="abx-sandbox-entry" data-testid="home-workspace-session-pending" hidden />;
+  }
+
   return (
     <div className="abx-sandbox-entry">
-
-      {mode === "loading" ? (
-        <BuilderActiveTask taskKey="check-workspace" title="Checking workspace availability" state="pending" status="Loading your sandbox session" />
-      ) : null}
 
       {mode === "native_disabled" || mode === "native_unavailable" ? (
         <div className="abx-sandbox-entry__disabled">

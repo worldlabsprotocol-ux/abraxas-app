@@ -93,9 +93,10 @@ describe("PublicTokenCheckPanel", () => {
       credentials: "omit",
       body: JSON.stringify({ mint }),
     }));
-    expect(screen.getByText(/does not certify token safety/i)).toBeVisible();
-    expect(screen.getByText("Review assessment evidence")).toBeVisible();
-    expect(screen.getByText("Verify evidence integrity")).toBeVisible();
+    expect(screen.getByText(/not token safety/i)).toBeVisible();
+    expect(screen.getByText("Technical details · full assessment")).toBeVisible();
+    expect(screen.getByText("Technical details · verify evidence integrity")).toBeVisible();
+    expect(screen.getByLabelText("Evidence-backed summary")).toBeVisible();
   });
 
   it("rejects invalid mint input before calling the API", async () => {

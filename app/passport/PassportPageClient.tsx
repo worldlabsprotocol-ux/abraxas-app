@@ -25,19 +25,6 @@ function PassportSessionRouter() {
   const { connected } = useWallet();
   const { state, refresh } = useSolanaPassportSession();
 
-  if (state.kind === "loading") return <AccountAccessFirstPaint />;
-  if (state.kind === "unavailable") return (
-    <AbxPageShell accent="passport" maxWidth={640}>
-      <h1>Passport is temporarily unavailable</h1>
-      <StatusBanner
-        tone="error"
-        title="Session service unreachable"
-        action={<Btn onClick={() => void refresh()}>Try again</Btn>}
-      >
-        Your wallet and records are unchanged. Retry when your connection is stable. Nothing was signed or shared.
-      </StatusBanner>
-    </AbxPageShell>
-  );
   if (state.kind === "authenticated") return (
     <PassportSolanaWorkspace
       key={state.holderSubjectId}
@@ -50,6 +37,10 @@ function PassportSessionRouter() {
     />
   );
 
+  const sessionLoading = state.kind === "loading";
+  const sessionUnavailable = state.kind === "unavailable";
+  const walletSectionReady = !sessionLoading && !sessionUnavailable;
+
   return (
     <AbxPageShell accent="passport" maxWidth={720} visualAtmosphere="calm">
       <PublicTokenCheckPanel headingLevel="h1" showPassportCue={false} />
@@ -57,11 +48,11 @@ function PassportSessionRouter() {
       <section
         aria-labelledby="passport-wallet-heading"
         style={{
-          marginTop: "1.5rem",
-          paddingTop: "1.25rem",
+          marginTop: "1rem",
+          paddingTop: "1rem",
           borderTop: "1px solid var(--border)",
           display: "grid",
-          gap: "0.85rem",
+          gap: "0.65rem",
         }}
       >
         <p style={{ color: "var(--accent)", fontSize: "0.72rem", fontWeight: 700, margin: 0 }}>YOUR PASSPORT</p>
@@ -72,42 +63,62 @@ function PassportSessionRouter() {
             : "Public token checks do not create a Passport session. Connect your Solana wallet only for wallet-specific actions. Connection alone is not authentication."}
         </p>
 
-        <ol
-          aria-label="Passport authentication steps"
-          style={{
-            margin: 0,
-            padding: "0.85rem 0.85rem 0.85rem 1.5rem",
-            border: "1px solid var(--border)",
-            borderRadius: 12,
-            background: "var(--surface-inset)",
-            color: "var(--text-secondary)",
-            fontSize: "0.78rem",
-            lineHeight: 1.55,
-          }}
-        >
-          <li style={{ color: connected ? "var(--text-muted)" : "var(--text-primary)", fontWeight: connected ? 500 : 700 }}>
-            Connect a Solana wallet
-          </li>
-          <li style={{ color: connected ? "var(--text-primary)" : "var(--text-muted)", fontWeight: connected ? 700 : 500 }}>
-            Sign a message to authenticate
-          </li>
-          <li style={{ color: "var(--text-muted)" }}>
-            Choose what to share later — authentication is not consent
-          </li>
-        </ol>
+        {sessionLoading ? (
+          <p role="status" style={{ margin: 0, color: "var(--text-muted)", fontSize: "0.82rem" }}>
+            Checking for an existing Passport session…
+          </p>
+        ) : null}
 
-        {state.kind === "reconnect" ? (
-          <StatusBanner tone="pending" title="Reconnect to continue this Passport">
-            A Passport session is waiting for the wallet that opened it. Connect that wallet, or sign in with a different
-            wallet to open its own Passport. Switching wallets does not transfer credentials.
+        {sessionUnavailable ? (
+          <StatusBanner
+            tone="error"
+            title="Passport session service unreachable"
+            action={<Btn onClick={() => void refresh()}>Try again</Btn>}
+          >
+            Public Token Check still works without a session. Your wallet and records are unchanged. Retry when your connection is stable.
           </StatusBanner>
         ) : null}
 
-        <div style={{ display: "grid", gap: "0.85rem" }}>
-          <PassportSolanaWalletConnection />
-          {connected ? <PassportSolanaSignInButton onSuccess={() => void refresh()} label="Open my Passport" /> : null}
-          <PartnerVerificationResumeCta />
-        </div>
+        {walletSectionReady ? (
+          <>
+            <ol
+              aria-label="Passport authentication steps"
+              style={{
+                margin: 0,
+                padding: "0.85rem 0.85rem 0.85rem 1.5rem",
+                border: "1px solid var(--border)",
+                borderRadius: 12,
+                background: "var(--surface-inset)",
+                color: "var(--text-secondary)",
+                fontSize: "0.78rem",
+                lineHeight: 1.55,
+              }}
+            >
+              <li style={{ color: connected ? "var(--text-muted)" : "var(--text-primary)", fontWeight: connected ? 500 : 700 }}>
+                Connect a Solana wallet
+              </li>
+              <li style={{ color: connected ? "var(--text-primary)" : "var(--text-muted)", fontWeight: connected ? 700 : 500 }}>
+                Sign a message to authenticate
+              </li>
+              <li style={{ color: "var(--text-muted)" }}>
+                Choose what to share later — authentication is not consent
+              </li>
+            </ol>
+
+            {state.kind === "reconnect" ? (
+              <StatusBanner tone="pending" title="Reconnect to continue this Passport">
+                A Passport session is waiting for the wallet that opened it. Connect that wallet, or sign in with a different
+                wallet to open its own Passport. Switching wallets does not transfer credentials.
+              </StatusBanner>
+            ) : null}
+
+            <div style={{ display: "grid", gap: "0.65rem" }}>
+              <PassportSolanaWalletConnection />
+              {connected ? <PassportSolanaSignInButton onSuccess={() => void refresh()} label="Open my Passport" /> : null}
+              <PartnerVerificationResumeCta />
+            </div>
+          </>
+        ) : null}
       </section>
     </AbxPageShell>
   );

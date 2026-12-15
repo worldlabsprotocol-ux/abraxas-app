@@ -14,6 +14,7 @@ import { EvidenceVerification } from "@/components/tokenTrustCheck/EvidenceVerif
 import type { TokenAssessmentResponse } from "@/lib/tokenTrustCheck/assessment";
 import { canonicalEvidenceJson } from "@/lib/tokenTrustCheck/evidenceDigestInput";
 import { isValidSolanaMint } from "@/lib/tokenTrustCheck/mintAddress";
+import { publicTokenCheckEvidencePoints } from "@/lib/tokenTrustCheck/publicTokenCheckSummary";
 import styles from "./PublicTokenCheckPanel.module.css";
 
 export const PUBLIC_TOKEN_CHECK_USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
@@ -54,6 +55,7 @@ export function PublicTokenCheckPanel({
 
   const busy = mode === "checking";
   const latest = assessment?.portable_evidence;
+  const evidencePoints = assessment ? publicTokenCheckEvidencePoints(assessment) : [];
 
   const resetResult = useCallback(() => {
     setAssessment(undefined);
@@ -299,32 +301,37 @@ export function PublicTokenCheckPanel({
               Live observation from the public Token Check API.
             </p>
           )}
-          <div className={styles.meta}>
-            <span>Solana</span>
-            <span>{isRecordedDemo ? "Recorded demo evidence" : "Latest live observation"}</span>
+          <div className={styles.resultHead}>
+            <h3 className={styles.resultTitle}>
+              {latest.evidence_manifest[0]?.token_name || assessment.assessment.label || "Token assessment"}
+            </h3>
+            <p className={styles.resultStatus} role="status">
+              <span className={styles.decisionLabel}>{assessment.assessment.label}</span>
+              <span>{`${assessment.assessment.evidence_quality} evidence`}</span>
+              <span>{isRecordedDemo ? "Recorded [REDACTED] · Unsigned" : "Live · Unsigned assessment"}</span> // pragma: allowlist secret
+            </p>
           </div>
-          <h3 className={styles.resultTitle}>
-            {latest.evidence_manifest[0]?.token_name || assessment.assessment.label || "Token assessment"}
-          </h3>
-          <p className={styles.resultStatus} role="status">
-            {assessment.assessment.label}
-            <span aria-hidden="true"> · </span>
-            {isRecordedDemo ? "Recorded demo · Unsigned" : "Live · Unsigned assessment"}
-          </p>
           <p className={styles.summary}>{assessment.assessment.summary}</p>
-          <p className={styles.mintCode}>
-            <code>{latest.mint_address}</code>
-          </p>
+          {evidencePoints.length > 0 ? (
+            <ul className={styles.evidencePoints} aria-label="Evidence-backed summary">
+              {evidencePoints.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+          ) : null}
           <p className={styles.disclaimer}>
-            Evidence confidence and findings are observational. This check does not certify token safety, issuer authorization, or investment suitability.
+            Observational evidence only — not token safety, issuer authorization, or investment suitability.
           </p>
 
           <details className={styles.details}>
-            <summary>Review assessment evidence</summary>
+            <summary>Technical details · full assessment</summary>
+            <p className={styles.mintCode}>
+              Mint <code>{latest.mint_address}</code>
+            </p>
             <AssessmentReview assessment={assessment} mint={latest.mint_address} />
           </details>
           <details className={styles.details}>
-            <summary>Verify evidence integrity</summary>
+            <summary>Technical details · verify evidence integrity</summary>
             <EvidenceVerification assessment={assessment} mint={latest.mint_address} />
           </details>
 
