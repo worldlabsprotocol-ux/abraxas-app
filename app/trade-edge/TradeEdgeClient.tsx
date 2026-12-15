@@ -1,6 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { AssessmentReview } from "@/components/tokenTrustCheck/AssessmentReview";
+import { EvidenceVerification } from "@/components/tokenTrustCheck/EvidenceVerification";
+import type { TokenAssessmentResponse } from "@/lib/tokenTrustCheck/assessment";
+import { canonicalEvidenceJson } from "@/lib/tokenTrustCheck/evidenceDigestInput";
 import { isValidSolanaMint } from "@/lib/tokenTrustCheck/mintAddress";
 import { useEffect, useState } from "react";
 import { TRADE_EDGE_BASELINE_KEY as storageKey } from "@/lib/tokenTrustCheck/tradeEdgeStorage";
@@ -34,7 +38,9 @@ function amount(value: string, decimals: number) {
 export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEnabled: boolean }) {
   const [mint, setMint] = useState("");
   const [baseline, setBaseline] = useState<Bundle>();
-  const [latest, setLatest] = useState<Bundle>();
+  const [assessment, setAssessment] = useState<TokenAssessmentResponse>();
+  const latest = assessment?.portable_evidence;
+  const [retry, setRetry] = useState(false);
   const [verified, setVerified] = useState<{ packet: Packet; result: Result; historical: boolean }>();
   const [working, setBusy] = useState(false);
   const [restoring, setRestoring] = useState(true);
@@ -80,7 +86,7 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
       setError("Enter a valid Solana token mint address.");
       return;
     }
-    setBusy(true); setError(""); setNotice(""); setLatest(undefined);
+    setBusy(true); setError(""); setNotice(""); setAssessment(undefined); setRetry(false);
     if (!verified?.historical) setVerified(undefined);
     try {
       const response = await fetch("/api/token-trust-check/assess", {
@@ -88,21 +94,29 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
         body: JSON.stringify({ mint: requestedMint }),
       });
       if (!response.ok) {
+        setRetry(true);
         setError(response.status === 429 ? "The assessment limit was reached. Try again shortly."
+          : response.status === 503 ? "Live assessment is temporarily unavailable. Try again shortly."
           : "The assessment could not be retrieved. Check the mint and try again.");
         return;
       }
-      const data = await response.json();
+      const data = await response.json() as TokenAssessmentResponse;
       const bundle = data.portable_evidence as Bundle;
       if (data.success !== true || typeof data.evidence?.digest !== "string") throw Error();
       await freshSnapshot(bundle, requestedMint, data.evidence.digest);
+      const entry = bundle.evidence_manifest[0];
+      if (data.mint !== requestedMint || entry.coingecko_contract_address !== requestedMint ||
+          canonicalEvidenceJson(entry.assessment) !== canonicalEvidenceJson(data.assessment)) {
+        throw Error("Assessment and evidence do not match");
+      }
       if (comparisonBaseline?.mint_address === requestedMint) {
         const packet = { baseline: comparisonBaseline, current: bundle, rule_version: RULES, evaluated_at: new Date().toISOString() };
         try { setVerified({ packet, result: await compareTradeEdge(packet), historical: false }); }
         catch { setError("The saved and latest observations could not be compared. Check again for newer evidence."); }
       }
-      setLatest(bundle);
+      setAssessment(data);
     } catch {
+      setRetry(true);
       setError("Could not verify a fresh observation for this token. Check your connection and try again.");
     } finally { setBusy(false); }
   }
@@ -118,7 +132,7 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
   }
 
   async function openSignal(read: () => Promise<Packet>, recordedExample = false) {
-    setBusy(true); setError(""); setNotice(""); setVerified(undefined); setLatest(undefined);
+    setBusy(true); setError(""); setNotice(""); setVerified(undefined); setAssessment(undefined); setRetry(false);
     try {
       const packet = await read();
       const result = await compareTradeEdge(packet);
@@ -193,22 +207,23 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
         <div className={styles.mint}><dt>Solana mint</dt><dd><code>{activeBaseline.mint_address}</code></dd></div>
       </dl>
     </div>}
-    <form className={styles.recheck} onSubmit={event => { event.preventDefault(); void assess(); }}>
+    <form aria-describedby={assessmentsEnabled ? undefined : "token-check-availability"} className={styles.recheck} onSubmit={event => { event.preventDefault(); void assess(); }}>
       <label className={styles.mintField}>Solana token mint
         <input value={mint} required maxLength={44} disabled={busy} autoComplete="off" spellCheck={false}
           placeholder="Paste a Solana mint address"
           onChange={event => {
             setMint(event.target.value);
             setImportedBaseline(undefined);
-            setLatest(undefined);
+            setAssessment(undefined);
             setVerified(undefined);
             setNotice("");
+            setRetry(false);
             setError(retainImportedBaseline() ? "" : "The imported selection could not be cleared from this tab’s storage.");
           }} />
       </label>
-      <button className={styles.button} disabled={busy || !assessmentsEnabled}>{activeBaseline && assessmentsEnabled ? "What changed?" : "Check Token"}</button>
+      <button className={styles.button} disabled={busy || !assessmentsEnabled || mint.trim() === ""}>{busy && working ? "Checking…" : retry ? "Retry last mint" : activeBaseline && assessmentsEnabled ? "What changed?" : "Check Token"}</button>
     </form>
-    {!assessmentsEnabled && <p className={styles.muted}>Live checks are currently unavailable.</p>}
+    {!assessmentsEnabled && <p id="token-check-availability" className={styles.muted}>Live provider checks are unavailable in this environment. Explore recorded evidence below.</p>}
     {!latest && !verified && <div className={styles.example}>
       <div>
         <strong>USDC <span>· Solana</span></strong>
@@ -242,6 +257,24 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
     </details>}
   </section>;
 
+  const assessmentPanel = assessment && latest && <article className={styles.result} aria-label="Token assessment">
+      <div className={styles.resultMain}>
+        <div className={styles.meta}><span>Solana</span><span>Latest observation</span></div>
+        <h2>{latest.evidence_manifest[0].token_name || "Token assessment"}</h2>
+        <p className={styles.resultStatus} role="status">Commitment matches <span aria-hidden="true">·</span> Unsigned assessment</p>
+        <p><code>{latest.mint_address}</code></p>
+        {!verified && <AssessmentReview assessment={assessment} mint={latest.mint_address} />}
+      </div>
+      {verified && <details className={styles.proof}>
+        <summary>Review latest assessment</summary>
+        <AssessmentReview assessment={assessment} mint={latest.mint_address} />
+      </details>}
+      <details className={styles.proof}>
+        <summary>Verify latest assessment evidence</summary>
+        <EvidenceVerification assessment={assessment} mint={latest.mint_address} />
+      </details>
+    </article>;
+
   return <section className={styles.surface} aria-busy={busy}>
     <header className={styles.intro}>
       <h1>Abraxas Token Check</h1>
@@ -252,38 +285,7 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
     {busy && <p role="status" className={styles.status}>{restoring ? "Restoring your baseline…" : "Checking evidence…"}</p>}
     {notice && <p role="status" className={styles.status}>{notice}</p>}
 
-    {latest && !verified && (() => {
-      const entry = latest.evidence_manifest[0];
-      const observation = entry.onchain;
-      return <article className={styles.result} aria-label="Token assessment">
-        <div className={styles.resultMain}>
-          <div className={styles.meta}><span>Solana</span><span>Latest observation</span></div>
-          <h2>{entry.token_name || entry.token_symbol || "Token assessment"}</h2>
-          <p className={styles.magnitude}>{amount(observation.supply_base_units, observation.decimals)}
-            <span className={styles.unit}>supply</span>
-          </p>
-          <p className={styles.resultStatus}>Commitment matches <span aria-hidden="true">·</span> Unsigned assessment</p>
-          <p className={styles.muted}>{entry.assessment.label} · {entry.assessment.summary}</p>
-          <dl className={styles.singleEvidence}>
-            <div><dt>Finalized Solana observation</dt><dd><time dateTime={observation.observed_at}>{observationTime.format(new Date(observation.observed_at))} UTC</time></dd></div>
-            <div><dt>Solana mint</dt><dd><code>{latest.mint_address}</code></dd></div>
-          </dl>
-        </div>
-        <details className={styles.proof}>
-          <summary>Verify evidence</summary>
-          <p>The V2 commitment matches the supplied evidence. Integrity does not establish issuer authorization or market safety.</p>
-          <dl className={styles.singleEvidence}>
-            <div><dt>Sources</dt><dd>Solana RPC · finalized. Market evidence from CoinGecko.</dd></div>
-            <div><dt>Mint authority</dt><dd>{observation.mint_authority ?? "None recorded"}</dd></div>
-            <div><dt>Freeze authority</dt><dd>{observation.freeze_authority ?? "None recorded"}</dd></div>
-            <div><dt>Commitment</dt><dd><code>{latest.evidence_commitment.digest}</code></dd></div>
-          </dl>
-          {entry.assessment.findings.length > 0 && <ul>{entry.assessment.findings.map((item, index) => <li key={index}>{item}</li>)}</ul>}
-          {entry.assessment.limitations.length > 0 && <ul>{entry.assessment.limitations.map((item, index) => <li key={index}>{item}</li>)}</ul>}
-          <button className={styles.secondary} type="button" onClick={() => downloadEvidence(latest, "abraxas-token-evidence.json")}>Export evidence</button>
-        </details>
-      </article>;
-    })()}
+    {!verified && assessmentPanel}
     <div role={verified ? "article" : undefined} className={verified ? styles.result : undefined} aria-label={verified ? "Comparison result" : undefined}>
       {verified && <div className={styles.resultMain}>
         <div className={styles.meta}><span>{symbol} / Solana</span><span>{verified.historical ? "Historical comparison" : "Latest comparison"}</span></div>
@@ -323,6 +325,7 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
         <button className={styles.secondary} type="button" onClick={() => downloadEvidence(verified.packet, "abraxas-token-comparison.json")}>Export signal</button>
       </details>}
     </div>
+    {verified && assessmentPanel}
     {signalImport}
     <p className={styles.receipts}>Have an issuer’s decision receipt? <Link href="/verify">Verify it independently</Link>.</p>
   </section>;

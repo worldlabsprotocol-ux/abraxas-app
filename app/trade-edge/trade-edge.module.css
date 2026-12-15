@@ -72,3 +72,4 @@
 .singleEvidence { display:grid; gap:.6rem; }
 .singleEvidence dd { overflow-wrap:anywhere; }
 @media (max-width:480px) { .example button { width:100%; } }
+.resultMain code { overflow-wrap:anywhere; }

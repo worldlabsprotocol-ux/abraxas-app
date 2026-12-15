@@ -10,8 +10,8 @@ import type { TokenAssessmentResponse } from "@/lib/tokenTrustCheck/assessment";
 interface AssessmentReviewProps {
   assessment: TokenAssessmentResponse;
   mint: string;
-  onProceedToVerify: () => void;
-  onBack: () => void;
+  onProceedToVerify?: () => void;
+  onBack?: () => void;
 }
 
 export function AssessmentReview({
@@ -154,8 +154,7 @@ export function AssessmentReview({
         </div>
       )}
 
-      {/* Actions */}
-      <div className="flex gap-3 border-t border-gray-800 pt-6">
+      {onBack && onProceedToVerify && <div className="flex gap-3 border-t border-gray-800 pt-6">
         <button
           onClick={onBack}
           className="flex-1 rounded-lg border border-gray-700 px-4 py-2 text-sm font-semibold text-gray-300 hover:bg-gray-900/50 transition-colors"
@@ -169,7 +168,7 @@ export function AssessmentReview({
         >
           Verify Evidence →
         </button>
-      </div>
+      </div>}
     </div>
   );
 }
