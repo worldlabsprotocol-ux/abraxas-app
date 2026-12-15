@@ -35,3 +35,10 @@
 .status { color:inherit; border-color:#474550; }
 .receipts { font-size:.9rem; }
 @media (max-width:480px) { .observations { grid-template-columns:1fr; } }
+
+.baseline { display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem; min-width:0; padding:clamp(.9rem,3vw,1.4rem); border:1px solid #454052; border-radius:.8rem; background:#19171f; }
+.baseline > div { flex:1 1 20rem; min-width:0; }
+.baseline h2 { font-size:1.15rem; margin-bottom:.35rem; }
+.baseline p,.baseline time,.baseline dt { color:#c6bfce; font-size:.85rem; }
+.baseline dl { display:grid; gap:.55rem; margin-top:.65rem; }
+.baseline dd { overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }

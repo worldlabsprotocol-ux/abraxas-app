@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { TRADE_EDGE_BASELINE_KEY as storageKey } from "@/lib/tokenTrustCheck/tradeEdgeStorage";
 import styles from "./trade-edge.module.css";
 import { compareTradeEdge, RULES, snapshot, type Bundle, type Packet } from "@/lib/tokenTrustCheck/tradeEdgeComparison";
 
 const usdc = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
-const storageKey = "abraxas.trade-edge.baseline";
+
 type Result = Awaited<ReturnType<typeof compareTradeEdge>>;
 
 const observationTime = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "medium", timeZone: "UTC" });
@@ -72,11 +73,10 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
     } finally { setBusy(false); }
   }
 
-  function saveBaseline() {
-    if (!latest) return;
+  function saveBaseline(bundle: Bundle) {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(latest));
-      setBaseline(latest); setNotice("Baseline saved in this browser."); setError("");
+      localStorage.setItem(storageKey, JSON.stringify(bundle));
+      setBaseline(bundle); setNotice("Baseline saved in this browser."); setError("");
     } catch { setError("Browser storage is unavailable."); }
   }
 
@@ -99,6 +99,8 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  const savedEntry = baseline?.evidence_manifest[0];
+  const savedTime = savedEntry?.onchain.observed_at;
   const change = verified?.result.changes.find(item => item.rule === "supply");
   const holderChange = verified?.result.changes.find(item => item.rule === "top-ten-share-1pp");
   const currentEntry = verified?.packet.current.evidence_manifest[0];
@@ -151,6 +153,7 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
         <summary>Verify evidence</summary>
         <p>Both V2 commitments were recomputed from the supplied observations. Integrity checks do not establish issuer authorization or market safety.</p>
         <dl>
+          <dt>Supply source</dt><dd>Solana RPC · finalized</dd>
           <dt>Solana mint</dt><dd><code>{verified.result.mint}</code></dd>
           <dt>Comparison rule</dt><dd><code>{verified.result.ruleVersion}</code></dd>
           <dt>Earlier commitment</dt><dd><code>{verified.packet.baseline.evidence_commitment.digest}</code></dd>
@@ -162,6 +165,27 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
     </article>}
 
     <div className={styles.actions}>
+      {baseline && savedEntry && <section className={styles.baseline} aria-label="Saved baseline">
+        <div>
+          <h2>Saved baseline</h2>
+          <p>Finalized Solana observation · Stored in this browser</p>
+          {savedTime && Number.isFinite(Date.parse(savedTime)) &&
+            <time dateTime={savedTime}>{observationTime.format(new Date(savedTime))} UTC</time>}
+          <dl>
+            <div><dt>Supply</dt><dd>{amount(savedEntry.onchain.supply_base_units, savedEntry.onchain.decimals)}</dd></div>
+            <div><dt>Mint</dt><dd><code>{baseline.mint_address}</code></dd></div>
+          </dl>
+        </div>
+        <button className={styles.secondary} type="button" disabled={busy} onClick={() => {
+          try { localStorage.removeItem(storageKey); setBaseline(undefined); setNotice("Baseline removed."); setError(""); }
+          catch { setError("The baseline could not be removed."); }
+        }}>Forget baseline</button>
+      </section>}
+      {verified?.historical && <div className={styles.controls}>
+        <button className={styles.secondary} type="button" disabled={busy} onClick={() => saveBaseline(verified.packet.current)}>
+          {baseline ? "Replace baseline with later observation" : "Save later observation as baseline"}
+        </button>
+      </div>}
       {assessmentsEnabled && <form onSubmit={event => { event.preventDefault(); void assess(); }}>
         <label>Solana mint
           <input value={mint} required minLength={32} maxLength={44} disabled={busy}
@@ -169,15 +193,11 @@ export default function TradeEdgeClient({ assessmentsEnabled }: { assessmentsEna
         </label>
         <div className={styles.controls}>
           <button className={styles.button} disabled={busy}>{comparisonBaseline?.mint_address === mint.trim() ? "What changed?" : "Check token"}</button>
-          {baseline && <button className={styles.secondary} type="button" disabled={busy} onClick={() => {
-            try { localStorage.removeItem(storageKey); setBaseline(undefined); setNotice("Baseline removed."); setError(""); }
-            catch { setError("The baseline could not be removed."); }
-          }}>Forget baseline</button>}
         </div>
       </form>}
       {latest && <div className={styles.controls}>
         <p>Assessment Unsigned</p>
-        <button className={styles.secondary} type="button" onClick={saveBaseline}>{baseline?.mint_address === latest.mint_address ? "Replace baseline" : "Save baseline"}</button>
+        <button className={styles.secondary} type="button" onClick={() => saveBaseline(latest)}>{baseline?.mint_address === latest.mint_address ? "Replace baseline" : "Save baseline"}</button>
       </div>}
       <label className={styles.importLabel}>{verified ? "Verify another signal file" : "Verify a signal file"}
         <input type="file" accept=".json,application/json" disabled={busy} onChange={event => {

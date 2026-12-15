@@ -8,6 +8,9 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { snapshot } from "@/lib/tokenTrustCheck/tradeEdgeComparison";
+import { TRADE_EDGE_BASELINE_KEY } from "@/lib/tokenTrustCheck/tradeEdgeStorage";
 import { TokenSelection } from "@/components/tokenTrustCheck/TokenSelection";
 import { AssessmentReview } from "@/components/tokenTrustCheck/AssessmentReview";
 import { EvidenceVerification } from "@/components/tokenTrustCheck/EvidenceVerification";
@@ -17,6 +20,9 @@ import styles from "./journey.module.css";
 type AppStage = "select" | "review" | "verify";
 
 export default function TokenTrustCheckClient() {
+  const router = useRouter();
+  const [savingBaseline, setSavingBaseline] = useState(false);
+  const [baselineError, setBaselineError] = useState("");
   const [stage, setStage] = useState<AppStage>("select");
   const [assessment, setAssessment] = useState<TokenAssessmentResponse | null>(null);
   const [selectedMint, setSelectedMint] = useState<string>("");
@@ -59,7 +65,23 @@ export default function TokenTrustCheckClient() {
     }
   };
 
+  async function openTradeEdge() {
+    if (!assessment || savingBaseline) return;
+    setSavingBaseline(true);
+    setBaselineError("");
+    try {
+      const bundle = assessment.portable_evidence;
+      await snapshot(bundle, selectedMint, assessment.evidence.digest);
+      localStorage.setItem(TRADE_EDGE_BASELINE_KEY, JSON.stringify(bundle));
+      router.push("/trade-edge");
+    } catch {
+      setBaselineError("Could not verify or save this baseline in your browser.");
+      setSavingBaseline(false);
+    }
+  }
+
   const handleReset = () => {
+    setBaselineError("");
     setStage("select");
     setAssessment(null);
     setSelectedMint("");
@@ -116,12 +138,22 @@ export default function TokenTrustCheckClient() {
         )}
 
         {!isLoading && stage === "verify" && assessment && (
-          <EvidenceVerification
-            assessment={assessment}
-            mint={selectedMint}
-            onBack={() => setStage("review")}
-            onReset={handleReset}
-          />
+          <>
+            <EvidenceVerification
+              assessment={assessment}
+              mint={selectedMint}
+              onBack={() => setStage("review")}
+              onReset={handleReset}
+            />
+            <section aria-label="Trade Edge baseline">
+              <h2>Track changes in Trade Edge</h2>
+              <p>Use this assessment as your baseline. It replaces any baseline saved in this browser.</p>
+              <button type="button" disabled={savingBaseline} onClick={() => void openTradeEdge()}>
+                {savingBaseline ? "Verifying baseline…" : "Save baseline and open Trade Edge"}
+              </button>
+              {baselineError && <p role="alert">{baselineError}</p>}
+            </section>
+          </>
         )}
       </main>
 
