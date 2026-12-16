@@ -6,7 +6,19 @@
 @media (max-width: 919px) {
   .root :global(.rd-nav-menus-desktop) { display: none; }
 }
-.root { position: sticky; flex-wrap: wrap; }
+.root {
+  position: sticky;
+  flex-wrap: nowrap;
+  align-items: center;
+  width: 100%;
+  box-sizing: border-box;
+}
+@media (max-width: 919px) {
+  .root :global(.rd-nav-mobile) {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+}
 .root :global(.rd-nav-section-menu__trigger[aria-current="page"]) { color: var(--text-primary); }
 .root :global(.rd-nav-primary-action--compact) {
   display: none;

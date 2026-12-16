@@ -132,7 +132,8 @@
 .result {
   display: grid;
   gap: 0.6rem;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
   border: 1px solid #3a393f;
   border-radius: 1rem;
   background: #151517;
@@ -247,6 +248,12 @@
 
 .details[open] {
   padding-bottom: 0.35rem;
+}
+
+.details :global(pre),
+.details :global(table) {
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .actions {
