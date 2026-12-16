@@ -91,6 +91,11 @@ tags:
     description: Holder consent preview and decision during first-time ID verification (`next=passport`).
   - name: PublicReceipt
     description: Unsigned-fetch public receipt — partner backend only; CORS enabled.
+  - name: TrustExecution
+    description: |
+      Wallet-scoped trust execution — partner backend issues challenges and executes after holder
+      wallet signature. Optional `agent_principal` binds a delegated actor in the signed envelope.
+      Signature alone is not authorization; verify `independent_verification_material` locally.
 
 paths:
   /partner/verify:
@@ -322,6 +327,155 @@ paths:
         "401":
           $ref: "#/components/responses/UnauthorizedBrowser"
 
+  /api/v1/partner-flow/trust-execution/challenge:
+    post:
+      tags: [TrustExecution]
+      operationId: trustExecutionChallenge
+      summary: Issue wallet-scoped trust-execution challenge
+      description: |
+        Server-to-server. Requires partner API key with `verify:requests` and header
+        `x-abraxas-application-id`. Returns `challenge_id` for holder authorization.
+        Optional `agent_principal` is bound into the wallet message (delegated actor).
+      security:
+        - PartnerApiKey: []
+      parameters:
+        - $ref: "#/components/parameters/ApplicationIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrustExecutionChallengeRequest"
+      responses:
+        "200":
+          description: Challenge issued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrustExecutionChallengeResponse"
+        "400":
+          description: Invalid wallet or agent_principal.
+        "401":
+          description: Partner authentication failed.
+        "403":
+          description: Application scope invalid.
+        "503":
+          description: Challenge store unavailable.
+
+  /api/v1/partner-flow/trust-execution/challenge/{challengeId}:
+    get:
+      tags: [TrustExecution]
+      operationId: trustExecutionChallengePreview
+      summary: Holder preview of trust-execution challenge message
+      security:
+        - BrowserSession: []
+      parameters:
+        - name: challengeId
+          in: path
+          required: true
+          schema:
+            type: string
+            example: wstc_0123456789abcdef0123456789abcdef
+      responses:
+        "200":
+          description: Challenge ready for wallet signature.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrustExecutionChallengeHolderView"
+        "401":
+          $ref: "#/components/responses/UnauthorizedBrowser"
+        "403":
+          description: Connected wallet does not match challenge holder.
+        "404":
+          description: Challenge not found.
+
+  /api/v1/partner-flow/trust-execution/authorize:
+    post:
+      tags: [TrustExecution]
+      operationId: trustExecutionAuthorize
+      summary: Holder wallet authorizes trust-execution challenge
+      description: |
+        Verifies wallet signature over the server-issued message (tenant, application, action,
+        policy, optional agent_principal). Returns `authorization_ref` for partner execute.
+      security:
+        - BrowserSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrustExecutionAuthorizeRequest"
+      responses:
+        "200":
+          description: Authorization consumed; execution may proceed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrustExecutionAuthorizeResponse"
+        "401":
+          description: Invalid signature.
+        "403":
+          description: Binding mismatch or wrong wallet.
+        "409":
+          description: Replay — challenge already consumed.
+        "410":
+          description: Challenge expired.
+
+  /api/v1/partner-flow/trust-execution/execute:
+    post:
+      tags: [TrustExecution]
+      operationId: trustExecutionExecute
+      summary: Execute authorized trust decision (portable verification material)
+      security:
+        - PartnerApiKey: []
+      parameters:
+        - $ref: "#/components/parameters/ApplicationIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrustExecutionExecuteRequest"
+      responses:
+        "200":
+          description: Decision executed — verify material with pinned trust anchor.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrustExecutionExecuteResponse"
+        "401":
+          description: Partner authentication failed.
+        "403":
+          description: Authorization invalid or decision denied.
+        "503":
+          description: Evidence or store unavailable.
+
+  /api/receipts/{receiptId}/narrow-result:
+    get:
+      tags: [PublicReceipt]
+      operationId: getNarrowPartnerResult
+      summary: Public narrow partner result
+      description: |
+        Authorized policy facts only — no raw claims, artifact identifiers, or content hashes.
+        Fail closed when the receipt is missing or not publicly disclosable.
+      parameters:
+        - $ref: "#/components/parameters/ReceiptId"
+      responses:
+        "200":
+          description: Narrow partner-safe result derived from the decision receipt.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "404":
+          description: Receipt not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /api/receipts/{receiptId}/public:
     get:
       tags: [PublicReceipt]
@@ -366,6 +520,12 @@ components:
         httpOnly session cookie set on the Abraxas origin after zkLogin or wallet sign-in.
         Browser clients must use `credentials: "include"`. Not available to cross-origin JavaScript
         on partner domains.
+    PartnerApiKey:
+      type: http
+      scheme: bearer
+      description: |
+        Partner API key (`Authorization: Bearer abx_…`) with scope such as `verify:requests`.
+        Server-to-server only — never expose in browser code.
 
   parameters:
     PartnerIdQuery:
@@ -407,6 +567,14 @@ components:
       in: path
       required: true
       schema: { type: string }
+    ApplicationIdHeader:
+      name: x-abraxas-application-id
+      in: header
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Launchpad application UUID scoped to the partner credential.
 
   responses:
     BadRequest:
@@ -809,6 +977,159 @@ components:
               - access_revoked
               - receipt_expired
               - signature_invalid
+
+    TrustExecutionChallengeRequest:
+      type: object
+      required: [holder_wallet_address]
+      additionalProperties: false
+      properties:
+        holder_wallet_address:
+          type: string
+          description: Solana wallet address of the human holder who will sign.
+        solana_network:
+          type: string
+          example: devnet
+        correlation_id:
+          type: string
+          format: uuid
+        agent_principal:
+          type: string
+          description: |
+            Optional delegated actor identifier bound into the wallet authorization message.
+            Must match `^[A-Za-z0-9][A-Za-z0-9._:@+-]{0,127}$` or the request is rejected.
+
+    TrustExecutionChallengeResponse:
+      type: object
+      required:
+        - ok
+        - challenge_id
+        - correlation_id
+        - expires_at
+        - action
+        - policy_id
+        - policy_version
+        - agent_principal
+      properties:
+        ok: { type: boolean }
+        challenge_id: { type: string }
+        correlation_id: { type: string, format: uuid }
+        expires_at: { type: string, format: date-time }
+        action: { type: string, example: partner_flow:evaluate }
+        policy_id: { type: string }
+        policy_version: { type: integer }
+        agent_principal:
+          type: string
+          nullable: true
+          description: Delegated actor bound in the holder message, or null when absent.
+
+    TrustExecutionChallengeHolderView:
+      type: object
+      required: [ok, challenge]
+      properties:
+        ok: { type: boolean }
+        challenge:
+          type: object
+          required:
+            - challenge_id
+            - message
+            - expires_at
+            - partner_id
+            - application_id
+            - policy_id
+            - action
+            - agent_principal
+            - status
+          properties:
+            challenge_id: { type: string }
+            message:
+              type: string
+              description: Canonical wallet authorization text the holder must sign.
+            expires_at: { type: string, format: date-time }
+            partner_id: { type: string }
+            application_id: { type: string, format: uuid }
+            policy_id: { type: string }
+            action: { type: string }
+            agent_principal: { type: string, nullable: true }
+            status:
+              type: string
+              enum: [pending, consumed, expired]
+
+    TrustExecutionAuthorizeRequest:
+      type: object
+      required: [challenge_id, signature]
+      additionalProperties: false
+      properties:
+        challenge_id: { type: string }
+        signature: { type: string }
+        solana_network: { type: string }
+        continue_evaluation:
+          type: boolean
+          default: true
+
+    TrustExecutionAuthorizeResponse:
+      type: object
+      required: [ok, authorization_ref, status]
+      properties:
+        ok: { type: boolean }
+        authorization_ref: { type: string }
+        correlation_id: { type: string }
+        status:
+          type: string
+          enum: [approved]
+        evaluation_continued: { type: boolean }
+        execution:
+          type: object
+          nullable: true
+        relying_party_note: { type: string }
+
+    TrustExecutionExecuteRequest:
+      type: object
+      required: [authorization_ref]
+      additionalProperties: false
+      properties:
+        authorization_ref: { type: string }
+
+    TrustExecutionVerificationMaterial:
+      type: object
+      description: |
+        Portable artifacts for offline verification with `@abraxas/independent-verifier`.
+        Abraxas does not assert `currently_acceptable` on the execute HTTP response.
+      required:
+        - portable_receipt
+        - signed_issuer_authority
+        - signed_status_statement
+      properties:
+        portable_receipt:
+          type: object
+          description: Portable decision receipt record for independent verification.
+        signed_issuer_authority:
+          type: object
+          description: Signed issuer authority statement pinned by the relying party.
+        signed_status_statement:
+          type: object
+          description: Signed receipt status statement for sovereign validity evaluation.
+
+    TrustExecutionExecuteResponse:
+      type: object
+      required:
+        - ok
+        - decision_result
+        - receipt_id
+        - evidence_mode
+        - independent_verification_material
+      properties:
+        ok: { type: boolean }
+        decision_result:
+          type: string
+          enum: [approved, denied, indeterminate]
+        receipt_id: { type: string }
+        wallet_binding_ref: { type: string }
+        evidence_mode:
+          type: string
+          enum: [controlled_test_evidence, live_authoritative_evidence]
+        independent_verification_material:
+          $ref: "#/components/schemas/TrustExecutionVerificationMaterial"
+        relying_party_note: { type: string }
 
     PartnerFlowReceiptValidationExpectations:
       type: object

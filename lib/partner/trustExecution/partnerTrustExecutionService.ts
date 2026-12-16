@@ -2,7 +2,12 @@
 
 import { randomBytes, randomUUID } from "node:crypto";
 import { PublicKey } from "@solana/web3.js";
-import { buildWalletScopedTrustExecutionMessage } from "@/lib/auth/walletAuthorization/scopedExecutionEnvelope";
+import {
+  buildWalletScopedTrustExecutionMessage,
+  normalizeAgentPrincipal,
+  parseWalletScopedTrustExecutionBinding,
+  scopedTrustBindingMatchesChallengeRow,
+} from "@/lib/auth/walletAuthorization/scopedExecutionEnvelope";
 import { verifyPassportSolanaPersonalMessage } from "@/lib/auth/passportSolanaAuth/verifySignature";
 import { ScopedChallengeStoreUnavailableError } from "@/lib/auth/walletAuthorization/errors";
 import {
@@ -77,6 +82,7 @@ export async function issuePartnerTrustExecutionChallenge(input: {
   uri: string;
   solanaNetwork: string;
   correlationId?: string;
+  agentPrincipal?: string | null;
 }): Promise<
   | {
       ok: true;
@@ -86,6 +92,7 @@ export async function issuePartnerTrustExecutionChallenge(input: {
       action: typeof PARTNER_TRUST_EXECUTION_ACTION;
       policy_id: string;
       policy_version: number;
+      agent_principal: string | null;
     }
   | { ok: false; code: string }
 > {
@@ -109,6 +116,10 @@ export async function issuePartnerTrustExecutionChallenge(input: {
   const correlationId = input.correlationId?.trim() || randomUUID();
   const originNormalized = new URL(input.origin).origin;
   const domain = new URL(input.origin).host;
+  const agentPrincipal = normalizeAgentPrincipal(input.agentPrincipal);
+  if (input.agentPrincipal != null && String(input.agentPrincipal).trim() && !agentPrincipal) {
+    return { ok: false, code: "invalid_agent_principal" };
+  }
 
   const binding = {
     domain,
@@ -126,6 +137,7 @@ export async function issuePartnerTrustExecutionChallenge(input: {
     action: PARTNER_TRUST_EXECUTION_ACTION,
     resource: `${PARTNER_TRUST_EXECUTION_RESOURCE_PREFIX}:${scope.applicationId}`,
     policyId: scope.policyId,
+    agentPrincipal,
     human: {
       actionTitle: "Authorize trust execution",
       policyId: scope.policyId,
@@ -156,6 +168,7 @@ export async function issuePartnerTrustExecutionChallenge(input: {
     action: PARTNER_TRUST_EXECUTION_ACTION,
     policy_id: scope.policyId,
     policy_version: scope.policyVersion,
+    agent_principal: agentPrincipal,
   };
 }
 
@@ -169,6 +182,7 @@ export async function getHolderTrustExecutionChallenge(challengeId: string): Pro
       application_id: string;
       policy_id: string;
       action: string;
+      agent_principal: string | null;
       status: "pending" | "consumed" | "expired";
     }
   | { ok: false; code: string }
@@ -179,6 +193,8 @@ export async function getHolderTrustExecutionChallenge(challengeId: string): Pro
   if (row.consumedAt) status = "consumed";
   else if (new Date(row.expiresAt) <= new Date()) status = "expired";
 
+  const parsedAgent = parseWalletScopedTrustExecutionBinding(row.message)?.agentPrincipal ?? null;
+
   return {
     ok: true,
     challenge_id: row.challengeId,
@@ -188,6 +204,7 @@ export async function getHolderTrustExecutionChallenge(challengeId: string): Pro
     application_id: row.applicationId ?? "",
     policy_id: row.policyId,
     action: row.action,
+    agent_principal: parsedAgent,
     status,
   };
 }
@@ -220,6 +237,21 @@ export async function authorizePartnerTrustExecution(input: {
     walletAddress: wallet,
   });
   if (!valid) return { ok: false, code: "invalid_signature" };
+
+  const parsedBinding = parseWalletScopedTrustExecutionBinding(row.message);
+  if (
+    !parsedBinding
+    || !scopedTrustBindingMatchesChallengeRow(parsedBinding, {
+      partnerId: row.partnerId,
+      applicationId: row.applicationId,
+      action: row.action,
+      policyId: row.policyId,
+      walletAddress: row.walletAddress,
+      nonce: row.nonce,
+    })
+  ) {
+    return { ok: false, code: "invalid_binding" };
+  }
 
   const consumed = await consumeScopedTrustChallengeAtomic({
     challengeId: input.challengeId,
