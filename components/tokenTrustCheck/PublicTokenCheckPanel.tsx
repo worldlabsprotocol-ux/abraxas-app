@@ -308,7 +308,11 @@ export function PublicTokenCheckPanel({
             <p className={styles.resultStatus} role="status">
               <span className={styles.decisionLabel}>{assessment.assessment.label}</span>
               <span>{`${assessment.assessment.evidence_quality} evidence`}</span>
-              <span>{isRecordedDemo ? "Recorded [REDACTED] · Unsigned" : "Live · Unsigned assessment"}</span> // pragma: allowlist secret
+              <span>
+                {isRecordedDemo
+                  ? "Recorded demo · Unsigned"
+                  : "Live · Unsigned assessment"}
+              </span>
             </p>
           </div>
           <p className={styles.summary}>{assessment.assessment.summary}</p>
