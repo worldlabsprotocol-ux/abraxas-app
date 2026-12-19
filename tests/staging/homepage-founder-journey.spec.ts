@@ -5,7 +5,7 @@ import { completeHomeBuilderDiscovery } from "./stagingStudioNavigation";
  * Founder journey — integration first, layout width, no route hop on create-app.
  */
 test.describe("Homepage founder journey architecture", () => {
-  test("optional Build with Abraxas preserves platform discovery without blocking Token Check", async ({ page, baseURL }) => {
+  test("Build with Abraxas is visible and Start building opens inline workspace", async ({ page, baseURL }) => {
     const base = baseURL?.replace(/\/$/, "");
     if (!base) test.skip(true, "BLOCKED: set LAUNCHPAD_STAGING_URL");
 
@@ -19,16 +19,14 @@ test.describe("Homepage founder journey architecture", () => {
     await expect(page.getByTestId("public-token-check")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("public-token-check-submit")).toBeVisible();
 
-    const buildWith = page.getByTestId("home-build-with-abraxas");
-    await expect(buildWith).toBeVisible({ timeout: 15_000 });
-    await buildWith.locator("summary").click();
-    const discovery = page.getByTestId("home-builder-discovery");
-    await expect(discovery).toBeVisible({ timeout: 15_000 });
-    await expect(discovery.getByRole("heading", { name: /What are you building/i })).toBeVisible();
+    await expect(page.getByTestId("home-build-with-abraxas")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: /Make every action verifiable/i })).toBeVisible();
 
-    await completeHomeBuilderDiscovery(discovery);
+    await page.locator('a[href="#start-sandbox"]').first().click();
+    await expect(page).toHaveURL(/#start-sandbox/);
 
-    await expect(discovery).toHaveCount(0);
+    const activeTask = page.locator("[data-homepage-active-task]").first();
+    await expect(activeTask).toBeVisible({ timeout: 20_000 });
     expect(page.url()).not.toContain("/developers/ephemeral-sandbox");
   });
 

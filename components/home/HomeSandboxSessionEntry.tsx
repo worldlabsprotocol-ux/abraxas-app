@@ -2,8 +2,9 @@
 // FILE: components/home/HomeSandboxSessionEntry.tsx
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type MouseEventHandler } from "react";
 import { HomeBuilderDiscovery } from "@/components/home/HomeBuilderDiscovery";
+import { HomeBuilderEntryIntro } from "@/components/home/HomeBuilderEntryIntro";
 import { isHomeBuilderDiscoveryComplete } from "@/lib/home/homeBuilderDiscovery";
 import dynamic from "next/dynamic";
 import { Btn } from "@/components/redesign/ui";
@@ -25,6 +26,12 @@ import {
 } from "@/lib/home/sandboxOnboardingCopy";
 import { hasPersistentAccountSession, useHomeWorkspaceSession } from "@/lib/home/useHomeWorkspaceSession";
 import { PUBLIC_NAV_EXPLORE_HREF } from "@/lib/nav/publicNavConnectBehavior";
+import { HOMEPAGE_BUILDER_DISCOVERY_OPTIONAL_SUMMARY } from "@/lib/home/homepageBuilderEntryCopy";
+import {
+  activateHomepageStartBuilding,
+  isHomepageStartBuildingHash,
+  primeHomepageBuilderEntryIfNeeded,
+} from "@/lib/home/homepageStartBuilding";
 import { focusHomepageBuilderWorkspace } from "@/lib/home/homepageWorkspaceFocus";
 
 const HomeBeginnerIntegrationStudio = dynamic(
@@ -47,6 +54,8 @@ export function HomeSandboxSessionEntry() {
 
   useEffect(() => {
     const onFocus = () => {
+      primeHomepageBuilderEntryIfNeeded();
+      setDiscoveryComplete(isHomeBuilderDiscoveryComplete());
       void refresh();
       window.requestAnimationFrame(() => focusHomepageBuilderWorkspace());
     };
@@ -57,6 +66,13 @@ export function HomeSandboxSessionEntry() {
       window.removeEventListener("abraxas:wallet-session", onFocus);
     };
   }, [refresh]);
+
+  useEffect(() => {
+    if (!isHomepageStartBuildingHash()) return;
+    primeHomepageBuilderEntryIfNeeded();
+    setDiscoveryComplete(isHomeBuilderDiscoveryComplete());
+    window.requestAnimationFrame(() => focusHomepageBuilderWorkspace());
+  }, []);
 
   const enrollSandbox = useCallback(async () => {
     setError(null);
@@ -109,28 +125,21 @@ export function HomeSandboxSessionEntry() {
   const showOptionalDiscovery =
     !discoveryComplete
     && mode !== "native_disabled"
-    && mode !== "native_unavailable";
+    && mode !== "native_unavailable"
+    && mode !== "loading";
 
-  if (showOptionalDiscovery) {
+  if (mode === "loading") {
     return (
-      <div className="abx-sandbox-entry">
-        <details className="abx-home-build-with" data-testid="home-build-with-abraxas">
-          <summary>Build with Abraxas</summary>
-          <p className="abx-sandbox-entry__unavailable-msg">
-            Optional. Choose Website, Application, API/backend, or Just exploring when you are ready to integrate.
-          </p>
-          <HomeBuilderDiscovery onComplete={() => setDiscoveryComplete(true)} />
-        </details>
+      <div className="abx-sandbox-entry" data-homepage-workspace="1" data-testid="home-build-with-abraxas">
+        <HomeBuilderEntryIntro />
+        <div data-testid="home-workspace-session-pending" hidden />
       </div>
     );
   }
 
-  if (mode === "loading") {
-    return <div className="abx-sandbox-entry" data-testid="home-workspace-session-pending" hidden />;
-  }
-
   return (
-    <div className="abx-sandbox-entry">
+    <div className="abx-sandbox-entry" data-homepage-workspace="1" data-testid="home-build-with-abraxas">
+      <HomeBuilderEntryIntro />
 
       {mode === "native_disabled" || mode === "native_unavailable" ? (
         <div className="abx-sandbox-entry__disabled">
@@ -181,6 +190,13 @@ export function HomeSandboxSessionEntry() {
       {mode === "has_workspace" ? (
         <HomeBeginnerIntegrationStudio beginnerStandaloneSurface />
       ) : null}
+
+      {showOptionalDiscovery ? (
+        <details className="abx-home-build-with-optional">
+          <summary>{HOMEPAGE_BUILDER_DISCOVERY_OPTIONAL_SUMMARY}</summary>
+          <HomeBuilderDiscovery onComplete={() => setDiscoveryComplete(true)} />
+        </details>
+      ) : null}
     </div>
   );
 }
@@ -190,25 +206,22 @@ export function HomeWorkspacePrimaryCta({ className }: { className?: string }) {
   const { mode } = useHomeWorkspaceSession();
   const primaryClass = `abx-premium-hero__cta abx-premium-hero__cta--primary ${className ?? ""}`.trim();
 
+  const onStartBuilding: MouseEventHandler<HTMLAnchorElement> = (event) => {
+    event.preventDefault();
+    activateHomepageStartBuilding();
+  };
+
   if (mode === "has_workspace") {
     return (
-      <Link className={primaryClass} href="#start-sandbox">
+      <Link className={primaryClass} href="#start-sandbox" onClick={onStartBuilding}>
         {HOMEPAGE_CTA_OPEN_WORKSPACE}
       </Link>
     );
   }
 
-  if (mode === "ephemeral_sandbox_ready") {
-    return (
-      <a className={primaryClass} href="#start-sandbox">
-        {HOMEPAGE_CTA_START_BUILDING}
-      </a>
-    );
-  }
-
   return (
-    <Link className={primaryClass} href="#start-sandbox">
-      {HOMEPAGE_CTA_START_BUILDING}
+    <Link className={primaryClass} href="#start-sandbox" onClick={onStartBuilding}>
+      {mode === "ephemeral_sandbox_ready" ? HOMEPAGE_CTA_START_BUILDING : HOMEPAGE_CTA_START_BUILDING}
     </Link>
   );
 }

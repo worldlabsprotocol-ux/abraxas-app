@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { EPHEMERAL_WALLET_SESSION_EVENT } from "@/lib/auth/ephemeralWallet/clientSession";
+import { activateHomepageStartBuilding } from "@/lib/home/homepageStartBuilding";
 import { resolvePublicNavPrimaryAction } from "@/lib/nav/publicNavPrimaryAction";
 
 async function loadDeveloperSessionAuthenticated(): Promise<boolean> {
@@ -50,12 +51,25 @@ export function PublicNavPrimaryActionLink({ compact = false }: { compact?: bool
     ? "rd-nav-primary-action rd-nav-primary-action--compact"
     : "rd-nav-primary-action";
 
+  const startsOnHomeBuilder =
+    action.href === "#start-sandbox" || action.href === "/#start-sandbox";
+
   return (
     <Link
       href={action.href}
       className={className}
       aria-label={action.ariaLabel}
       aria-busy={!loaded || undefined}
+      onClick={
+        startsOnHomeBuilder
+          ? (event) => {
+              if (pathname === "/") {
+                event.preventDefault();
+                activateHomepageStartBuilding();
+              }
+            }
+          : undefined
+      }
     >
       {loaded ? action.label : "Start building"}
     </Link>
