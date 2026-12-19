@@ -49,6 +49,7 @@ describe("bindSandboxInstitutionalAuthorityAfterProvision", () => {
         partnerId: app.partner_id,
         policyId: app.policy_id,
       }),
+      launchpadApplication: app,
     });
   });
 

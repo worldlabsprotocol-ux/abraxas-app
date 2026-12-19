@@ -35,7 +35,11 @@ async function main() {
   if (inspection.status !== "bindable" && inspection.status !== "already_bound") {
     throw new Error(`Authority binding refused: ${inspection.code}`);
   }
-  const result = await syncInstitutionalAuthority({ authorizedApplicationId: applicationId, source });
+  const result = await syncInstitutionalAuthority({
+    authorizedApplicationId: applicationId,
+    source,
+    launchpadApplication: app,
+  });
   if (!result.ok) throw new Error(`Authority binding refused: ${result.code}`);
   console.log("Sandbox authority binding confirmed for the authorized application");
 }

@@ -11,17 +11,17 @@ vi.mock("@/lib/persistence/boundary/sovereignStagingPg.runtime", () => ({
 }));
 
 async function query(sql: string, values: unknown[]) {
+  if (sql.includes("for update")) return { rows: existing ? [existing] : [] };
   if (sql.includes("insert into public.partner_launchpad_applications")) {
     if (!existing) {
       existing = {
-        id: values[0], partner_id: values[1], policy_id: values[2],
-        policy_version: values[3], status: values[4], authority_source_revision: values[5],
+        id: values[0], partner_id: values[2], policy_id: values[6],
+        policy_version: values[7], status: values[10], authority_source_revision: values[12],
       };
       writes++;
     }
     return { rows: [] };
   }
-  if (sql.includes("for update")) return { rows: existing ? [existing] : [] };
   if (sql.includes("update public.partner_launchpad_applications")) {
     existing = { ...existing, authority_source_revision: values[1] };
     writes++;
@@ -41,6 +41,32 @@ const source: InstitutionalAuthorityRecord = {
   environment: "sandbox",
 };
 
+const launchpadStub = {
+  id: source.applicationId,
+  public_slug: "slug-one",
+  partner_id: source.partnerId,
+  application_name: "App",
+  display_name: "App",
+  environment: "sandbox" as const,
+  policy_id: source.policyId,
+  policy_version: source.policyVersion,
+  policy_template_id: "age_21_retail",
+  allowed_return_urls: [] as string[],
+  api_key_id: null,
+  production_api_key_id: null,
+  production_key_revealed_at: null,
+  status: "active" as const,
+  idempotency_key: null,
+  created_at: source.sourceRevision,
+  updated_at: source.sourceRevision,
+};
+
+const syncInput = {
+  authorizedApplicationId: source.applicationId,
+  source,
+  launchpadApplication: launchpadStub,
+};
+
 beforeEach(() => { existing = null; writes = 0; });
 
 describe("sandbox authority provisioning", () => {
@@ -56,8 +82,8 @@ describe("sandbox authority provisioning", () => {
   });
 
   it("binds a new application exactly once and accepts an idempotent replay", async () => {
-    expect(await syncInstitutionalAuthority({ authorizedApplicationId: source.applicationId, source })).toEqual({ ok: true });
-    expect(await syncInstitutionalAuthority({ authorizedApplicationId: source.applicationId, source })).toEqual({ ok: true });
+    expect((await syncInstitutionalAuthority(syncInput)).ok).toBeTruthy();
+    expect((await syncInstitutionalAuthority(syncInput)).ok).toBeTruthy();
     expect(writes).toBe(1);
   });
 

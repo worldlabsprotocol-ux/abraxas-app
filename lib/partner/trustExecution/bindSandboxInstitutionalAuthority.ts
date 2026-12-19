@@ -33,6 +33,7 @@ export async function bindSandboxInstitutionalAuthorityAfterProvision(input: {
   const binding = await syncInstitutionalAuthority({
     authorizedApplicationId: applicationId,
     source: institutionalAuthorityFromLaunchpad(sourceApplication),
+    launchpadApplication: sourceApplication,
   });
   if (!binding.ok) {
     console.error(`[${input.logContext}] sandbox authority binding failed`, {
