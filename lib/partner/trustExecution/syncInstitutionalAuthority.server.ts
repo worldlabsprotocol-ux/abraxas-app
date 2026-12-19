@@ -43,6 +43,20 @@ async function loadBoundRowForUpdate(client: PoolClient, applicationId: string):
   return loaded.rows[0] ?? null;
 }
 
+/** Full Launchpad profile from the authoritative store (not inferred from DB shape). */
+function launchpadProfileSupportsFullSovereignInsert(
+  launchpad: LaunchpadApplicationRow | null | undefined,
+  applicationId: string,
+): launchpad is LaunchpadApplicationRow {
+  if (!launchpad || launchpad.id !== applicationId) return false;
+  return Boolean(
+    launchpad.public_slug?.trim()
+    && launchpad.application_name?.trim()
+    && launchpad.display_name?.trim()
+    && launchpad.policy_template_id?.trim(),
+  );
+}
+
 async function insertAuthorityRowFromLaunchpad(
   client: PoolClient,
   launchpad: LaunchpadApplicationRow,
@@ -101,7 +115,7 @@ export async function syncInstitutionalAuthority(input: {
     let row = await loadBoundRowForUpdate(client, source.applicationId);
     if (!row) {
       const launchpad = input.launchpadApplication;
-      if (launchpad?.public_slug?.trim() && launchpad.id === source.applicationId) {
+      if (launchpadProfileSupportsFullSovereignInsert(launchpad, source.applicationId)) {
         await insertAuthorityRowFromLaunchpad(client, launchpad, source);
       } else {
         await client.query(
