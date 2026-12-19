@@ -4,6 +4,10 @@
 import { useEffect } from "react";
 import { LazyHomeSection } from "@/components/home/LazyHomeSection";
 import { HomeNativeSandboxChapter } from "@/components/home/HomeNativeSandboxChapter";
+import {
+  activateHomepageStartBuilding,
+  isHomepageStartBuildingHash,
+} from "@/lib/home/homepageStartBuilding";
 
 const LEGACY_HASH_REDIRECTS: Record<string, string> = {
   "how-abraxas-works": "protocol-infrastructure",
@@ -20,6 +24,14 @@ export function HomeUnifiedProductEntry() {
     if (target && window.location.hash !== `#${target}`) {
       window.history.replaceState(null, "", `#${target}`);
     }
+    const syncBuilderHash = () => {
+      if (isHomepageStartBuildingHash()) {
+        activateHomepageStartBuilding();
+      }
+    };
+    syncBuilderHash();
+    window.addEventListener("hashchange", syncBuilderHash);
+    return () => window.removeEventListener("hashchange", syncBuilderHash);
   }, []);
 
   return (
