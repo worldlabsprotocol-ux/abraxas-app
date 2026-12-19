@@ -42,12 +42,21 @@ function revisionMillis(value: string): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
+/** PostgreSQL timestamptz requires ISO-8601; Launchpad drivers may return JS Date strings. */
+function normalizeAuthoritySourceRevision(value: string): string | null {
+  const ms = revisionMillis(value);
+  if (ms === null) return null;
+  return new Date(ms).toISOString();
+}
+
 export function institutionalAuthorityFromLaunchpad(
   app: LaunchpadAuthoritySource,
 ): InstitutionalAuthorityRecord | null {
   if (!app || app.environment !== "sandbox") return null;
   if (!app.id?.trim() || !app.partner_id?.trim() || !app.policy_id?.trim()) return null;
-  if (!app.status?.trim() || !app.updated_at?.trim()) return null;
+  if (!app.status?.trim() || !app.updated_at) return null;
+  const sourceRevision = normalizeAuthoritySourceRevision(String(app.updated_at));
+  if (!sourceRevision) return null;
   if (!Number.isInteger(app.policy_version) || (app.policy_version ?? 0) < 1) return null;
   return {
     applicationId: app.id.trim(),
@@ -55,7 +64,7 @@ export function institutionalAuthorityFromLaunchpad(
     policyId: app.policy_id.trim(),
     policyVersion: app.policy_version as number,
     status: app.status.trim(),
-    sourceRevision: app.updated_at.trim(),
+    sourceRevision,
     environment: "sandbox",
   };
 }
