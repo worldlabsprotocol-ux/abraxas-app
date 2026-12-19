@@ -14,6 +14,7 @@ import {
 import { issueOperatorSessionForAccountMembership } from "@/lib/partner/launchpad/operatorSessionFromAccount";
 import { SITE_URL } from "@/lib/siteUrl";
 import { launchpadUsesSovereignPostgres } from "@/lib/partner/launchpad/launchpadPersistence";
+import { bindSandboxInstitutionalAuthorityAfterProvision } from "@/lib/partner/trustExecution/bindSandboxInstitutionalAuthority";
 
 export type SandboxEnrollResult =
   | {
@@ -75,6 +76,15 @@ export async function enrollSandboxForAccount(input: {
 
   if (!provision.ok) {
     return { ok: false, code: provision.code };
+  }
+
+  const binding = await bindSandboxInstitutionalAuthorityAfterProvision({
+    applicationId: provision.result.application_id,
+    partnerId: provision.result.partner_id,
+    logContext: "sandbox/enroll",
+  });
+  if (!binding.ok) {
+    return { ok: false, code: binding.code };
   }
 
   try {

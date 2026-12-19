@@ -26,6 +26,7 @@ import {
   clientPolicyIdOverrideRejected,
   resolveStudioPolicyTemplateId,
 } from "@/lib/partner/integrationStudio/provisionPolicyAuthority";
+import { bindSandboxInstitutionalAuthorityAfterProvision } from "@/lib/partner/trustExecution/bindSandboxInstitutionalAuthority";
 
 export const STUDIO_CREATE_ROUTE = "/api/developers/integration-studio" as const;
 
@@ -191,6 +192,15 @@ export async function createStudioSandbox(req: NextRequest) {
     })
   ) {
     return studioError("policy_template_invalid", 400);
+  }
+
+  const binding = await bindSandboxInstitutionalAuthorityAfterProvision({
+    applicationId: result.result.application_id,
+    partnerId: result.result.partner_id,
+    logContext: "integration-studio/provision",
+  });
+  if (!binding.ok) {
+    return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.not_configured, 503, binding.code);
   }
 
   const application = safeApplicationView({
