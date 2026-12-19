@@ -139,29 +139,9 @@ describeProof("fresh sandbox trust-execution schema", () => {
   it("commits a missing binding, repairs an unversioned matching row, and refuses conflicts", async () => {
     const newId = "00000000-0000-4000-8000-00000000a943";
     const newSource = source({ applicationId: newId });
-    const launchpadApplication = {
-      id: newId,
-      public_slug: "sandbox-proof-new",
-      partner_id: PARTNER,
-      application_name: "Proof app",
-      display_name: "Proof app",
-      environment: "sandbox" as const,
-      policy_id: POLICY,
-      policy_version: 1,
-      policy_template_id: "age_21_retail",
-      allowed_return_urls: [] as string[],
-      api_key_id: null,
-      production_api_key_id: null,
-      production_key_revealed_at: null,
-      status: "active" as const,
-      idempotency_key: null,
-      created_at: REVISION,
-      updated_at: REVISION,
-    };
     const syncNew = {
       authorizedApplicationId: newId,
       source: newSource,
-      launchpadApplication,
     };
     expect((await syncInstitutionalAuthority(syncNew)).ok).toBeTruthy();
     expect((await syncInstitutionalAuthority(syncNew)).ok).toBeTruthy();

@@ -101,10 +101,24 @@ export async function syncInstitutionalAuthority(input: {
     let row = await loadBoundRowForUpdate(client, source.applicationId);
     if (!row) {
       const launchpad = input.launchpadApplication;
-      if (!launchpad || launchpad.id !== source.applicationId) {
-        return { ok: false as const, code: "institutional_authority_missing" as const };
+      if (launchpad?.public_slug?.trim() && launchpad.id === source.applicationId) {
+        await insertAuthorityRowFromLaunchpad(client, launchpad, source);
+      } else {
+        await client.query(
+          `insert into public.partner_launchpad_applications
+             (id, partner_id, policy_id, policy_version, status, authority_source_revision)
+           values ($1::uuid, $2, $3, $4, $5, $6::timestamptz)
+           on conflict (id) do nothing`,
+          [
+            source.applicationId,
+            source.partnerId,
+            source.policyId,
+            source.policyVersion,
+            source.status,
+            source.sourceRevision,
+          ],
+        );
       }
-      await insertAuthorityRowFromLaunchpad(client, launchpad, source);
       row = await loadBoundRowForUpdate(client, source.applicationId);
     }
     if (!row) return { ok: false as const, code: "institutional_authority_missing" as const };
