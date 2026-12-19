@@ -5,6 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { resetAbraxasPgPoolForTests } from "@/lib/persistence/pgPool";
+import { resetSovereignStagingPgPoolForTests } from "@/lib/persistence/boundary/sovereignStagingPg";
 import {
   insertNativeAccount,
   getNativeAccountStatus,
@@ -38,8 +39,11 @@ const testEnv: Record<string, string> = integrationEnabled && databaseUrl
   ? {
       ABRAXAS_SOVEREIGN_INTEGRATION_TEST: "1",
       ABRAXAS_SOVEREIGN_NATIVE_ACCOUNT: "1",
+      ABRAXAS_SOVEREIGN_ENV_CLASS: "institutional",
+      ABRAXAS_SOVEREIGN_DATABASE_ID: "abraxas_sovereign_ci_integration",
       ABRAXAS_PERSISTENCE_BACKEND: "postgres_direct",
       ABRAXAS_DATABASE_URL: databaseUrl,
+      ABRAXAS_PG_SSL: "disable",
       ABRAXAS_NATIVE_ACCOUNT_MEMORY: "0",
       ABRAXAS_NATIVE_ACCOUNT_AUTH_ENABLED: "1",
       ABRAXAS_ACCOUNT_SESSION_SECRET: "integration-test-session-secret-32b",
@@ -55,6 +59,7 @@ describe.runIf(integrationEnabled && Boolean(databaseUrl))("sovereign native acc
   beforeAll(async () => {
     Object.assign(process.env, testEnv);
     resetAbraxasPgPoolForTests();
+    resetSovereignStagingPgPoolForTests();
     admin = new pg.Client({ connectionString: databaseUrl });
     await admin.connect();
     await admin.query("delete from public.abraxas_account_sessions where account_id = $1", [accountId]);

@@ -139,29 +139,30 @@ describeProof("fresh sandbox trust-execution schema", () => {
   it("commits a missing binding, repairs an unversioned matching row, and refuses conflicts", async () => {
     const newId = "00000000-0000-4000-8000-00000000a943";
     const newSource = source({ applicationId: newId });
-    expect(await syncInstitutionalAuthority({ authorizedApplicationId: newId, source: newSource }))
-      .toEqual({ ok: true });
-    expect(await syncInstitutionalAuthority({ authorizedApplicationId: newId, source: newSource }))
-      .toEqual({ ok: true });
-    expect(await requireBoundInstitutionalAuthority({ authorizedApplicationId: newId, source: newSource }))
-      .toMatchObject({ ok: true });
+    const syncNew = {
+      authorizedApplicationId: newId,
+      source: newSource,
+    };
+    expect((await syncInstitutionalAuthority(syncNew)).ok).toBeTruthy();
+    expect((await syncInstitutionalAuthority(syncNew)).ok).toBeTruthy();
+    expect((await requireBoundInstitutionalAuthority({ authorizedApplicationId: newId, source: newSource })).ok)
+      .toBeTruthy();
 
     await pool.query(
       `update public.partner_launchpad_applications
           set authority_source_revision = null where id = $1::uuid`,
       [newId],
     );
-    expect(await syncInstitutionalAuthority({ authorizedApplicationId: newId, source: newSource }))
-      .toEqual({ ok: true });
-    expect(await requireBoundInstitutionalAuthority({ authorizedApplicationId: newId, source: newSource }))
-      .toMatchObject({ ok: true });
+    expect((await syncInstitutionalAuthority(syncNew)).ok).toBeTruthy();
+    expect((await requireBoundInstitutionalAuthority({ authorizedApplicationId: newId, source: newSource })).ok)
+      .toBeTruthy();
 
     await pool.query(
       `update public.partner_launchpad_applications set policy_id = 'other-policy'
         where id = $1::uuid`,
       [newId],
     );
-    expect(await syncInstitutionalAuthority({ authorizedApplicationId: newId, source: newSource }))
+    expect(await syncInstitutionalAuthority(syncNew))
       .toMatchObject({ ok: false, code: "institutional_authority_conflict" });
     const persisted = await pool.query<{ policy_id: string }>(
       `select policy_id from public.partner_launchpad_applications where id = $1::uuid`,

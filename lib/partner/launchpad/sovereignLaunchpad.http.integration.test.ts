@@ -6,6 +6,7 @@ import pg from "pg";
 import { NextRequest } from "next/server";
 import { generateTestSigningKeyPair } from "@/lib/decisionReceipts/signing";
 import { resetAbraxasPgPoolForTests } from "@/lib/persistence/pgPool";
+import { resetSovereignStagingPgPoolForTests } from "@/lib/persistence/boundary/sovereignStagingPg";
 import { insertNativeAccount } from "@/lib/auth/nativeAccount/store";
 import { enrollSandboxForAccount } from "@/lib/auth/nativeAccount/sandboxEnroll";
 import { authenticatePartner } from "@/lib/partner/partnerAuth";
@@ -24,8 +25,11 @@ const testEnv: Record<string, string> =
         ABRAXAS_SOVEREIGN_INTEGRATION_TEST: "1",
         ABRAXAS_SOVEREIGN_SANDBOX_INTEGRATION: "1",
         ABRAXAS_SOVEREIGN_NATIVE_ACCOUNT: "1",
+        ABRAXAS_SOVEREIGN_ENV_CLASS: "institutional",
+        ABRAXAS_SOVEREIGN_DATABASE_ID: "abraxas_sovereign_ci_integration",
         ABRAXAS_PERSISTENCE_BACKEND: "postgres_direct",
         ABRAXAS_DATABASE_URL: databaseUrl,
+        ABRAXAS_PG_SSL: "disable",
         ABRAXAS_NATIVE_ACCOUNT_MEMORY: "0",
         ABRAXAS_NATIVE_ACCOUNT_AUTH_ENABLED: "1",
         ABRAXAS_ACCOUNT_SESSION_SECRET: "ci-sovereign-integration-session-secret-32",
@@ -57,6 +61,7 @@ describe.runIf(integrationEnabled && sandboxEnabled && Boolean(databaseUrl))(
       process.env.ABRAXAS_PUBLIC_KEY = JSON.stringify(signingKey.publicKeyJwk);
       process.env.ABRAXAS_SIGNING_KEY_ID = signingKey.signingKeyId;
       resetAbraxasPgPoolForTests();
+      resetSovereignStagingPgPoolForTests();
       admin = new pg.Client({ connectionString: databaseUrl });
       await admin.connect();
       await purgeSovereignLaunchpadPartnerData(

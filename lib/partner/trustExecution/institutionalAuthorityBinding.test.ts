@@ -24,6 +24,19 @@ function source(overrides: Partial<InstitutionalAuthorityRecord> = {}): Institut
 }
 
 describe("institutional authority binding", () => {
+  it("normalizes Launchpad updated_at to ISO for PostgreSQL timestamptz", () => {
+    const parsed = institutionalAuthorityFromLaunchpad({
+      id: source().applicationId,
+      partner_id: source().partnerId,
+      policy_id: source().policyId,
+      policy_version: 3,
+      status: "active",
+      updated_at: "Sat Dec 19 2026 17:49:36 GMT+0000 (Coordinated Universal Time)",
+      environment: "sandbox",
+    });
+    expect(parsed?.sourceRevision).toBe("2026-12-19T17:49:36.000Z");
+  });
+
   it("accepts one sandbox application and ignores every other environment", () => {
     expect(institutionalAuthorityFromLaunchpad({
       id: source().applicationId,
