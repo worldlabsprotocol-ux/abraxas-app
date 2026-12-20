@@ -20,10 +20,7 @@ import {
   sovereignRuntimeSchemaFingerprint,
 } from "./sovereignStagingConstants";
 import { buildSovereignDependencyAuditObserved } from "./sovereignDependencyAudit";
-import {
-  assessTrustExecutionStoreReadiness,
-  type TrustExecutionStoreReadiness,
-} from "@/lib/partner/trustExecution/trustExecutionStoreReadiness";
+import type { TrustExecutionStoreReadiness } from "@/lib/partner/trustExecution/trustExecutionStoreReadiness";
 
 export type SovereignHealthTier = "STAGING_READY" | "DEGRADED" | "UNCONFIGURED";
 
@@ -123,6 +120,9 @@ export async function buildSovereignHealthReport(
   }
 
   const providerAudit = await buildSovereignDependencyAuditObserved(env);
+  const { assessTrustExecutionStoreReadiness } = await import(
+    "@/lib/partner/trustExecution/trustExecutionStoreReadiness"
+  );
   const trustExecutionStore = await assessTrustExecutionStoreReadiness(env);
 
   if (
