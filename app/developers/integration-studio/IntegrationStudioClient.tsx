@@ -87,6 +87,7 @@ import {
   resolveStudioDefaultCallbackUrl,
 } from "@/lib/developers/studioDefaultCallbackUrl";
 import { launchpadErrorFromResponse } from "@/lib/partner/launchpad/publicErrorMessages";
+import { presentIntegrationTestFailure } from "@/lib/partner/launchpad/integrationTestFailure";
 import { IntegrationStudioStageFooter } from "@/components/developers/IntegrationStudioStageFooter";
 import { IntegrationStudioEmptyState } from "@/components/developers/IntegrationStudioEmptyState";
 import { useIntegrationStudioStageFromContext } from "@/lib/developers/integrationStudioStageContext";
@@ -666,6 +667,10 @@ export function IntegrationStudioClient({
       if (!res.ok) {
         if (data.error === "production_denied" || data.code === "production_denied") {
           setError("Production credentials are not self-service.");
+          return;
+        }
+        if (data.code?.startsWith("institutional_authority_")) {
+          setError(presentIntegrationTestFailure(res.status, data).detail);
           return;
         }
         if (data.code === "launchpad_console_session_unconfigured") {

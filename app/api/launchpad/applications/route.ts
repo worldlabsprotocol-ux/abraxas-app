@@ -11,6 +11,7 @@ import {
 } from "@/lib/partner/launchpad/apiHelpers";
 import { provisionLaunchpadSandbox } from "@/lib/partner/launchpad/provisionSandbox";
 import { bindSandboxInstitutionalAuthorityAfterProvision } from "@/lib/partner/trustExecution/bindSandboxInstitutionalAuthority";
+import { launchpadResponseForSandboxAuthorityBind } from "@/lib/partner/trustExecution/institutionalBindLaunchpadError";
 import { buildLaunchpadWorkspaceView } from "@/lib/partner/launchpad/workspaceView.server";
 import { LAUNCHPAD_PUBLIC_ERRORS } from "@/lib/partner/launchpad/publicErrors";
 import {
@@ -122,7 +123,7 @@ export async function POST(req: NextRequest) {
     logContext: "launchpad/provision",
   });
   if (!binding.ok) {
-    return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.not_configured, 503, binding.code);
+    return launchpadResponseForSandboxAuthorityBind(binding);
   }
 
   const { api_key: _omitKey, ...safeApplication } = result.result;
