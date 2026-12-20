@@ -17,9 +17,14 @@ describe("Vercel 8GB build memory guards", () => {
     const pkg = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as {
       scripts: Record<string, string>;
     };
-    expect(pkg.scripts["build:vercel"]).toContain("ABRAXAS_SKIP_IN_BUILD_VALIDATION=1");
-    expect(pkg.scripts["build:vercel"]).toContain("--no-lint");
-    expect(pkg.scripts["build:vercel"]).toContain("NODE_OPTIONS=--max-old-space-size=6144");
+    expect(pkg.scripts["build:vercel"]).toContain("vercel-next-build.sh");
+    const vercelBuildScript = readFileSync(
+      join(process.cwd(), "scripts/operations/vercel-next-build.sh"),
+      "utf8",
+    );
+    expect(vercelBuildScript).toContain("ABRAXAS_SKIP_IN_BUILD_VALIDATION=1");
+    expect(vercelBuildScript).toContain("--no-lint");
+    expect(vercelBuildScript).toContain("max-old-space-size=6144");
   });
 
   it("does not install unused wallet-adapter-wallets meta-package", () => {

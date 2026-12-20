@@ -20,6 +20,7 @@ import {
   sovereignRuntimeSchemaFingerprint,
 } from "./sovereignStagingConstants";
 import { buildSovereignDependencyAuditObserved } from "./sovereignDependencyAudit";
+import type { TrustExecutionStoreReadiness } from "@/lib/partner/trustExecution/trustExecutionStoreReadiness";
 
 export type SovereignHealthTier = "STAGING_READY" | "DEGRADED" | "UNCONFIGURED";
 
@@ -46,6 +47,7 @@ export type SovereignHealthReport = {
     category_d_in_core: string[];
     signing_public_fingerprint_sha256: string | null;
   };
+  trust_execution_store: TrustExecutionStoreReadiness;
 };
 
 function evidenceRootStatus(root: string | undefined): SovereignHealthReport["checks"]["evidence_root"] {
@@ -118,6 +120,18 @@ export async function buildSovereignHealthReport(
   }
 
   const providerAudit = await buildSovereignDependencyAuditObserved(env);
+  const { assessTrustExecutionStoreReadiness } = await import(
+    "@/lib/partner/trustExecution/trustExecutionStoreReadiness"
+  );
+  const trustExecutionStore = await assessTrustExecutionStoreReadiness(env);
+
+  if (
+    trustExecutionStore.scoped_challenge_store_ready
+    && tier === "UNCONFIGURED"
+    && checks.signing_key_configured
+  ) {
+    tier = "STAGING_READY";
+  }
 
   return {
     build: 558,
@@ -137,5 +151,6 @@ export async function buildSovereignHealthReport(
       signing_public_fingerprint_sha256:
         providerAudit.operational_readiness.signing_public_fingerprint_sha256,
     },
+    trust_execution_store: trustExecutionStore,
   };
 }

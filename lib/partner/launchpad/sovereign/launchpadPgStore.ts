@@ -216,7 +216,7 @@ export async function pgGetSignedReceiptForApplication(input: {
   }>(
     `select r.receipt_id, r.policy_id, r.policy_version, r.public_payload, r.signature, r.expires_at, r.revoked_at,
             v.scenario_id, v.status as request_status, v.idempotency_key
-       from public.partner_launchpad_signed_receipts r
+       from public.partner_launchpad_harness_receipts r
        left join public.partner_launchpad_verification_requests v on v.id = r.verification_request_id
       where r.receipt_id = $1 and r.application_id = $2::uuid and r.partner_id = $3
       limit 1`,

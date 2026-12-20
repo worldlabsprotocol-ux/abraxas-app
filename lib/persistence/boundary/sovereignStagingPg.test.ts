@@ -37,6 +37,15 @@ describe("sovereign trust execution PostgreSQL binding", () => {
     })).toBe("postgresql://disposable-only");
   });
 
+  it("resolves passport hybrid transactional PostgreSQL when sovereign class is unset", () => {
+    expect(resolveSovereignStagingDatabaseUrl({
+      ABRAXAS_PERSISTENCE_BACKEND: "supabase_postgrest",
+      NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
+      ABRAXAS_PASSPORT_TRANSACTION_PG: "1",
+      ABRAXAS_PASSPORT_DATABASE_URL: "postgresql://postgres:pw@db.example.supabase.co:5432/postgres",
+    })).toContain("db.example.supabase.co");
+  });
+
   it("does not reuse a pool after the approved binding changes", () => {
     const first = getSovereignStagingPgPool({
       ABRAXAS_SOVEREIGN_ENV_CLASS: "institutional",

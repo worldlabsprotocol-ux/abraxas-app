@@ -11,9 +11,15 @@ import {
 type SovereignHealthPayload = {
   tier?: string;
   checks?: { postgres?: string };
+  trust_execution_store?: { scoped_challenge_store_ready?: boolean; configured?: boolean };
 };
 
 function executionStoreDegraded(payload: SovereignHealthPayload): boolean {
+  const store = payload.trust_execution_store;
+  if (store) {
+    if (!store.configured) return !0;
+    return store.scoped_challenge_store_ready !== !0;
+  }
   if (payload.tier === "UNCONFIGURED") return !0;
   if (payload.checks?.postgres === "skipped") return !0;
   return !1;

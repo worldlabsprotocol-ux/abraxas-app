@@ -1,7 +1,7 @@
 // FILE: lib/partner/launchpad/runTestScenario.ts
 // Partner Launchpad test harness runner — real receipt trust evaluation.
 
-import { launchpadUsesSovereignPostgres } from "@/lib/partner/launchpad/launchpadPersistence";
+import { launchpadDurableExecutionStoreReady } from "@/lib/partner/launchpad/launchpadPersistence";
 import {
   getLaunchpadApplicationForPartner,
   validateLaunchpadHostedReturnUrl,
@@ -36,7 +36,7 @@ export async function runLaunchpadTestScenario(input: {
   if (!scenario) return { ok: false, code: "invalid_scenario" };
   // A durable receipt and its confirmation must resolve through the same
   // sovereign store. Do not issue a receipt on the legacy PostgREST path.
-  if (!launchpadUsesSovereignPostgres()) return { ok: false, code: "receipt_unavailable" };
+  if (!launchpadDurableExecutionStoreReady()) return { ok: false, code: "receipt_unavailable" };
 
   const app = await getLaunchpadApplicationForPartner(input.applicationId, input.partnerId);
   if (!app) return { ok: false, code: "not_found" };

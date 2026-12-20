@@ -11,6 +11,11 @@ import {
 } from "@/lib/sovereignRuntime/sovereignActivationPolicy";
 import { assertNotProductionSupabaseProject, type SovereignIsolationIssue } from "./isolationGuard";
 import { SOVEREIGN_STAGING_PG_URL_ENV } from "./config";
+import {
+  passportHybridPostgresConfigured,
+  resolveHybridPassportExplicitDatabaseUrl,
+  validatePassportHybridPostgresBinding,
+} from "@/lib/persistence/passportHybridPostgres";
 
 let stagingPool: Pool | null = null;
 let stagingPoolDatabaseUrl: string | null = null;
@@ -53,6 +58,10 @@ export function explainSovereignStagingPoolRefusal(
   databaseUrl: string,
   env: Record<string, string | undefined>,
 ): SovereignActivationIssue | SovereignIsolationIssue | null {
+  if (validatePassportHybridPostgresBinding(env).ok) {
+    const hybridUrl = resolveHybridPassportExplicitDatabaseUrl(env);
+    if (hybridUrl && hybridUrl === databaseUrl) return null;
+  }
   const blocked = assertNotProductionSupabaseProject(databaseUrl);
   if (blocked) return blocked;
   const envClass = parseSovereignEnvClass(env);
@@ -83,6 +92,9 @@ export function resolveSovereignStagingDatabaseUrl(
   }
   if (envClass === "disposable") {
     return env.ABRAXAS_DISPOSABLE_PG_TEST_URL?.trim() || null;
+  }
+  if (passportHybridPostgresConfigured(env)) {
+    return resolveHybridPassportExplicitDatabaseUrl(env);
   }
   return null;
 }

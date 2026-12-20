@@ -8,10 +8,11 @@ export const BUILD_WITH_ABRAXAS_SECTION_ID = "build-with-abraxas" as const;
 /** @deprecated Legacy hash — redirects to build-with-abraxas */
 export const LEGACY_START_SANDBOX_HASH = "start-sandbox" as const;
 
-export const EXPERIENCE_ABRAXAS_EYEBROW = "Experience Abraxas";
-export const EXPERIENCE_ABRAXAS_HEADLINE = "Don't just trust an action. Verify it.";
+export const EXPERIENCE_ABRAXAS_EYEBROW = "Abraxas";
+export const EXPERIENCE_ABRAXAS_MISSION = "Making digital trust independently verifiable.";
+export const EXPERIENCE_ABRAXAS_HEADLINE = "Don't just trust it. Verify it.";
 export const EXPERIENCE_ABRAXAS_LEAD =
-  "Know who signed it, what was permitted, and whether the evidence holds up—before you configure anything.";
+  "Know who authorized an action, what was allowed, and whether the evidence holds up. Without handing over control of your data.";
 export const EXPERIENCE_ABRAXAS_PROOF_QUESTIONS = [
   "What was verified?",
   "Why should I trust the result?",

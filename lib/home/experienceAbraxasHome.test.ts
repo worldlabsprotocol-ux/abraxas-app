@@ -24,7 +24,7 @@ describe("experience-first homepage", () => {
     const copy = readFileSync(resolve("lib/home/experienceAbraxasCopy.ts"), "utf8");
     expect(EXPERIENCE_ABRAXAS_SECTION_ID).toBe("experience-abraxas");
     expect(BUILD_WITH_ABRAXAS_SECTION_ID).toBe("build-with-abraxas");
-    expect(EXPERIENCE_ABRAXAS_HEADLINE).toMatch(/trust an action/i);
+    expect(EXPERIENCE_ABRAXAS_HEADLINE).toMatch(/Don't just trust it/i);
     expect(copy).toContain("Illustrative teaching evidence only");
   });
 

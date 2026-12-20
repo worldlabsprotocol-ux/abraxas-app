@@ -12,6 +12,10 @@ import {
   isNativeAccountDirectPostgresEnabled,
   resolveNativeAccountDirectPostgresUrl,
 } from "./nativeAccountPg";
+import {
+  passportHybridPostgresConfigured,
+  resolveHybridPassportExplicitDatabaseUrl,
+} from "./passportHybridPostgres";
 
 let cachedPool: Pool | null = null;
 
@@ -63,6 +67,10 @@ export function resetAbraxasPgPoolForTests(): void {
 function resolveAbraxasDirectPostgresUrl(
   env: Record<string, string | undefined> = process.env,
 ): string | null {
+  if (passportHybridPostgresConfigured(env)) {
+    const hybridUrl = resolveHybridPassportExplicitDatabaseUrl(env);
+    if (hybridUrl) return hybridUrl;
+  }
   return (
     resolvePassportDirectPostgresUrl(env)
     ?? (isNativeAccountDirectPostgresEnabled(env) ? resolveNativeAccountDirectPostgresUrl(env) : null)
@@ -72,7 +80,11 @@ function resolveAbraxasDirectPostgresUrl(
 export function isAbraxasDirectPostgresEnabled(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  return isPassportDirectPostgresEnabled(env) || isNativeAccountDirectPostgresEnabled(env);
+  return (
+    isPassportDirectPostgresEnabled(env)
+    || isNativeAccountDirectPostgresEnabled(env)
+    || passportHybridPostgresConfigured(env)
+  );
 }
 
 export function getAbraxasPgPool(

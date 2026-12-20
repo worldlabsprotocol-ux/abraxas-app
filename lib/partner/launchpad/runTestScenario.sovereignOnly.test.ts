@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/partner/launchpad/launchpadPersistence", () => ({
-  launchpadUsesSovereignPostgres: () => false,
+  launchpadDurableExecutionStoreReady: () => false,
 }));
 vi.mock("@/lib/partner/launchpad/resolveLaunchpadApplication.server", () => ({
   getLaunchpadApplicationForPartner: vi.fn(() => {
