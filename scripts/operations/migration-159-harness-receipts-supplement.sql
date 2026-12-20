@@ -1,3 +1,6 @@
+-- DEPRECATED — incomplete: harness only; fails when partner_launchpad_verification_requests is missing.
+-- Use instead: scripts/operations/migration-159-launchpad-harness-persistence-supplement.sql
+--
 -- P0 supplemental DDL only — run on the Passport hybrid / trust-execution PostgreSQL target
 -- after founder authorization, when health shows harness_receipt_table: false but other
 -- migration 159 probes pass. Idempotent; does not drop or rewrite existing objects.
