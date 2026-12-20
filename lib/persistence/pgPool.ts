@@ -12,8 +12,10 @@ import {
   isNativeAccountDirectPostgresEnabled,
   resolveNativeAccountDirectPostgresUrl,
 } from "./nativeAccountPg";
-import { passportHybridPostgresConfigured } from "./passportHybridPostgres";
-import { resolveTrustExecutionTransactionalPg } from "./trustExecutionTransactionalPg";
+import {
+  passportHybridPostgresConfigured,
+  resolveHybridPassportExplicitDatabaseUrl,
+} from "./passportHybridPostgres";
 
 let cachedPool: Pool | null = null;
 
@@ -65,12 +67,9 @@ export function resetAbraxasPgPoolForTests(): void {
 function resolveAbraxasDirectPostgresUrl(
   env: Record<string, string | undefined> = process.env,
 ): string | null {
-  const transactional = resolveTrustExecutionTransactionalPg(env);
-  if (
-    transactional
-    && (transactional.binding === "passport_hybrid" || transactional.binding === "passport_sovereign")
-  ) {
-    return transactional.databaseUrl;
+  if (passportHybridPostgresConfigured(env)) {
+    const hybridUrl = resolveHybridPassportExplicitDatabaseUrl(env);
+    if (hybridUrl) return hybridUrl;
   }
   return (
     resolvePassportDirectPostgresUrl(env)
