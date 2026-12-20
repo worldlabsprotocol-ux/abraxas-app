@@ -11,7 +11,7 @@ test.describe("Experience Abraxas first-user surface", () => {
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${base}/#experience-abraxas-verify`, { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("heading", { name: /Don't just trust an action/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Don't just trust it/i })).toBeVisible();
     await expect(page.getByText(/Illustrative teaching evidence only/i)).toBeVisible();
     await expect(page.getByRole("link", { name: "Verify proof" }).first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Check a token" }).first()).toBeVisible();

@@ -26,6 +26,14 @@
   letter-spacing: -0.03em;
 }
 
+.mission {
+  margin: 0;
+  color: var(--text-primary, #f4f4f5);
+  font-size: clamp(0.95rem, 2.2vw, 1.1rem);
+  line-height: 1.45;
+  font-weight: 500;
+}
+
 .lead {
   margin: 0;
   color: var(--text-secondary, #bcbcc2);

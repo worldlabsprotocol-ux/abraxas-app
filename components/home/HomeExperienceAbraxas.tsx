@@ -8,6 +8,7 @@ import {
   EXPERIENCE_ABRAXAS_EYEBROW,
   EXPERIENCE_ABRAXAS_HEADLINE,
   EXPERIENCE_ABRAXAS_LEAD,
+  EXPERIENCE_ABRAXAS_MISSION,
   EXPERIENCE_ABRAXAS_PROOF_QUESTIONS,
   EXPERIENCE_ABRAXAS_SECTION_ID,
   EXPERIENCE_ABRAXAS_VERIFY_ANCHOR,
@@ -36,6 +37,7 @@ export function HomeExperienceAbraxas() {
         <h2 id="experience-abraxas-heading" className={styles.title}>
           {EXPERIENCE_ABRAXAS_HEADLINE}
         </h2>
+        <p className={styles.mission}>{EXPERIENCE_ABRAXAS_MISSION}</p>
         <p className={styles.lead}>{EXPERIENCE_ABRAXAS_LEAD}</p>
         <ul className={styles.proofQuestions} aria-label="What verification answers">
           {EXPERIENCE_ABRAXAS_PROOF_QUESTIONS.map((q) => (

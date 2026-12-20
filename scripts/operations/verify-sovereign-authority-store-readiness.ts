@@ -13,6 +13,8 @@ import {
   querySovereignStagingPg,
   resolveSovereignStagingDatabaseUrl,
 } from "@/lib/persistence/boundary/sovereignStagingPg.runtime";
+import { assessTrustExecutionStoreReadiness } from "@/lib/partner/trustExecution/trustExecutionStoreReadiness";
+import { resolveTrustExecutionTransactionalPg } from "@/lib/persistence/trustExecutionTransactionalPg";
 import { validateSovereignDatabaseIdentity } from "@/lib/sovereignRuntime/sovereignActivationPolicy";
 
 const env = process.env;
@@ -51,8 +53,33 @@ const report = {
 };
 
 async function main() {
+  const transactional = resolveTrustExecutionTransactionalPg(env);
+  if (transactional) {
+    report.detail.push(`Transactional binding: ${transactional.binding}`);
+  }
+
+  const storeReadiness = await assessTrustExecutionStoreReadiness(env);
+  if (!storeReadiness.scoped_challenge_store_ready) {
+    report.detail.push(...storeReadiness.detail);
+  }
+
+  if (!stagingUrl && transactional?.binding === "passport_hybrid") {
+    report.pool_available = Boolean(getSovereignStagingPgPool(env));
+    report.institutional_bind_ready = storeReadiness.scoped_challenge_store_ready;
+    console.log(
+      JSON.stringify(
+        { ...report, trust_execution_store: storeReadiness },
+        null,
+        2,
+      ),
+    );
+    process.exit(report.institutional_bind_ready ? 0 : 2);
+  }
+
   if (!stagingUrl) {
-    report.detail.push("Set ABRAXAS_DATABASE_URL for institutional sovereign staging.");
+    report.detail.push(
+      "Set ABRAXAS_DATABASE_URL for institutional sovereign staging, or enable validated Passport hybrid (ABRAXAS_PASSPORT_TRANSACTION_PG + ABRAXAS_PASSPORT_DATABASE_URL).",
+    );
     console.log(JSON.stringify(report, null, 2));
     process.exit(2);
   }
