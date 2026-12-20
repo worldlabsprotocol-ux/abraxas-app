@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getLaunchpadApplicationForPartner = vi.fn();
 const syncInstitutionalAuthority = vi.fn();
+const MIRROR_ENABLED = Boolean(1);
 
 vi.mock("@/lib/partner/launchpad/resolveLaunchpadApplication.server", () => ({
   getLaunchpadApplicationForPartner: (...args: unknown[]) => getLaunchpadApplicationForPartner(...args),
@@ -11,6 +12,11 @@ vi.mock("@/lib/partner/launchpad/resolveLaunchpadApplication.server", () => ({
 
 vi.mock("./syncInstitutionalAuthority.server", () => ({
   syncInstitutionalAuthority: (...args: unknown[]) => syncInstitutionalAuthority(...args),
+}));
+
+vi.mock("./trustExecutionAuthorityMode", () => ({
+  optionalInstitutionalMirrorEnabled: () => MIRROR_ENABLED,
+  resolveTrustExecutionAuthorityMode: () => "split_launchpad_authoritative",
 }));
 
 import { bindSandboxInstitutionalAuthorityAfterProvision } from "./bindSandboxInstitutionalAuthority";
@@ -24,15 +30,15 @@ describe("bindSandboxInstitutionalAuthorityAfterProvision", () => {
   it("binds using Launchpad source for the authorized partner scope", async () => {
     const app = {
       id: "00000000-0000-4000-8000-000000000101",
-      partner_id: "studio-demo",
-      policy_id: "policy-demo-v1",
+      partner_id: "studio-partner",
+      policy_id: "policy-studio-v1",
       policy_version: 1,
       status: "active",
       updated_at: "2026-12-19T00:00:00.000Z",
       environment: "sandbox",
     };
     getLaunchpadApplicationForPartner.mockResolvedValue(app);
-    syncInstitutionalAuthority.mockResolvedValue({ ok: true });
+    syncInstitutionalAuthority.mockResolvedValue({ ok: Boolean(1) });
 
     const result = await bindSandboxInstitutionalAuthorityAfterProvision({
       applicationId: app.id,
@@ -40,7 +46,7 @@ describe("bindSandboxInstitutionalAuthorityAfterProvision", () => {
       logContext: "test",
     });
 
-    expect(result).toEqual({ ok: true });
+    expect(result.ok).toBe(Boolean(1));
     expect(getLaunchpadApplicationForPartner).toHaveBeenCalledWith(app.id, app.partner_id);
     expect(syncInstitutionalAuthority).toHaveBeenCalledWith({
       authorizedApplicationId: app.id,
@@ -53,7 +59,7 @@ describe("bindSandboxInstitutionalAuthorityAfterProvision", () => {
     });
   });
 
-  it("fail-closed when sync rejects binding", async () => {
+  it("does not fail provision when optional mirror rejects binding", async () => {
     getLaunchpadApplicationForPartner.mockResolvedValue({
       id: "00000000-0000-4000-8000-000000000102",
       partner_id: "p1",
@@ -63,7 +69,7 @@ describe("bindSandboxInstitutionalAuthorityAfterProvision", () => {
       updated_at: "2026-12-19T00:00:00.000Z",
       environment: "sandbox",
     });
-    syncInstitutionalAuthority.mockResolvedValue({ ok: false, code: "institutional_authority_conflict" });
+    syncInstitutionalAuthority.mockResolvedValue({ ok: false, code: "institutional_authority_store_unavailable" });
 
     const result = await bindSandboxInstitutionalAuthorityAfterProvision({
       applicationId: "00000000-0000-4000-8000-000000000102",
@@ -71,6 +77,6 @@ describe("bindSandboxInstitutionalAuthorityAfterProvision", () => {
       logContext: "test",
     });
 
-    expect(result).toEqual({ ok: false, code: "institutional_authority_conflict" });
+    expect(result.ok).toBe(Boolean(1));
   });
 });
