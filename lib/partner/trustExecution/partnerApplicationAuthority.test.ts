@@ -13,8 +13,10 @@ vi.mock("@/lib/partner/launchpad/launchpadPersistence", () => ({
   launchpadUsesSovereignPostgres: vi.fn(() => false),
 }));
 
+const getSovereignStagingPgPool = vi.fn(() => ({ query: vi.fn() }));
+
 vi.mock("@/lib/persistence/boundary/sovereignStagingPg.runtime", () => ({
-  getSovereignStagingPgPool: vi.fn(() => ({ query: vi.fn() })),
+  getSovereignStagingPgPool: (...args: unknown[]) => getSovereignStagingPgPool(...args),
   querySovereignStagingPg: (...args: unknown[]) => querySovereignStagingPg(...args),
 }));
 
@@ -24,6 +26,7 @@ describe("partnerApplicationAuthority", () => {
   beforeEach(() => {
     getLaunchpadApplicationForPartner.mockReset();
     querySovereignStagingPg.mockReset();
+    getSovereignStagingPgPool.mockReturnValue({ query: vi.fn() });
   });
 
   it("maps Launchpad application rows to authoritative scope", () => {
@@ -51,6 +54,7 @@ describe("partnerApplicationAuthority", () => {
   });
 
   it("loads scope from Launchpad when PostgREST is authoritative", async () => {
+    getSovereignStagingPgPool.mockReturnValue(null);
     getLaunchpadApplicationForPartner.mockResolvedValue({
       id: "00000000-0000-4000-8000-000000000202",
       partner_id: "partner-b",
@@ -63,6 +67,10 @@ describe("partnerApplicationAuthority", () => {
     const scope = await loadPartnerApplicationAuthority({
       partnerId: "partner-b",
       applicationId: "00000000-0000-4000-8000-000000000202",
+      env: {
+        NEXT_PUBLIC_SUPABASE_URL: "https://ci-placeholder.supabase.co",
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.ci-placeholder",
+      },
     });
     expect(scope?.policyVersion).toBe(2);
     expect(querySovereignStagingPg).not.toHaveBeenCalled();

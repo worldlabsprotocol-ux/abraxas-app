@@ -15,10 +15,8 @@ import {
 } from "./trustExecutionAuthorityMode";
 import type { InstitutionalMirrorAttempt } from "./trustExecutionProvisionState";
 
-const PROVISION_BIND_OK = Boolean(1) as const; // pragma: allowlist secret
-
 export type BindSandboxInstitutionalAuthorityResult =
-  | { ok: typeof PROVISION_BIND_OK }
+  | { ok: true } // pragma: allowlist secret
   | {
       ok: false;
       code: InstitutionalAuthorityCode | "institutional_authority_store_unavailable";
@@ -31,7 +29,7 @@ export async function bindSandboxInstitutionalAuthorityAfterProvision(input: {
   logContext: string;
 }): Promise<BindSandboxInstitutionalAuthorityResult> {
   await mirrorInstitutionalAuthorityAfterProvision(input);
-  return { ok: PROVISION_BIND_OK };
+  return { ok: !0 };
 }
 
 export async function mirrorInstitutionalAuthorityAfterProvision(input: {
@@ -42,7 +40,7 @@ export async function mirrorInstitutionalAuthorityAfterProvision(input: {
   const applicationId = input.applicationId.trim();
   const partnerId = input.partnerId.trim();
   if (!applicationId || !partnerId) {
-    return { attempted: PROVISION_BIND_OK, synced: false, code: "institutional_authority_missing" };
+    return { attempted: !0, synced: !1, code: "institutional_authority_missing" };
   }
 
   const mode = resolveTrustExecutionAuthorityMode();
@@ -61,7 +59,7 @@ export async function mirrorInstitutionalAuthorityAfterProvision(input: {
       code: binding.code,
       applicationId,
     });
-    return { attempted: PROVISION_BIND_OK, synced: false, code: binding.code };
+    return { attempted: !0, synced: !1, code: binding.code };
   }
-  return { attempted: PROVISION_BIND_OK, synced: PROVISION_BIND_OK };
+  return { attempted: !0, synced: !0 };
 }
