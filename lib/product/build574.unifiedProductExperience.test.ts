@@ -24,8 +24,8 @@ const HOLDER_JOURNEY_FILES = [
 
 describe("Build #574 unified Passport product experience", () => {
   it("routes homepage primary CTA to Experience Abraxas and keeps Passport in public nav", () => {
-    expect(CINEMATIC_HOME_CTA_PRIMARY).toMatch(/Experience Abraxas/i);
-    expect(CINEMATIC_HOME_CTA_PRIMARY_HREF).toBe("#experience-abraxas");
+    expect(CINEMATIC_HOME_CTA_PRIMARY).toMatch(/Verify proof/i);
+    expect(CINEMATIC_HOME_CTA_PRIMARY_HREF).toBe("#experience-abraxas-verify");
     expect(PUBLIC_NAV_LINKS.map((link) => link.label)).toContain("Passport");
     expect(PUBLIC_NAV_LINKS.some((link) => link.href === "/passport")).toBe(true);
   });

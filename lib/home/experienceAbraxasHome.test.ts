@@ -21,9 +21,11 @@ describe("experience-first homepage", () => {
   });
 
   it("uses verification-first section ids and copy", () => {
+    const copy = readFileSync(resolve("lib/home/experienceAbraxasCopy.ts"), "utf8");
     expect(EXPERIENCE_ABRAXAS_SECTION_ID).toBe("experience-abraxas");
     expect(BUILD_WITH_ABRAXAS_SECTION_ID).toBe("build-with-abraxas");
-    expect(EXPERIENCE_ABRAXAS_HEADLINE).toMatch(/verify/i);
+    expect(EXPERIENCE_ABRAXAS_HEADLINE).toMatch(/trust an action/i);
+    expect(copy).toContain("Illustrative teaching evidence only");
   });
 
   it("embeds the portable verifier on the homepage", () => {

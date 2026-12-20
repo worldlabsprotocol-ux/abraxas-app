@@ -15,7 +15,7 @@ export function resolvePublicNavPrimaryAction(input: {
   pathname: string;
 }): PublicNavPrimaryAction {
   const onHome = input.pathname === "/";
-  const startHref = onHome ? "#experience-abraxas" : PUBLIC_NAV_START_BUILDING.href;
+  const startHref = onHome ? "#experience-abraxas-verify" : PUBLIC_NAV_START_BUILDING.href;
 
   if (input.developerSessionAuthenticated) {
     return {
@@ -28,6 +28,6 @@ export function resolvePublicNavPrimaryAction(input: {
   return {
     label: PUBLIC_NAV_START_BUILDING.label,
     href: startHref,
-    ariaLabel: "Experience Abraxas — verify evidence without setup",
+    ariaLabel: "Verify proof — teaching receipt walkthrough without setup",
   };
 }

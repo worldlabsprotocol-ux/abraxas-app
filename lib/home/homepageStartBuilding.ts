@@ -1,33 +1,18 @@
 // FILE: lib/home/homepageStartBuilding.ts
-// Start building — open inline workspace with sensible defaults (no mandatory discovery gate).
+// Start building — focus builder workspace without implying a policy choice.
 
-import {
-  isHomeBuilderDiscoveryComplete,
-  writeHomeBuilderDiscoveryIntent,
-  type HomeBuilderPlatformId,
-} from "@/lib/home/homeBuilderDiscovery";
-import type { PolicyPackId } from "@/lib/partner/launchpad/policyPacks";
 import { dispatchHomepageWorkspaceFocus, focusHomepageBuilderWorkspace } from "@/lib/home/homepageWorkspaceFocus";
 import {
   BUILD_WITH_ABRAXAS_SECTION_ID,
   LEGACY_START_SANDBOX_HASH,
 } from "@/lib/home/experienceAbraxasCopy";
 
-const DEFAULT_START_PLATFORM: HomeBuilderPlatformId = "exploring";
-const DEFAULT_START_POLICY_PACK: PolicyPackId = "age_21_retail";
-
-/** Seed a beginner-safe policy choice so the workspace can render without a multi-step quiz. */
+/** No automatic policy pack — users choose a goal in optional discovery. */
 export function primeHomepageBuilderEntryIfNeeded(): boolean {
-  if (typeof window === "undefined") return false;
-  if (isHomeBuilderDiscoveryComplete()) return false;
-  writeHomeBuilderDiscoveryIntent({
-    platform: DEFAULT_START_PLATFORM,
-    policyPackId: DEFAULT_START_POLICY_PACK,
-  });
-  return true;
+  return false;
 }
 
-/** Header/hero Start building — same page, authorized flow visible immediately. */
+/** Header/hero builder entry — same page, workspace visible when user opts in. */
 export function activateHomepageStartBuilding(): void {
   if (typeof window === "undefined") return;
   const onHome = window.location.pathname === "/" || window.location.pathname === "";

@@ -10,10 +10,11 @@ test.describe("Experience Abraxas first-user surface", () => {
     if (!base) test.skip(!0, "BLOCKED: set LAUNCHPAD_STAGING_URL");
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(`${base}/#experience-abraxas`, { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("heading", { name: /See what you can verify/i })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Open Token Check" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Open Verifier" })).toBeVisible();
+    await page.goto(`${base}/#experience-abraxas-verify`, { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: /Don't just trust an action/i })).toBeVisible();
+    await expect(page.getByText(/Illustrative teaching evidence only/i)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Verify proof" }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Check a token" }).first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Open Builder" })).toBeVisible();
     await page.screenshot({ path: `${ARTIFACT_DIR}-desktop.png`, fullPage: !0 });
 
@@ -27,7 +28,7 @@ test.describe("Experience Abraxas first-user surface", () => {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${base}/#experience-abraxas`, { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("Check a token")).toBeVisible();
+    await expect(page.getByText("Verify proof").first()).toBeVisible();
     await page.screenshot({ path: `${ARTIFACT_DIR}-mobile.png`, fullPage: !0 });
   });
 });

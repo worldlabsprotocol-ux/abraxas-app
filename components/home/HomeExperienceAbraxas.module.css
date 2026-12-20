@@ -33,6 +33,57 @@
   line-height: 1.55;
 }
 
+.proofQuestions {
+  margin: 0.65rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  color: var(--text-muted, #8e8e93);
+  font-size: 0.78rem;
+}
+
+.heroActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+}
+
+.primaryCta {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.65rem 1.35rem;
+  border-radius: 99px;
+  background: var(--text-primary, #fff);
+  color: #0b1020;
+  font-weight: 750;
+  font-size: 0.92rem;
+  text-decoration: none;
+}
+
+.secondaryCta {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.5rem 1rem;
+  color: var(--accent, #c6b4ff);
+  font-weight: 650;
+  font-size: 0.84rem;
+  text-decoration: none;
+}
+
+.secondaryCta:hover {
+  text-decoration: underline;
+}
+
+.bundleDownload {
+  color: var(--accent, #c6b4ff);
+  font-weight: 650;
+}
+
 .cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -110,6 +161,29 @@
 .cardLink:focus-visible {
   outline: 2px solid #c6b4ff;
   outline-offset: 3px;
+}
+
+.cardPrimary {
+  border-color: rgba(198, 180, 255, 0.45);
+}
+
+.cardSecondary {
+  opacity: 0.95;
+}
+
+.cardLinkPrimary {
+  justify-self: start;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.5rem 0.95rem;
+  border-radius: 99px;
+  border: 1px solid rgba(198, 180, 255, 0.55);
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-primary, #fff);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 650;
 }
 
 .verifyPanel {

@@ -72,8 +72,8 @@ export const CINEMATIC_HOME_LEAD = INSTITUTIONAL_TRUST_LEAD;
 export const CINEMATIC_HOME_PRIVACY_SUPPORT =
   "Prove only what a service needs. Holders keep documents private while partners receive a current, policy specific result.";
 
-export const CINEMATIC_HOME_CTA_PRIMARY = "Experience Abraxas";
-export const CINEMATIC_HOME_CTA_PRIMARY_HREF = "#experience-abraxas";
+export const CINEMATIC_HOME_CTA_PRIMARY = "Verify proof";
+export const CINEMATIC_HOME_CTA_PRIMARY_HREF = "#experience-abraxas-verify";
 
 /** @deprecated Removed from hero — protocol section follows immediately below. */
 export const CINEMATIC_HOME_CTA_SECONDARY = "See how it works";

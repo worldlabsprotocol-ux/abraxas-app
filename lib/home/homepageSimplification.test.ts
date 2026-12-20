@@ -22,8 +22,8 @@ describe("homepage simplification (#homepage-refinement)", () => {
     const hero = read("components/home/premium/PremiumHomeHero.tsx");
     expect(hero).toContain("CINEMATIC_HOME_CTA_PRIMARY");
     expect(hero).not.toContain("CINEMATIC_HOME_CTA_SECONDARY");
-    expect(CINEMATIC_HOME_CTA_PRIMARY).toBe("Experience Abraxas");
-    expect(CINEMATIC_HOME_CTA_PRIMARY_HREF).toBe("#experience-abraxas");
+    expect(CINEMATIC_HOME_CTA_PRIMARY).toBe("Verify proof");
+    expect(CINEMATIC_HOME_CTA_PRIMARY_HREF).toBe("#experience-abraxas-verify");
   });
 
   it("uses one supporting hero line aligned with protocol lead", () => {

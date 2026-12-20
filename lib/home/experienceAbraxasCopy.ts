@@ -2,48 +2,67 @@
 // Verification-first first-user discovery (no wallet or sandbox required).
 
 export const EXPERIENCE_ABRAXAS_SECTION_ID = "experience-abraxas" as const;
+export const EXPERIENCE_ABRAXAS_VERIFY_ANCHOR = "experience-abraxas-verify" as const;
 export const BUILD_WITH_ABRAXAS_SECTION_ID = "build-with-abraxas" as const;
 
 /** @deprecated Legacy hash — redirects to build-with-abraxas */
 export const LEGACY_START_SANDBOX_HASH = "start-sandbox" as const;
 
 export const EXPERIENCE_ABRAXAS_EYEBROW = "Experience Abraxas";
-export const EXPERIENCE_ABRAXAS_HEADLINE = "See what you can verify";
+export const EXPERIENCE_ABRAXAS_HEADLINE = "Don't just trust an action. Verify it.";
 export const EXPERIENCE_ABRAXAS_LEAD =
-  "Explore real evidence and learn how independent verification works. No wallet or setup required.";
+  "Know who signed it, what was permitted, and whether the evidence holds up—before you configure anything.";
+export const EXPERIENCE_ABRAXAS_PROOF_QUESTIONS = [
+  "What was verified?",
+  "Why should I trust the result?",
+  "Can I verify it myself?",
+] as const;
 
+export const EXPERIENCE_PRIMARY_VERIFY_CTA = "Verify proof";
+export const EXPERIENCE_SECONDARY_TOKEN_CTA = "Check a token";
+
+export const SYNTHETIC_TEACHING_BANNER_TITLE = "Illustrative teaching evidence only";
+export const SYNTHETIC_TEACHING_BANNER_BODY =
+  "This walkthrough uses committed sandbox fixtures to show how independent verification works. It is not a production-issued receipt, not a presently permitted production action, and not evidence of a real user journey. Download the portable bundle and verify it with @abraxas/independent-verifier without Abraxas login or hosted trust roots.";
+
+export const SYNTHETIC_BUNDLE_DOWNLOAD_PATH = "/api/developers/verification-first/synthetic-bundle";
+
+/** Primary first, token secondary, build after value is understood. */
 export const EXPERIENCE_ABRAXAS_ACTIONS = [
   {
-    id: "token_check",
+    id: "verify_receipt",
     step: "1",
+    emphasis: "primary" as const,
+    title: "Verify proof",
+    status: "Teaching fixtures",
+    body: "Inspect a portable teaching bundle and see the cryptographic phases an independent verifier runs—clearly separated from production issuance.",
+    href: `#${EXPERIENCE_ABRAXAS_VERIFY_ANCHOR}`,
+    cta: EXPERIENCE_PRIMARY_VERIFY_CTA,
+  },
+  {
+    id: "token_check",
+    step: "2",
+    emphasis: "secondary" as const,
     title: "Check a token",
-    status: "Already live",
-    body: "Inspect Solana token evidence using the existing public Token Check.",
+    status: "Live observation",
+    body: "Inspect Solana token evidence with the public Token Check (permissionless; separate from receipt verification).",
     href: "/token-trust-check",
     cta: "Open Token Check",
   },
   {
-    id: "verify_receipt",
-    step: "2",
-    title: "Verify a receipt",
-    status: "Teaching bundle",
-    body: "Inspect an authentic portable evidence bundle and see what an independent verifier can establish.",
-    href: `#${EXPERIENCE_ABRAXAS_SECTION_ID}-verify`,
-    cta: "Open Verifier",
-  },
-  {
     id: "build",
     step: "3",
+    emphasis: "tertiary" as const,
     title: "Build with Abraxas",
-    status: "When you're ready",
-    body: "Create an integration when you need to authorize and execute actions in your application.",
+    status: "Optional",
+    body: "Create an integration when you need signed action gates and execution—after you understand what verification establishes.",
     href: `#${BUILD_WITH_ABRAXAS_SECTION_ID}`,
     cta: "Open Builder",
   },
 ] as const;
 
-export const EXPERIENCE_VERIFY_SUMMARY_HEADING = "What independent verification establishes";
+export const EXPERIENCE_VERIFY_SUMMARY_HEADING = "Inspect the proof, not just the checkmark";
 
-export const TRUST_EXECUTION_DEGRADED_HEADLINE = "Stateful sandbox execution is temporarily unavailable";
+export const TRUST_EXECUTION_DEGRADED_HEADLINE = "Stateful sandbox execution is unavailable";
 export const TRUST_EXECUTION_DEGRADED_DETAIL =
-  "Creating a workspace may still work, but one-time authorization tests and wallet-control execution need a healthy Production trust-execution store. Independent verification above does not depend on that store.";
+  "One-time consent tests and wallet-control execution need a healthy Production trust-execution store. Verification above does not use that store. Do not start here for execution until this banner clears.";

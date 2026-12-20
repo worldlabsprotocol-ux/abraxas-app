@@ -31,8 +31,8 @@ describe("homepage alignment (#550–#565)", () => {
     expect(hero).toContain("CINEMATIC_HOME_CTA_PRIMARY_HREF");
     expect(hero).not.toContain("CINEMATIC_HOME_CTA_SECONDARY");
     const copy = read("lib/home/cinematicHomeCopy.ts");
-    expect(copy).toContain('CINEMATIC_HOME_CTA_PRIMARY = "Experience Abraxas"');
-    expect(copy).toContain('CINEMATIC_HOME_CTA_PRIMARY_HREF = "#experience-abraxas"');
+    expect(copy).toContain('CINEMATIC_HOME_CTA_PRIMARY = "Verify proof"');
+    expect(copy).toContain("#experience-abraxas-verify");
     expect(copy).not.toMatch(/full decentral/i);
     expect(copy).not.toMatch(/universal institutional acceptance/i);
   });

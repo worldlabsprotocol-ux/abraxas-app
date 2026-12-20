@@ -6,7 +6,7 @@ export const HOMEPAGE_BUILDER_EYEBROW = "Build with Abraxas";
 export const HOMEPAGE_BUILDER_TAGLINE = "Make every action verifiable.";
 
 export const HOMEPAGE_BUILDER_LEAD =
-  "Give your application a way to prove who authorized an action, what was permitted, and whether the evidence is still valid. Wallet Control and other advanced execution packs live here — after you have verified how evidence works above.";
+  "Give your application a way to prove who authorized an action, what was permitted, and whether the evidence is still valid. Choose a policy when you are ready—Wallet Control and other advanced packs stay optional.";
 
 export const HOMEPAGE_BUILDER_STEPS = [
   {

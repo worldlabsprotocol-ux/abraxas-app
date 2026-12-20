@@ -69,8 +69,8 @@ export function publicNavMenusForPath(pathname: string | null): readonly PublicN
 }
 
 export const PUBLIC_NAV_START_BUILDING = {
-  href: "/#experience-abraxas",
-  label: "Experience Abraxas",
+  href: "/#experience-abraxas-verify",
+  label: "Verify proof",
 } as const;
 
 export const PUBLIC_NAV_PRIMARY_CTA = { href: "/passport", label: "Launch App" } as const;

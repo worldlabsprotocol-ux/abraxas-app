@@ -26,7 +26,7 @@ describe("homepage introduction", () => {
 
   it("keeps one primary Experience Abraxas link and leaves education optional", async () => {
     render(<PremiumHomeHeroCarousel />);
-    expect(screen.getByRole("link", { name: "Experience Abraxas" })).toHaveAttribute("href", "#experience-abraxas");
+    expect(screen.getByRole("link", { name: "Verify proof" })).toHaveAttribute("href", "#experience-abraxas-verify");
     expect(screen.queryByRole("button", { name: /Next|Previous|Pause presentation/i })).not.toBeInTheDocument();
     const disclosure = screen.getByText("Explore how Abraxas works").closest("details");
     expect(disclosure).not.toHaveAttribute("open");
