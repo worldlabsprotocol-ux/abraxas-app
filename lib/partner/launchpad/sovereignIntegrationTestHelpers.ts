@@ -12,6 +12,9 @@ export async function purgeSovereignLaunchpadPartnerData(
 ): Promise<void> {
   await admin.query(
     "delete from public.partner_launchpad_harness_receipts where partner_id = $1",
+    [partnerId],
+  );
+  await admin.query(
     "delete from public.partner_launchpad_signed_receipts where partner_id = $1",
     [partnerId],
   );
