@@ -213,14 +213,14 @@ export function HomeWorkspacePrimaryCta({ className }: { className?: string }) {
 
   if (mode === "has_workspace") {
     return (
-      <Link className={primaryClass} href="#start-sandbox" onClick={onStartBuilding}>
+      <Link className={primaryClass} href="#build-with-abraxas" onClick={onStartBuilding}>
         {HOMEPAGE_CTA_OPEN_WORKSPACE}
       </Link>
     );
   }
 
   return (
-    <Link className={primaryClass} href="#start-sandbox" onClick={onStartBuilding}>
+    <Link className={primaryClass} href="#build-with-abraxas" onClick={onStartBuilding}>
       {mode === "ephemeral_sandbox_ready" ? HOMEPAGE_CTA_START_BUILDING : HOMEPAGE_CTA_START_BUILDING}
     </Link>
   );

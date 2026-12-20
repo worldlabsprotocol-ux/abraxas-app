@@ -1,0 +1,130 @@
+.section {
+  margin-block: clamp(1.25rem, 4vw, 2.5rem);
+  display: grid;
+  gap: clamp(1.25rem, 3vw, 2rem);
+}
+
+.header {
+  display: grid;
+  gap: 0.55rem;
+  max-width: 42rem;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--accent, #c6b4ff);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(1.65rem, 4vw, 2.35rem);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+
+.lead {
+  margin: 0;
+  color: var(--text-secondary, #bcbcc2);
+  font-size: clamp(0.92rem, 2vw, 1.05rem);
+  line-height: 1.55;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(0.75rem, 2vw, 1rem);
+}
+
+.card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 0.65rem;
+  padding: 1rem 1.05rem;
+  border-radius: 14px;
+  border: 1px solid var(--border, #363639);
+  background: var(--surface-raised, #202024);
+  min-height: 100%;
+}
+
+.cardStep {
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted, #8e8e93);
+}
+
+.cardTitleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 750;
+}
+
+.cardStatus {
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid rgba(198, 180, 255, 0.35);
+  color: var(--accent, #c6b4ff);
+}
+
+.cardBody {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--text-secondary, #bcbcc2);
+}
+
+.cardLink {
+  justify-self: start;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.5rem 0.95rem;
+  border-radius: 99px;
+  border: 1px solid #656468;
+  color: var(--text-primary, #fff);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.cardLink:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.cardLink:focus-visible {
+  outline: 2px solid #c6b4ff;
+  outline-offset: 3px;
+}
+
+.verifyPanel {
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--border, #363639);
+}
+
+.verifyHeading {
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .cards {
+    grid-template-columns: 1fr;
+  }
+}

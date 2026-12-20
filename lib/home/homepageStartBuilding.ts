@@ -8,9 +8,13 @@ import {
 } from "@/lib/home/homeBuilderDiscovery";
 import type { PolicyPackId } from "@/lib/partner/launchpad/policyPacks";
 import { dispatchHomepageWorkspaceFocus, focusHomepageBuilderWorkspace } from "@/lib/home/homepageWorkspaceFocus";
+import {
+  BUILD_WITH_ABRAXAS_SECTION_ID,
+  LEGACY_START_SANDBOX_HASH,
+} from "@/lib/home/experienceAbraxasCopy";
 
 const DEFAULT_START_PLATFORM: HomeBuilderPlatformId = "exploring";
-const DEFAULT_START_POLICY_PACK: PolicyPackId = "wallet_control";
+const DEFAULT_START_POLICY_PACK: PolicyPackId = "age_21_retail";
 
 /** Seed a beginner-safe policy choice so the workspace can render without a multi-step quiz. */
 export function primeHomepageBuilderEntryIfNeeded(): boolean {
@@ -32,8 +36,8 @@ export function activateHomepageStartBuilding(): void {
   primeHomepageBuilderEntryIfNeeded();
 
   const hash = window.location.hash.replace(/^#/, "");
-  if (hash !== "start-sandbox") {
-    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#start-sandbox`);
+  if (hash !== BUILD_WITH_ABRAXAS_SECTION_ID && hash !== LEGACY_START_SANDBOX_HASH) {
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${BUILD_WITH_ABRAXAS_SECTION_ID}`);
   }
 
   dispatchHomepageWorkspaceFocus();
@@ -42,5 +46,6 @@ export function activateHomepageStartBuilding(): void {
 
 export function isHomepageStartBuildingHash(): boolean {
   if (typeof window === "undefined") return false;
-  return window.location.hash.replace(/^#/, "") === "start-sandbox";
+  const hash = window.location.hash.replace(/^#/, "");
+  return hash === BUILD_WITH_ABRAXAS_SECTION_ID || hash === LEGACY_START_SANDBOX_HASH;
 }

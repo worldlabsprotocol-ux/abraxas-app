@@ -14,11 +14,11 @@ describe("homepageStartBuilding", () => {
     window.localStorage.clear();
   });
 
-  it("seeds exploring + wallet_control when discovery is empty", () => {
+  it("seeds exploring + age_21_retail when discovery is empty", () => {
     expect(primeHomepageBuilderEntryIfNeeded()).toBe(true);
     const intent = readHomeBuilderDiscoveryIntent();
     expect(intent?.platform).toBe("exploring");
-    expect(intent?.policyPackId).toBe("wallet_control");
+    expect(intent?.policyPackId).toBe("age_21_retail");
   });
 
   it("does not overwrite an existing discovery intent", () => {

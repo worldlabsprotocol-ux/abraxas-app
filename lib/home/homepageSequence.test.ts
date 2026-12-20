@@ -11,23 +11,24 @@ function read(rel: string): string {
 }
 
 describe("homepage journey sequence", () => {
-  it("places the sandbox entry directly after the hero and before the protocol signal", () => {
+  it("places verification-first entry after the hero and before the protocol signal", () => {
     const shell = read("components/redesign/RedesignHome.tsx");
     const body = shell.slice(shell.indexOf("function HomeContent"));
     const heroIdx = body.indexOf("{hero}");
+    const experienceIdx = body.indexOf("<HomeExperienceAbraxas");
     const unifiedIdx = body.indexOf("<HomeUnifiedProductEntry");
     const marqueeIdx = body.indexOf("<HomeProtocolSignalMarquee");
     expect(heroIdx).toBeGreaterThan(-1);
-    expect(unifiedIdx).toBeGreaterThan(heroIdx);
+    expect(experienceIdx).toBeGreaterThan(heroIdx);
+    expect(unifiedIdx).toBeGreaterThan(experienceIdx);
     expect(marqueeIdx).toBeGreaterThan(unifiedIdx);
   });
 
-  it("embeds Token Check inline before the unified sandbox entry", () => {
+  it("links Token Check from Experience Abraxas instead of inline panel", () => {
+    const copy = read("lib/home/experienceAbraxasCopy.ts");
+    expect(copy).toContain('href: "/token-trust-check"');
     const shell = read("components/redesign/RedesignHome.tsx");
-    const discovery = shell.match(/<section aria-labelledby="trade-edge-discovery"[\s\S]*?<\/section>/)?.[0];
-    expect(discovery).toContain("PublicTokenCheckPanel");
-    expect(discovery).not.toContain('href="/token-trust-check"');
-    expect(shell.indexOf(discovery!)).toBeLessThan(shell.indexOf("<HomeUnifiedProductEntry"));
+    expect(shell).not.toContain("PublicTokenCheckPanel");
     expect(shell).toContain('href="/passport"');
   });
 

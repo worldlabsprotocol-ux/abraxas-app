@@ -5,9 +5,9 @@
 import Link from "next/link";
 import styles from "./RedesignHome.module.css";
 import type { CSSProperties, ReactNode } from "react";
+import { HomeExperienceAbraxas } from "@/components/home/HomeExperienceAbraxas";
 import { HomeUnifiedProductEntry } from "@/components/home/HomeUnifiedProductEntry";
 import { HomeProtocolSignalMarquee } from "@/components/home/HomeProtocolSignalMarquee";
-import { PublicTokenCheckPanel } from "@/components/tokenTrustCheck/PublicTokenCheckPanel";
 import { ABX_SPACING, abxAccentCssVars } from "@/lib/design/abraxasDesignSystem";
 import { ABX_V2_SHELL_CLASS } from "@/lib/design/institutionalV2Tokens";
 import { abxMotionCssVars } from "@/lib/design/abraxasMotion";
@@ -28,12 +28,10 @@ function HomeContent({ hero }: { hero: ReactNode }) {
       {hero}
 
       <div
-        className="abx-premium-home__spine abx-premium-home__spine--shell abx-premium-home__spine--unified abx-premium-home__spine--sandbox-first"
+        className="abx-premium-home__spine abx-premium-home__spine--shell abx-premium-home__spine--unified abx-premium-home__spine--verification-first"
         style={SHELL}
       >
-        <section aria-labelledby="trade-edge-discovery" className={styles.discovery}>
-          <PublicTokenCheckPanel headingLevel="h2" showPassportCue={false} />
-        </section>
+        <HomeExperienceAbraxas />
 
         <section className={styles.passportCue} aria-labelledby="passport-cue-heading">
           <div>

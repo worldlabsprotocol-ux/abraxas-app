@@ -7,7 +7,7 @@ import { RedesignPageLoading } from "@/components/redesign/RedesignPageLoading";
 
 export function WelcomeRouteContinuity() {
   useEffect(() => {
-    const target = "/#start-sandbox";
+    const target = "/#experience-abraxas";
     if (typeof window !== "undefined" && window.location.pathname === "/welcome") {
       window.location.replace(target);
     }

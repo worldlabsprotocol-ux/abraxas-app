@@ -26,13 +26,13 @@ describe("homepage alignment (#550–#565)", () => {
     ]);
   });
 
-  it("hero prioritizes Token Check without redundant secondary CTA", () => {
+  it("hero prioritizes Experience Abraxas without redundant secondary CTA", () => {
     const hero = read("components/home/premium/PremiumHomeHero.tsx");
     expect(hero).toContain("CINEMATIC_HOME_CTA_PRIMARY_HREF");
     expect(hero).not.toContain("CINEMATIC_HOME_CTA_SECONDARY");
     const copy = read("lib/home/cinematicHomeCopy.ts");
-    expect(copy).toContain('CINEMATIC_HOME_CTA_PRIMARY = "Check token"');
-    expect(copy).toContain('CINEMATIC_HOME_CTA_PRIMARY_HREF = "#token-check"');
+    expect(copy).toContain('CINEMATIC_HOME_CTA_PRIMARY = "Experience Abraxas"');
+    expect(copy).toContain('CINEMATIC_HOME_CTA_PRIMARY_HREF = "#experience-abraxas"');
     expect(copy).not.toMatch(/full decentral/i);
     expect(copy).not.toMatch(/universal institutional acceptance/i);
   });

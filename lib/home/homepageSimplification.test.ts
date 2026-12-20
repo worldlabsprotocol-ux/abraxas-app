@@ -18,12 +18,12 @@ function read(rel: string): string {
 }
 
 describe("homepage simplification (#homepage-refinement)", () => {
-  it("hero keeps one primary CTA to inline Token Check", () => {
+  it("hero keeps one primary CTA to Experience Abraxas", () => {
     const hero = read("components/home/premium/PremiumHomeHero.tsx");
     expect(hero).toContain("CINEMATIC_HOME_CTA_PRIMARY");
     expect(hero).not.toContain("CINEMATIC_HOME_CTA_SECONDARY");
-    expect(CINEMATIC_HOME_CTA_PRIMARY).toBe("Check token");
-    expect(CINEMATIC_HOME_CTA_PRIMARY_HREF).toBe("#token-check");
+    expect(CINEMATIC_HOME_CTA_PRIMARY).toBe("Experience Abraxas");
+    expect(CINEMATIC_HOME_CTA_PRIMARY_HREF).toBe("#experience-abraxas");
   });
 
   it("uses one supporting hero line aligned with protocol lead", () => {
@@ -42,16 +42,17 @@ describe("homepage simplification (#homepage-refinement)", () => {
     read("public/home/abraxas-protocol-architecture.png");
   });
 
-  it("places sandbox entry before secondary education", () => {
+  it("places experience-first entry before builder and secondary education", () => {
     const shell = read("components/redesign/RedesignHome.tsx");
     expect(shell).toContain("HomeProtocolSignalMarquee");
     expect(shell).not.toContain("<HomeProtocolInfrastructureSection");
     const body = shell.slice(shell.indexOf("function HomeContent"));
     const heroIndex = body.indexOf("{hero}");
+    const experienceIndex = body.indexOf("<HomeExperienceAbraxas");
     const unifiedIndex = body.indexOf("<HomeUnifiedProductEntry");
     const marqueeIndex = body.indexOf("<HomeProtocolSignalMarquee");
-    expect(unifiedIndex).toBeGreaterThan(heroIndex);
-    expect(marqueeIndex).toBeGreaterThan(heroIndex);
+    expect(experienceIndex).toBeGreaterThan(heroIndex);
+    expect(unifiedIndex).toBeGreaterThan(experienceIndex);
     expect(marqueeIndex).toBeGreaterThan(unifiedIndex);
   });
 
