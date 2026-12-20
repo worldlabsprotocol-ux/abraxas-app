@@ -1,9 +1,12 @@
--- P0 — Launchpad harness persistence (dependency-ordered supplement)
+-- P0 — Launchpad sandbox persistence (dependency-ordered supplement)
 --
--- Confirmed operator gap: partners + partner_launchpad_applications exist;
--- partner_launchpad_verification_requests and partner_launchpad_harness_receipts are missing.
+-- Confirmed operator gap: partners + partner_launchpad_applications exist; all three
+-- launchpad persistence tables from migration 159 are missing:
+--   partner_launchpad_verification_requests, partner_launchpad_harness_receipts,
+--   partner_launchpad_usage_events
 --
--- Source of truth: supabase/migrations/159_trust_execution_transactional_state.sql (lines 100–143, 160–162)
+-- Source of truth: supabase/migrations/159_trust_execution_transactional_state.sql
+--   (lines 100–113, 127–143, 145–156, 160–163)
 -- Do NOT substitute public.verification_requests or drop harness → verification_requests FK.
 --
 -- Operator: founder authorization only. Verify before/after with:
@@ -13,7 +16,7 @@
 
 begin;
 
--- 1) Prerequisite: verification requests (harness FK target)
+-- 1) Verification requests (harness FK target; idempotency for harness runs)
 create table if not exists public.partner_launchpad_verification_requests (
   id uuid primary key default gen_random_uuid(),
   application_id uuid not null references public.partner_launchpad_applications(id) on delete cascade,
@@ -48,21 +51,39 @@ create table if not exists public.partner_launchpad_harness_receipts (
 create index if not exists partner_launchpad_harness_receipts_app_idx
   on public.partner_launchpad_harness_receipts (application_id, created_at desc);
 
--- 3) RLS + tenant boundary (match migration 159; service_role bypasses RLS on Supabase)
+-- 3) Usage events (same transaction as harness in verificationExecution)
+create table if not exists public.partner_launchpad_usage_events (
+  id uuid primary key default gen_random_uuid(),
+  application_id uuid not null references public.partner_launchpad_applications(id) on delete cascade,
+  partner_id text not null,
+  event_kind text not null,
+  quantity integer not null default 1,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists partner_launchpad_usage_events_app_idx
+  on public.partner_launchpad_usage_events (application_id, created_at desc);
+
+-- 4) RLS + tenant boundary (match migration 159; service_role bypasses RLS on Supabase)
 alter table public.partner_launchpad_verification_requests enable row level security;
 alter table public.partner_launchpad_harness_receipts enable row level security;
+alter table public.partner_launchpad_usage_events enable row level security;
 
 do $abx$
 begin
   revoke all on public.partner_launchpad_verification_requests from public;
   revoke all on public.partner_launchpad_harness_receipts from public;
+  revoke all on public.partner_launchpad_usage_events from public;
   if exists (select 1 from pg_roles where rolname = 'anon') then
     revoke all on public.partner_launchpad_verification_requests from anon;
     revoke all on public.partner_launchpad_harness_receipts from anon;
+    revoke all on public.partner_launchpad_usage_events from anon;
   end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
     revoke all on public.partner_launchpad_verification_requests from authenticated;
     revoke all on public.partner_launchpad_harness_receipts from authenticated;
+    revoke all on public.partner_launchpad_usage_events from authenticated;
   end if;
 end
 $abx$;
@@ -72,10 +93,12 @@ begin
   if exists (select 1 from pg_roles where rolname = 'service_role') then
     grant select, insert, update, delete on public.partner_launchpad_verification_requests to service_role;
     grant select, insert, update, delete on public.partner_launchpad_harness_receipts to service_role;
+    grant select, insert, update, delete on public.partner_launchpad_usage_events to service_role;
   end if;
   if exists (select 1 from pg_roles where rolname = 'postgres') then
     grant select, insert, update, delete on public.partner_launchpad_verification_requests to postgres;
     grant select, insert, update, delete on public.partner_launchpad_harness_receipts to postgres;
+    grant select, insert, update, delete on public.partner_launchpad_usage_events to postgres;
   end if;
 end
 $abx$;

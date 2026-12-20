@@ -27,6 +27,11 @@ select exists (
   where table_schema = 'public' and table_name = 'partner_launchpad_harness_receipts'
 ) as migration_159_harness_receipts;
 
+select exists (
+  select 1 from information_schema.tables
+  where table_schema = 'public' and table_name = 'partner_launchpad_usage_events'
+) as migration_159_launchpad_usage_events;
+
 select (
   exists (
     select 1 from information_schema.columns

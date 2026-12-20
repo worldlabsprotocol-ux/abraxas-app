@@ -46,7 +46,10 @@ run_psql -f "$ROOT/scripts/operations/verify-migration-159-launchpad-harness-per
 for probe in \
   partner_launchpad_verification_requests_table \
   partner_launchpad_harness_receipts_table \
-  harness_fk_to_launchpad_verification_requests
+  partner_launchpad_usage_events_table \
+  harness_fk_to_launchpad_verification_requests \
+  usage_events_fk_to_launchpad_applications \
+  verification_requests_idempotency_unique
 do
   grep -q "$probe" "$VERIFY_OUT" || { echo "missing probe $probe"; cat "$VERIFY_OUT"; exit 1; }
 done
