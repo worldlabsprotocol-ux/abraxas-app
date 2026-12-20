@@ -31,7 +31,7 @@ function HomeContent({ hero }: { hero: ReactNode }) {
         className="abx-premium-home__spine abx-premium-home__spine--shell abx-premium-home__spine--unified abx-premium-home__spine--verification-first"
         style={SHELL}
       >
-        <HomeExperienceAbraxas />
+        <HomeExperienceAbraxas showMarketingHeader={false} />
 
         <section className={styles.passportCue} aria-labelledby="passport-cue-heading">
           <div>

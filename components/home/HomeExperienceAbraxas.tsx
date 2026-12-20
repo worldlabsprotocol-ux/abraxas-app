@@ -22,7 +22,7 @@ import {
 import { PortableIndependentVerifyPanel } from "@/components/verify/PortableIndependentVerifyPanel";
 import styles from "./HomeExperienceAbraxas.module.css";
 
-export function HomeExperienceAbraxas() {
+export function HomeExperienceAbraxas({ showMarketingHeader = false }: { showMarketingHeader?: boolean }) {
   const primaryVerify = EXPERIENCE_ABRAXAS_ACTIONS.find((a) => a.id === "verify_receipt");
   const tokenAction = EXPERIENCE_ABRAXAS_ACTIONS.find((a) => a.id === "token_check");
 
@@ -32,19 +32,25 @@ export function HomeExperienceAbraxas() {
       className={styles.section}
       aria-labelledby="experience-abraxas-heading"
     >
-      <header className={styles.header}>
-        <p className={styles.eyebrow}>{EXPERIENCE_ABRAXAS_EYEBROW}</p>
-        <h2 id="experience-abraxas-heading" className={styles.title}>
-          {EXPERIENCE_ABRAXAS_HEADLINE}
+      {showMarketingHeader ? (
+        <header className={styles.header}>
+          <p className={styles.eyebrow}>{EXPERIENCE_ABRAXAS_EYEBROW}</p>
+          <h2 id="experience-abraxas-heading" className={styles.title}>
+            {EXPERIENCE_ABRAXAS_HEADLINE}
+          </h2>
+          <p className={styles.mission}>{EXPERIENCE_ABRAXAS_MISSION}</p>
+          <p className={styles.lead}>{EXPERIENCE_ABRAXAS_LEAD}</p>
+          <ul className={styles.proofQuestions} aria-label="What verification answers">
+            {EXPERIENCE_ABRAXAS_PROOF_QUESTIONS.map((q) => (
+              <li key={q}>{q}</li>
+            ))}
+          </ul>
+        </header>
+      ) : (
+        <h2 id="experience-abraxas-heading" className={styles.srOnlyHeading}>
+          Verify and build
         </h2>
-        <p className={styles.mission}>{EXPERIENCE_ABRAXAS_MISSION}</p>
-        <p className={styles.lead}>{EXPERIENCE_ABRAXAS_LEAD}</p>
-        <ul className={styles.proofQuestions} aria-label="What verification answers">
-          {EXPERIENCE_ABRAXAS_PROOF_QUESTIONS.map((q) => (
-            <li key={q}>{q}</li>
-          ))}
-        </ul>
-      </header>
+      )}
 
       <div className={styles.heroActions}>
         {primaryVerify ? (

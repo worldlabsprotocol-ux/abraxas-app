@@ -34,7 +34,8 @@ describe("homepage baseline (institutional invariants)", () => {
     expect(unified).toContain("HomeNativeSandboxChapter");
     expect(unified).not.toContain("HomeHowAbraxasWorksSection");
     const hero = read("components/home/premium/PremiumHomeHero.tsx");
-    expect(hero).toContain("PROTOCOL_HERO_TITLE");
+    expect(hero).toContain("EXPERIENCE_ABRAXAS_HEADLINE");
+    expect(hero).toContain("EXPERIENCE_ABRAXAS_MISSION");
     const positioning = read("lib/home/institutionalTrustPositioning.ts");
     expect(positioning).toContain('INSTITUTIONAL_TRUST_THESIS = "Trust is continuous."');
     expect(read("lib/home/protocolPositioningCopy.ts")).toContain("INSTITUTIONAL_TRUST_THESIS");

@@ -16,8 +16,15 @@ describe("homepage builder first-use entry", () => {
   it("does not gate the workspace behind collapsed-only discovery", () => {
     const entry = read("components/home/HomeSandboxSessionEntry.tsx");
     expect(entry).toContain("HomeBuilderEntryIntro");
+    expect(entry).toContain("useSandboxExecutionReady");
     expect(entry).not.toMatch(/if \(showOptionalDiscovery\) \{\s*return/);
     expect(entry).toContain("activateHomepageStartBuilding");
+  });
+
+  it("uses trader quick-start copy", () => {
+    const copy = read("lib/home/homepageBuilderEntryCopy.ts");
+    expect(copy).toContain("Connect wallet");
+    expect(copy).toContain("Start sandbox");
   });
 
   it("wires header Start building to homepage activation", () => {

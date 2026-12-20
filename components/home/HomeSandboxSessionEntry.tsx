@@ -33,6 +33,7 @@ import {
   primeHomepageBuilderEntryIfNeeded,
 } from "@/lib/home/homepageStartBuilding";
 import { focusHomepageBuilderWorkspace } from "@/lib/home/homepageWorkspaceFocus";
+import { useSandboxExecutionReady } from "@/lib/home/useSandboxExecutionReady";
 
 const HomeBeginnerIntegrationStudio = dynamic(
   () => import("@/app/developers/integration-studio/IntegrationStudioClient").then((module) => module.IntegrationStudioClient),
@@ -44,6 +45,8 @@ export function HomeSandboxSessionEntry() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [discoveryComplete, setDiscoveryComplete] = useState(false);
+  const { loading: executionProbeLoading, ready: executionReady } = useSandboxExecutionReady();
+  const executionPaused = !executionProbeLoading && !executionReady;
 
   useEffect(() => {
     setDiscoveryComplete(isHomeBuilderDiscoveryComplete());
@@ -76,6 +79,7 @@ export function HomeSandboxSessionEntry() {
 
   const enrollSandbox = useCallback(async () => {
     setError(null);
+    if (executionPaused) return;
     if (!overview || !hasPersistentAccountSession(overview)) {
       setError(mapSandboxEnrollError("account_session_required"));
       await refresh();
@@ -114,7 +118,7 @@ export function HomeSandboxSessionEntry() {
     } finally {
       setBusy(false);
     }
-  }, [overview, refresh]);
+  }, [executionPaused, overview, refresh]);
 
   const demoLink = (
     <Link className="abx-sandbox-entry__demo-link" href="/try">
@@ -183,11 +187,20 @@ export function HomeSandboxSessionEntry() {
           state={busy ? "pending" : error ? "failure" : "ready"}
           status={busy ? "Setting up workspace" : undefined}
           error={error}
-          action={<Btn size="sm" disabled={busy} loading={busy} onClick={() => void enrollSandbox()}>{HOMEPAGE_CTA_SET_UP_WORKSPACE}</Btn>}
+          action={(
+            <Btn
+              size="sm"
+              disabled={busy || executionPaused}
+              loading={busy}
+              onClick={() => void enrollSandbox()}
+            >
+              {HOMEPAGE_CTA_SET_UP_WORKSPACE}
+            </Btn>
+          )}
         />
       ) : null}
 
-      {mode === "has_workspace" ? (
+      {mode === "has_workspace" && !executionPaused ? (
         <HomeBeginnerIntegrationStudio beginnerStandaloneSurface />
       ) : null}
 
