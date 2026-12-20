@@ -112,7 +112,19 @@ create table if not exists public.partner_launchpad_verification_requests (
 create index if not exists partner_launchpad_verification_requests_app_idx
   on public.partner_launchpad_verification_requests (application_id, created_at desc);
 
+-- Wallet trust execution: receipt payload lives in public.decision_receipts (033+).
 create table if not exists public.partner_launchpad_signed_receipts (
+  receipt_id text primary key references public.decision_receipts(id),
+  application_id uuid not null references public.partner_launchpad_applications(id) on delete cascade,
+  partner_id text not null references public.partners(partner_id),
+  revoked_at timestamptz
+);
+
+create index if not exists partner_launchpad_signed_receipts_app_idx
+  on public.partner_launchpad_signed_receipts (application_id);
+
+-- Launchpad harness: denormalized sandbox receipt material (separate from wallet trust execution).
+create table if not exists public.partner_launchpad_harness_receipts (
   id uuid primary key default gen_random_uuid(),
   verification_request_id uuid references public.partner_launchpad_verification_requests(id) on delete set null,
   receipt_id text not null unique,
@@ -127,8 +139,8 @@ create table if not exists public.partner_launchpad_signed_receipts (
   created_at timestamptz not null default now()
 );
 
-create index if not exists partner_launchpad_signed_receipts_app_idx
-  on public.partner_launchpad_signed_receipts (application_id, created_at desc);
+create index if not exists partner_launchpad_harness_receipts_app_idx
+  on public.partner_launchpad_harness_receipts (application_id, created_at desc);
 
 create table if not exists public.partner_launchpad_usage_events (
   id uuid primary key default gen_random_uuid(),
@@ -147,6 +159,7 @@ alter table public.wallet_scoped_trust_challenges enable row level security;
 alter table public.wallet_scoped_trust_execution_outcomes enable row level security;
 alter table public.partner_launchpad_verification_requests enable row level security;
 alter table public.partner_launchpad_signed_receipts enable row level security;
+alter table public.partner_launchpad_harness_receipts enable row level security;
 alter table public.partner_launchpad_usage_events enable row level security;
 
 revoke all on function public.abraxas_consume_wallet_scoped_trust_challenge_atomic(text, text, text, text, uuid, text) from public;

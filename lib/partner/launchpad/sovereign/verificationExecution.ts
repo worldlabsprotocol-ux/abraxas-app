@@ -36,7 +36,7 @@ export async function recordSovereignVerificationRun(input: {
 
     if (persistence) {
       await client.query(
-        `insert into public.partner_launchpad_signed_receipts
+        `insert into public.partner_launchpad_harness_receipts
           (verification_request_id, receipt_id, application_id, partner_id, policy_id, policy_version,
            public_payload, signature, expires_at)
          values ($1::uuid, $2, $3::uuid, $4, $5, $6, $7::jsonb, $8, $9::timestamptz)
