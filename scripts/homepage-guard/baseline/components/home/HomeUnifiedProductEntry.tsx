@@ -4,6 +4,11 @@
 import { useEffect } from "react";
 import { LazyHomeSection } from "@/components/home/LazyHomeSection";
 import { HomeNativeSandboxChapter } from "@/components/home/HomeNativeSandboxChapter";
+import { HomeTrustExecutionAvailability } from "@/components/home/HomeTrustExecutionAvailability";
+import {
+  BUILD_WITH_ABRAXAS_SECTION_ID,
+  LEGACY_START_SANDBOX_HASH,
+} from "@/lib/home/experienceAbraxasCopy";
 import {
   activateHomepageStartBuilding,
   isHomepageStartBuildingHash,
@@ -13,7 +18,10 @@ const LEGACY_HASH_REDIRECTS: Record<string, string> = {
   "how-abraxas-works": "protocol-infrastructure",
   "chapter-how": "protocol-infrastructure",
   "chapter-evidence": "protocol-infrastructure",
-  "chapter-build-wrap": "start-sandbox",
+  "chapter-build-wrap": BUILD_WITH_ABRAXAS_SECTION_ID,
+  "start-sandbox": BUILD_WITH_ABRAXAS_SECTION_ID,
+  [LEGACY_START_SANDBOX_HASH]: BUILD_WITH_ABRAXAS_SECTION_ID,
+  "token-check": "experience-abraxas",
 };
 
 export function HomeUnifiedProductEntry() {
@@ -35,8 +43,13 @@ export function HomeUnifiedProductEntry() {
   }, []);
 
   return (
-    <section id="start-sandbox" className="abx-home-unified-entry" aria-label="Start sandbox">
+    <section
+      id={BUILD_WITH_ABRAXAS_SECTION_ID}
+      className="abx-home-unified-entry"
+      aria-label="Build with Abraxas"
+    >
       <LazyHomeSection minHeight="10rem" eager>
+        <HomeTrustExecutionAvailability />
         <HomeNativeSandboxChapter />
       </LazyHomeSection>
     </section>

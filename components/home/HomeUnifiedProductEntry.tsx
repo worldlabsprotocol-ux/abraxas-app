@@ -19,6 +19,7 @@ const LEGACY_HASH_REDIRECTS: Record<string, string> = {
   "chapter-how": "protocol-infrastructure",
   "chapter-evidence": "protocol-infrastructure",
   "chapter-build-wrap": BUILD_WITH_ABRAXAS_SECTION_ID,
+  "start-sandbox": BUILD_WITH_ABRAXAS_SECTION_ID,
   [LEGACY_START_SANDBOX_HASH]: BUILD_WITH_ABRAXAS_SECTION_ID,
   "token-check": "experience-abraxas",
 };
