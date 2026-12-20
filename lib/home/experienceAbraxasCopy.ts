@@ -66,4 +66,4 @@ export const EXPERIENCE_VERIFY_SUMMARY_HEADING = "Inspect the proof, not just th
 
 export const TRUST_EXECUTION_DEGRADED_HEADLINE = "Stateful sandbox execution is unavailable";
 export const TRUST_EXECUTION_DEGRADED_DETAIL =
-  "One-time consent tests and wallet-control execution need a healthy Production trust-execution store. Verification above does not use that store. Do not start here for execution until this banner clears.";
+  "Wallet-signed sandbox actions need a healthy transactional store, including harness receipt persistence. Teaching verification above does not use that store. Start sandbox stays off until this banner clears.";

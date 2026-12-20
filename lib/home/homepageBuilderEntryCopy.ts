@@ -3,27 +3,32 @@
 
 export const HOMEPAGE_BUILDER_EYEBROW = "Build with Abraxas";
 
-export const HOMEPAGE_BUILDER_TAGLINE = "Make every action verifiable.";
+export const HOMEPAGE_BUILDER_TAGLINE = "Quick start";
 
 export const HOMEPAGE_BUILDER_LEAD =
-  "Give your application a way to prove who authorized an action, what was permitted, and whether the evidence is still valid. Choose a policy when you are ready—Wallet Control and other advanced packs stay optional.";
+  "See how Abraxas protects an action in a real sandbox—no protocol homework first.";
 
 export const HOMEPAGE_BUILDER_STEPS = [
   {
-    id: "workspace",
-    title: "Create your workspace",
-    detail: "Set up an application with an authorized sandbox key.",
-  },
-  {
     id: "connect",
-    title: "Connect your application",
-    detail: "Choose what your application can request or verify.",
+    title: "Connect wallet",
+    detail: "Link your wallet so Abraxas knows who is authorizing.",
   },
   {
-    id: "verify",
-    title: "Verify your first action",
-    detail: "Receive evidence another system can check independently.",
+    id: "try",
+    title: "Try an action",
+    detail: "Run one permitted sandbox step with your explicit approval.",
+  },
+  {
+    id: "proof",
+    title: "See your proof",
+    detail: "Review the receipt and verify it outside Abraxas.",
   },
 ] as const;
+
+export const HOMEPAGE_BUILDER_START_SANDBOX = "Start sandbox";
+
+export const HOMEPAGE_BUILDER_EXECUTION_PAUSED =
+  "Sandbox execution is paused until receipt storage is ready in this environment. You can still read the steps below; we will not ask for a signature yet.";
 
 export const HOMEPAGE_BUILDER_DISCOVERY_OPTIONAL_SUMMARY = "Customize integration type (optional)";

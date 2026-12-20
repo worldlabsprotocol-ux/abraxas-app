@@ -5,14 +5,12 @@ import {
   CINEMATIC_HOME_CTA_PRIMARY,
   CINEMATIC_HOME_CTA_PRIMARY_HREF,
   CINEMATIC_HOME_HEADLINE,
-  CINEMATIC_HOME_LEAD,
 } from "@/lib/home/cinematicHomeCopy";
+import {
+  EXPERIENCE_ABRAXAS_HEADLINE,
+  EXPERIENCE_ABRAXAS_MISSION,
+} from "@/lib/home/experienceAbraxasCopy";
 import { PremiumHomeHeroVisualEnhanced } from "@/components/home/premium/PremiumHomeHeroVisualEnhanced";
-import { PROTOCOL_HERO_TITLE } from "@/lib/home/protocolPositioningCopy";
-
-const HEADLINE_LINES = PROTOCOL_HERO_TITLE.split(". ").map((part, i, arr) =>
-  i < arr.length - 1 ? `${part}.` : part,
-).filter(Boolean);
 
 /** Server-rendered hero copy for LCP; emblem hydrates client-side after first paint. */
 export function PremiumHomeHero({
@@ -38,17 +36,15 @@ export function PremiumHomeHero({
       <div className="abx-premium-hero__layout abx-premium-hero__layout--composed">
         <div className="abx-premium-hero__copy">
           <h1 className="abx-premium-hero__title">
-            {HEADLINE_LINES.map((text, i) => (
-              <span key={text} className="abx-premium-hero__title-line">
-                <span
-                  className={`abx-premium-hero__title-inner abx-premium-hero__reveal abx-premium-hero__reveal--${i + 1}`}
-                >
-                  {text}
-                </span>
+            <span className="abx-premium-hero__title-line">
+              <span className="abx-premium-hero__title-inner abx-premium-hero__reveal abx-premium-hero__reveal--1">
+                {EXPERIENCE_ABRAXAS_HEADLINE}
               </span>
-            ))}
+            </span>
           </h1>
-          <p className="abx-premium-hero__lead abx-premium-hero__reveal abx-premium-hero__reveal--3">{CINEMATIC_HOME_LEAD}</p>
+          <p className="abx-premium-hero__lead abx-premium-hero__mission abx-premium-hero__reveal abx-premium-hero__reveal--2">
+            {EXPERIENCE_ABRAXAS_MISSION}
+          </p>
           <div className="abx-premium-hero__actions abx-premium-hero__reveal abx-premium-hero__reveal--4">
             <Link className="abx-premium-hero__cta abx-premium-hero__cta--primary" href={cta?.href ?? CINEMATIC_HOME_CTA_PRIMARY_HREF}>
               {cta?.label ?? CINEMATIC_HOME_CTA_PRIMARY}
