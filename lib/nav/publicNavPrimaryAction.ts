@@ -15,12 +15,12 @@ export function resolvePublicNavPrimaryAction(input: {
   pathname: string;
 }): PublicNavPrimaryAction {
   const onHome = input.pathname === "/";
-  const startHref = onHome ? "#start-sandbox" : PUBLIC_NAV_START_BUILDING.href;
+  const startHref = onHome ? "#experience-abraxas-verify" : PUBLIC_NAV_START_BUILDING.href;
 
   if (input.developerSessionAuthenticated) {
     return {
       label: "Continue building",
-      href: onHome ? "#start-sandbox" : "/developers/ephemeral-sandbox",
+      href: onHome ? "#build-with-abraxas" : "/developers/ephemeral-sandbox",
       ariaLabel: onHome ? "Continue building in homepage workspace" : "Continue in Developer Workspace",
     };
   }
@@ -28,6 +28,6 @@ export function resolvePublicNavPrimaryAction(input: {
   return {
     label: PUBLIC_NAV_START_BUILDING.label,
     href: startHref,
-    ariaLabel: "Start building with Abraxas",
+    ariaLabel: "Verify proof — teaching receipt walkthrough without setup",
   };
 }

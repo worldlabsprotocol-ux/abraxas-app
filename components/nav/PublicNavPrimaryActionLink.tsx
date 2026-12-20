@@ -52,7 +52,10 @@ export function PublicNavPrimaryActionLink({ compact = false }: { compact?: bool
     : "rd-nav-primary-action";
 
   const startsOnHomeBuilder =
-    action.href === "#start-sandbox" || action.href === "/#start-sandbox";
+    action.href === "#build-with-abraxas"
+    || action.href === "#start-sandbox"
+    || action.href === "/#build-with-abraxas"
+    || action.href === "/#start-sandbox";
 
   return (
     <Link

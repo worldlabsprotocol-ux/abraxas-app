@@ -18,7 +18,8 @@ describe("public surface tokens", () => {
     expect(labels).toContain("Public demo");
     expect(labels).toContain("Documentation");
     expect(labels).toContain("Verify independently");
-    expect(PUBLIC_NAV_START_BUILDING.href).toBe("/#start-sandbox");
+    expect(PUBLIC_NAV_START_BUILDING.href).toBe("/#experience-abraxas-verify");
+    expect(PUBLIC_NAV_START_BUILDING.label).toMatch(/Verify proof/i);
     const hrefs = PUBLIC_NAV_LINKS.map((link) => link.href);
     expect(hrefs).toContain("/passport");
     expect(hrefs).not.toContain("/judge-demo");

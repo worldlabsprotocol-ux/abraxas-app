@@ -16,14 +16,14 @@ describe("welcome route continuity", () => {
     expect(welcome).toContain("WelcomeRouteContinuity");
     expect(welcome).not.toContain("ContentCard");
     const continuity = read("components/welcome/WelcomeRouteContinuity.tsx");
-    expect(continuity).toContain("/#start-sandbox");
+    expect(continuity).toContain("/#experience-abraxas");
   });
 
   it("embeds focused sandbox entry in unified post-hero region", () => {
     const unified = read("components/home/HomeUnifiedProductEntry.tsx");
     expect(unified).toContain("HomeNativeSandboxChapter");
     const chapter = read("components/home/HomeNativeSandboxChapter.tsx");
-    expect(unified).toContain('id="start-sandbox"');
+    expect(unified).toContain("BUILD_WITH_ABRAXAS_SECTION_ID");
     expect(chapter).not.toContain('id="start-sandbox"');
     expect(chapter).toContain("HomeSandboxSessionEntry");
     expect(chapter).not.toContain("AbraxasHeroCenterpiece");

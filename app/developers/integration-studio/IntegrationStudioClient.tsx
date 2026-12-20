@@ -586,7 +586,7 @@ export function IntegrationStudioClient({
   useEffect(() => {
     if (!beginnerSurface || packId) return;
     const selected = readHomeBuilderDiscoveryIntent()?.policyPackId;
-    setPackId(selected && isPolicyPackId(selected) ? selected : "wallet_control");
+    if (selected && isPolicyPackId(selected)) setPackId(selected);
   }, [beginnerSurface, packId]);
 
   useEffect(() => {
