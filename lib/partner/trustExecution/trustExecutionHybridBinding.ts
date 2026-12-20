@@ -25,7 +25,7 @@ export function assessTrustExecutionHybridBinding(
     return { accepted: !1, code: validation.code };
   }
   if (validation.binding_mode === "disposable_local_test") {
-    return { ok: !0, mode: "hybrid_validated" };
+    return { accepted: !0, mode: "hybrid_validated" };
   }
   return {
     accepted: !0,
