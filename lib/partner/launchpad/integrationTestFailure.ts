@@ -31,6 +31,11 @@ const AUTHORITY_FAILURES: Record<string, { headline: string; detail: string }> =
     headline: "Sandbox authority does not match",
     detail: "This sandbox app's status or identity does not match its trust-execution binding, so the test was not run.",
   },
+  institutional_authority_store_unavailable: {
+    headline: "Trust-execution store unavailable",
+    detail:
+      "Abraxas could not reach the Production trust-execution database to bind your sandbox app, so creation did not finish. An authorized operator must restore sovereign PostgreSQL connectivity and schema migrations on this deployment before first-time provisioning can continue.",
+  },
 };
 
 export function presentIntegrationTestFailure(

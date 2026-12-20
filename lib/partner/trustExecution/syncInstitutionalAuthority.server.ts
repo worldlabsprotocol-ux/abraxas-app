@@ -152,5 +152,8 @@ export async function syncInstitutionalAuthority(input: {
     );
     return { ok: true as const };
   });
+  if (!result.ok) {
+    console.error("[syncInstitutionalAuthority] transaction failed", result.error);
+  }
   return result.ok ? result.value : { ok: false, code: "institutional_authority_store_unavailable" };
 }

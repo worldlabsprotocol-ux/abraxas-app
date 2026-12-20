@@ -27,6 +27,7 @@ import {
   resolveStudioPolicyTemplateId,
 } from "@/lib/partner/integrationStudio/provisionPolicyAuthority";
 import { bindSandboxInstitutionalAuthorityAfterProvision } from "@/lib/partner/trustExecution/bindSandboxInstitutionalAuthority";
+import { launchpadResponseForSandboxAuthorityBind } from "@/lib/partner/trustExecution/institutionalBindLaunchpadError";
 
 export const STUDIO_CREATE_ROUTE = "/api/developers/integration-studio" as const;
 
@@ -200,7 +201,7 @@ export async function createStudioSandbox(req: NextRequest) {
     logContext: "integration-studio/provision",
   });
   if (!binding.ok) {
-    return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.not_configured, 503, binding.code);
+    return launchpadResponseForSandboxAuthorityBind(binding);
   }
 
   const application = safeApplicationView({
