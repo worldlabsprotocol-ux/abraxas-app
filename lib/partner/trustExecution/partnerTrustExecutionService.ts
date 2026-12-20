@@ -19,45 +19,16 @@ import {
 } from "./constants";
 import { bindTrustExecutionSubjectPseudonym } from "./trustExecutionSubjectBinding";
 
-export type PartnerApplicationScope = {
-  applicationId: string;
-  partnerId: string;
-  policyId: string;
-  policyVersion: number;
-  status: string;
-  sourceRevision: string | null;
-};
+export type { PartnerApplicationScope } from "./trustExecutionTypes";
+import type { PartnerApplicationScope } from "./trustExecutionTypes";
+import { loadPartnerApplicationAuthority as loadPartnerApplicationAuthorityFromSource } from "./partnerApplicationAuthority";
 
 export async function loadPartnerApplicationAuthority(input: {
   partnerId: string;
   applicationId: string;
+  env?: Record<string, string | undefined>;
 }): Promise<PartnerApplicationScope | null> {
-  const result = await querySovereignStagingPg<{
-    id: string;
-    partner_id: string;
-    policy_id: string;
-    policy_version: number;
-    status: string;
-    authority_source_revision: string | null;
-  }>(
-    `select id, partner_id, policy_id, policy_version, status,
-            authority_source_revision::text as authority_source_revision
-     from public.partner_launchpad_applications
-     where id = $1::uuid and partner_id = $2
-     limit 1`,
-    [input.applicationId, input.partnerId],
-  );
-  if ("error" in result) throw new ScopedChallengeStoreUnavailableError(result.error);
-  const row = result.rows[0];
-  if (!row) return null;
-  return {
-    applicationId: row.id,
-    partnerId: row.partner_id,
-    policyId: row.policy_id,
-    policyVersion: row.policy_version,
-    status: row.status,
-    sourceRevision: row.authority_source_revision,
-  };
+  return loadPartnerApplicationAuthorityFromSource(input);
 }
 
 export async function resolvePartnerApplicationScope(input: {

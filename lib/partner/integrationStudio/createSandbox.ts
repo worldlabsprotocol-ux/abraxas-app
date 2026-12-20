@@ -26,8 +26,9 @@ import {
   clientPolicyIdOverrideRejected,
   resolveStudioPolicyTemplateId,
 } from "@/lib/partner/integrationStudio/provisionPolicyAuthority";
-import { bindSandboxInstitutionalAuthorityAfterProvision } from "@/lib/partner/trustExecution/bindSandboxInstitutionalAuthority";
-import { launchpadResponseForSandboxAuthorityBind } from "@/lib/partner/trustExecution/institutionalBindLaunchpadError";
+import { mirrorInstitutionalAuthorityAfterProvision } from "@/lib/partner/trustExecution/bindSandboxInstitutionalAuthority";
+import { buildTrustExecutionProvisionView } from "@/lib/partner/trustExecution/trustExecutionProvisionState";
+import { resolveTrustExecutionAuthorityMode } from "@/lib/partner/trustExecution/trustExecutionAuthorityMode";
 
 export const STUDIO_CREATE_ROUTE = "/api/developers/integration-studio" as const;
 
@@ -195,14 +196,15 @@ export async function createStudioSandbox(req: NextRequest) {
     return studioError("policy_template_invalid", 400);
   }
 
-  const binding = await bindSandboxInstitutionalAuthorityAfterProvision({
+  const mirror = await mirrorInstitutionalAuthorityAfterProvision({
     applicationId: result.result.application_id,
     partnerId: result.result.partner_id,
     logContext: "integration-studio/provision",
   });
-  if (!binding.ok) {
-    return launchpadResponseForSandboxAuthorityBind(binding);
-  }
+  const trustExecution = buildTrustExecutionProvisionView({
+    mode: resolveTrustExecutionAuthorityMode(),
+    mirror,
+  });
 
   const application = safeApplicationView({
     application_id: result.result.application_id,
@@ -270,6 +272,7 @@ export async function createStudioSandbox(req: NextRequest) {
     self_serve_production: false,
     idempotency_replay: result.idempotencyReplay,
     application,
+    trust_execution: trustExecution,
     api_key: apiKey,
     docs,
     path_instructions,

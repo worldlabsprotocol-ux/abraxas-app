@@ -4,6 +4,15 @@ import type { DecisionReceiptRecord } from "@/lib/decisionReceipts/types";
 import type { SignedIssuerAuthorityStatement } from "@/lib/persistence/boundary/issuerAuthority/contract";
 import type { SignedReceiptStatusStatement } from "@abraxas/independent-verifier";
 
+export type PartnerApplicationScope = {
+  applicationId: string;
+  partnerId: string;
+  policyId: string;
+  policyVersion: number;
+  status: string;
+  sourceRevision: string | null;
+};
+
 export type ConsumedTrustAuthorization = {
   challenge_id: string;
   partner_id: string;

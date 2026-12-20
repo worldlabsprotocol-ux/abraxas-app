@@ -2,6 +2,7 @@
 
 import { querySovereignStagingPg } from "@/lib/persistence/boundary/sovereignStagingPg";
 import { ScopedChallengeStoreUnavailableError } from "@/lib/auth/walletAuthorization/errors";
+import { resolvePartnerApplicationScope } from "./partnerTrustExecutionService";
 
 export async function assertAuthorizedPartnerPolicy(input: {
   partnerId: string;
@@ -41,21 +42,12 @@ export async function assertLaunchpadApplicationBinding(input: {
   policyId: string;
   policyVersion: number;
 }): Promise<{ ok: true } | { ok: false; code: string }> {
-  const result = await querySovereignStagingPg<{
-    status: string;
-    policy_id: string;
-    policy_version: number;
-  }>(
-    `select status, policy_id, policy_version
-     from public.partner_launchpad_applications
-     where id = $1::uuid and partner_id = $2
-     limit 1`,
-    [input.applicationId, input.partnerId],
-  );
-  if ("error" in result) throw new ScopedChallengeStoreUnavailableError(result.error);
-  const row = result.rows[0];
-  if (!row || row.status !== "active") return { ok: false, code: "application_scope_invalid" };
-  if (row.policy_id !== input.policyId || row.policy_version !== input.policyVersion) {
+  const scope = await resolvePartnerApplicationScope({
+    partnerId: input.partnerId,
+    applicationId: input.applicationId,
+  });
+  if (!scope) return { ok: false, code: "application_scope_invalid" };
+  if (scope.policyId !== input.policyId || scope.policyVersion !== input.policyVersion) {
     return { ok: false, code: "application_policy_mismatch" };
   }
   return { ok: true };

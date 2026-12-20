@@ -10,8 +10,9 @@ import {
   requireLaunchpadSession,
 } from "@/lib/partner/launchpad/apiHelpers";
 import { provisionLaunchpadSandbox } from "@/lib/partner/launchpad/provisionSandbox";
-import { bindSandboxInstitutionalAuthorityAfterProvision } from "@/lib/partner/trustExecution/bindSandboxInstitutionalAuthority";
-import { launchpadResponseForSandboxAuthorityBind } from "@/lib/partner/trustExecution/institutionalBindLaunchpadError";
+import { mirrorInstitutionalAuthorityAfterProvision } from "@/lib/partner/trustExecution/bindSandboxInstitutionalAuthority";
+import { buildTrustExecutionProvisionView } from "@/lib/partner/trustExecution/trustExecutionProvisionState";
+import { resolveTrustExecutionAuthorityMode } from "@/lib/partner/trustExecution/trustExecutionAuthorityMode";
 import { buildLaunchpadWorkspaceView } from "@/lib/partner/launchpad/workspaceView.server";
 import { LAUNCHPAD_PUBLIC_ERRORS } from "@/lib/partner/launchpad/publicErrors";
 import {
@@ -117,20 +118,22 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const binding = await bindSandboxInstitutionalAuthorityAfterProvision({
+  const mirror = await mirrorInstitutionalAuthorityAfterProvision({
     applicationId: result.result.application_id,
     partnerId: result.result.partner_id,
     logContext: "launchpad/provision",
   });
-  if (!binding.ok) {
-    return launchpadResponseForSandboxAuthorityBind(binding);
-  }
+  const trustExecution = buildTrustExecutionProvisionView({
+    mode: resolveTrustExecutionAuthorityMode(),
+    mirror,
+  });
 
   const { api_key: _omitKey, ...safeApplication } = result.result;
   const res = launchpadJson({
     ok: true,
     idempotency_replay: result.idempotencyReplay,
     application: safeApplication,
+    trust_execution: trustExecution,
     api_key: result.apiKey ?? null,
   });
 
