@@ -25,4 +25,15 @@ describe("launchpadPersistence", () => {
       }),
     ).toBe(!0);
   });
+
+  it("enables harness path when institutional trust-execution PG is bound", () => {
+    expect(
+      launchpadDurableExecutionStoreReady({
+        ABRAXAS_PERSISTENCE_BACKEND: "supabase_postgrest",
+        ABRAXAS_SOVEREIGN_ENV_CLASS: "institutional",
+        ABRAXAS_SOVEREIGN_DATABASE_ID: "abraxas_production",
+        ABRAXAS_DATABASE_URL: "postgresql://postgres:pw@db.example.supabase.co:5432/postgres",
+      }),
+    ).toBe(!0);
+  });
 });
