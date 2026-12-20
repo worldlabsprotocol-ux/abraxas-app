@@ -19,6 +19,11 @@ select exists (
 
 select exists (
   select 1 from information_schema.tables
+  where table_schema = 'public' and table_name = 'partner_launchpad_verification_requests'
+) as migration_159_launchpad_verification_requests;
+
+select exists (
+  select 1 from information_schema.tables
   where table_schema = 'public' and table_name = 'partner_launchpad_harness_receipts'
 ) as migration_159_harness_receipts;
 
