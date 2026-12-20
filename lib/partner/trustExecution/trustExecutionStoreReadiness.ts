@@ -56,7 +56,7 @@ export async function assessTrustExecutionStoreReadiness(
     decision_receipts_table: false,
     trust_execution_receipt_link_table: false,
     harness_receipt_table: false,
-    sandbox_receipt_persistence_ready: launchpadDurableExecutionStoreReady(env),
+    sandbox_receipt_persistence_ready: false,
     scoped_challenge_store_ready: false,
     detail,
   };
@@ -149,6 +149,11 @@ export async function assessTrustExecutionStoreReadiness(
     && readiness.decision_receipts_table
     && readiness.trust_execution_receipt_link_table;
 
+  readiness.sandbox_receipt_persistence_ready =
+    launchpadDurableExecutionStoreReady(env)
+    && readiness.postgres_ping
+    && readiness.harness_receipt_table;
+
   if (!readiness.wallet_challenge_table) {
     detail.push("Missing public.wallet_scoped_trust_challenges — apply migration 159.");
   }
@@ -166,8 +171,12 @@ export async function assessTrustExecutionStoreReadiness(
       "partner_launchpad_signed_receipts must be the trust-execution link shape (receipt_id → decision_receipts), not harness denormalized columns.",
     );
   }
-  if (readiness.sandbox_receipt_persistence_ready && !readiness.harness_receipt_table) {
-    detail.push("Missing partner_launchpad_harness_receipts for Launchpad harness persistence.");
+  if (!readiness.harness_receipt_table) {
+    detail.push(
+      "Missing public.partner_launchpad_harness_receipts — apply migration 159 harness block or scripts/operations/migration-159-harness-receipts-supplement.sql on the transactional database.",
+    );
+  } else if (launchpadDurableExecutionStoreReady(env) && !readiness.sandbox_receipt_persistence_ready) {
+    detail.push("Harness receipt table present but sandbox receipt persistence prerequisites are not satisfied.");
   }
 
   return readiness;
