@@ -1,0 +1,138 @@
+#!/usr/bin/env npx tsx
+/**
+ * Read-only preflight for trust-execution authority bind (Production operator).
+ * Requires sovereign env vars; prints no credentials or connection strings.
+ *
+ *   vercel env pull --environment=production .env.production.local
+ *   set -a && source .env.production.local && set +a
+ *   npx tsx scripts/operations/verify-sovereign-authority-store-readiness.ts
+ */
+import {
+  explainSovereignStagingPoolRefusal,
+  getSovereignStagingPgPool,
+  querySovereignStagingPg,
+  resolveSovereignStagingDatabaseUrl,
+} from "@/lib/persistence/boundary/sovereignStagingPg.runtime";
+import { validateSovereignDatabaseIdentity } from "@/lib/sovereignRuntime/sovereignActivationPolicy";
+
+const env = process.env;
+
+function redactedHost(databaseUrl: string): string {
+  try {
+    return new URL(databaseUrl.replace(/^postgres(ql)?:/i, "http:")).hostname;
+  } catch {
+    return "(unparseable)";
+  }
+}
+
+const stagingUrl = resolveSovereignStagingDatabaseUrl(env);
+const identityErr = validateSovereignDatabaseIdentity(env);
+const refusal = stagingUrl
+  ? explainSovereignStagingPoolRefusal(stagingUrl, env)
+  : { code: "missing_staging_url", message: "No sovereign staging database URL resolved" };
+
+const report = {
+  sovereign_env_class: env.ABRAXAS_SOVEREIGN_ENV_CLASS?.trim() ?? null,
+  sovereign_database_id: env.ABRAXAS_SOVEREIGN_DATABASE_ID?.trim() ?? null,
+  persistence_backend: env.ABRAXAS_PERSISTENCE_BACKEND?.trim() ?? "supabase_postgrest (default)",
+  sovereign_native_account: env.ABRAXAS_SOVEREIGN_NATIVE_ACCOUNT?.trim() ?? null,
+  database_host: stagingUrl ? redactedHost(stagingUrl) : null,
+  database_identity_ok: identityErr === null,
+  database_identity_issue: identityErr?.code ?? null,
+  pool_refusal_code: refusal?.code ?? null,
+  pool_available: false,
+  postgres_ping: false,
+  table_partner_launchpad_applications: false,
+  column_authority_source_revision: false,
+  launchpad_table_readable: false,
+  migration_013_ready: false,
+  institutional_bind_ready: false,
+  detail: [] as string[],
+};
+
+async function main() {
+  if (!stagingUrl) {
+    report.detail.push("Set ABRAXAS_DATABASE_URL for institutional sovereign staging.");
+    console.log(JSON.stringify(report, null, 2));
+    process.exit(2);
+  }
+
+  if (refusal) {
+    report.detail.push(`Pool refused: ${refusal.code}`);
+    console.log(JSON.stringify(report, null, 2));
+    process.exit(2);
+  }
+
+  const pool = getSovereignStagingPgPool(env);
+  report.pool_available = Boolean(pool);
+  if (!pool) {
+    report.detail.push("getSovereignStagingPgPool returned null.");
+    console.log(JSON.stringify(report, null, 2));
+    process.exit(2);
+  }
+
+  try {
+    const ping = await pool.query("select 1 as ok");
+    report.postgres_ping = ping.rows[0]?.ok === 1;
+  } catch (e) {
+    report.detail.push(`Ping failed: ${e instanceof Error ? e.message : String(e)}`);
+    console.log(JSON.stringify(report, null, 2));
+    process.exit(2);
+  }
+
+  const tables = await pool.query<{ ok: boolean }>(
+    `select exists (
+       select 1 from information_schema.tables
+        where table_schema = 'public' and table_name = 'partner_launchpad_applications'
+     ) as ok`,
+  );
+  report.table_partner_launchpad_applications = Boolean(tables.rows[0]?.ok);
+
+  const col = await pool.query<{ ok: boolean }>(
+    `select exists (
+       select 1 from information_schema.columns
+        where table_schema = 'public'
+          and table_name = 'partner_launchpad_applications'
+          and column_name = 'authority_source_revision'
+     ) as ok`,
+  );
+  report.column_authority_source_revision = Boolean(col.rows[0]?.ok);
+  report.migration_013_ready = report.column_authority_source_revision;
+
+  if (report.table_partner_launchpad_applications) {
+    try {
+      await pool.query(
+        `select id, partner_id, authority_source_revision
+           from public.partner_launchpad_applications limit 1`,
+      );
+      report.launchpad_table_readable = true; // pragma: allowlist secret
+    } catch (e) {
+      report.detail.push(`Select failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  } else {
+    report.detail.push("Missing public.partner_launchpad_applications — run sovereign migrations.");
+  }
+
+  const bindProbe = await querySovereignStagingPg<{ c: number }>(
+    `select count(*)::int as c from public.partner_launchpad_applications`,
+  );
+  if ("error" in bindProbe) {
+    report.detail.push(`querySovereignStagingPg: ${bindProbe.error}`);
+  } else {
+    report.detail.push(`partner_launchpad_applications rows: ${bindProbe.rows[0]?.c ?? "?"}`);
+  }
+
+  report.institutional_bind_ready =
+    report.postgres_ping
+    && report.table_partner_launchpad_applications
+    && report.column_authority_source_revision
+    && report.launchpad_table_readable;
+
+  console.log(JSON.stringify(report, null, 2));
+  process.exit(report.institutional_bind_ready ? 0 : 2);
+}
+
+main().catch((e) => {
+  console.error(e instanceof Error ? e.message : String(e));
+  process.exit(1);
+});
