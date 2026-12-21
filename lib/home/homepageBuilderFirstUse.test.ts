@@ -17,6 +17,8 @@ describe("homepage builder first-use entry", () => {
     const entry = read("components/home/HomeSandboxSessionEntry.tsx");
     expect(entry).toContain("HomeBuilderEntryIntro");
     expect(entry).toContain("useSandboxExecutionReady");
+    expect(entry).toContain("sandboxExecutionBlocked");
+    expect(entry).toMatch(/needs_account.*!sandboxExecutionBlocked/s);
     expect(entry).not.toMatch(/if \(showOptionalDiscovery\) \{\s*return/);
     expect(entry).toContain("activateHomepageStartBuilding");
   });
