@@ -46,7 +46,8 @@ export function HomeSandboxSessionEntry() {
   const [error, setError] = useState<string | null>(null);
   const [discoveryComplete, setDiscoveryComplete] = useState(false);
   const { loading: executionProbeLoading, ready: executionReady } = useSandboxExecutionReady();
-  const executionPaused = !executionProbeLoading && !executionReady;
+  /** Fail closed while readiness is unknown or persistence is not ready (Jeff: no signature path when deps fail). */
+  const sandboxExecutionBlocked = executionProbeLoading || !executionReady;
 
   useEffect(() => {
     setDiscoveryComplete(isHomeBuilderDiscoveryComplete());
@@ -79,7 +80,7 @@ export function HomeSandboxSessionEntry() {
 
   const enrollSandbox = useCallback(async () => {
     setError(null);
-    if (executionPaused) return;
+    if (sandboxExecutionBlocked) return;
     if (!overview || !hasPersistentAccountSession(overview)) {
       setError(mapSandboxEnrollError("account_session_required"));
       await refresh();
@@ -118,7 +119,7 @@ export function HomeSandboxSessionEntry() {
     } finally {
       setBusy(false);
     }
-  }, [executionPaused, overview, refresh]);
+  }, [sandboxExecutionBlocked, overview, refresh]);
 
   const demoLink = (
     <Link className="abx-sandbox-entry__demo-link" href="/try">
@@ -162,7 +163,7 @@ export function HomeSandboxSessionEntry() {
         </div>
       ) : null}
 
-      {mode === "needs_account" ? (
+      {mode === "needs_account" && !sandboxExecutionBlocked ? (
         authMode === "ephemeral_wallet" ? (
           <BuilderActiveTask taskKey="authorize-wallet" title="Connect to continue" description="Use your Solana wallet to create a test workspace.">
             <NativeAccountSolanaPanel hideIntro onSuccess={() => { void refresh(); }} />
@@ -190,7 +191,7 @@ export function HomeSandboxSessionEntry() {
           action={(
             <Btn
               size="sm"
-              disabled={busy || executionPaused}
+              disabled={busy || sandboxExecutionBlocked}
               loading={busy}
               onClick={() => void enrollSandbox()}
             >
@@ -200,7 +201,7 @@ export function HomeSandboxSessionEntry() {
         />
       ) : null}
 
-      {mode === "has_workspace" && !executionPaused ? (
+      {mode === "has_workspace" && !sandboxExecutionBlocked ? (
         <HomeBeginnerIntegrationStudio beginnerStandaloneSurface />
       ) : null}
 
