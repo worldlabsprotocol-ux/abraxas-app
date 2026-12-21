@@ -8,7 +8,6 @@ import {
   type TrustExecutionTransactionalPgBinding,
 } from "@/lib/persistence/trustExecutionTransactionalPg";
 import { assessTrustExecutionHybridBinding } from "./trustExecutionHybridBinding";
-import { supabaseProjectRefFromPostgresUrl } from "@/lib/supabase/projectRefs";
 
 const LAUNCHPAD_PERSISTENCE_SUPPLEMENT =
   "scripts/operations/migration-159-launchpad-harness-persistence-supplement.sql";
@@ -16,10 +15,6 @@ const LAUNCHPAD_PERSISTENCE_SUPPLEMENT =
 export type TrustExecutionStoreReadiness = {
   configured: boolean;
   binding: TrustExecutionTransactionalPgBinding | null;
-  /** Sanitized hostname from the resolved transactional URL (no credentials). */
-  transactional_host_sanitized: string | null;
-  /** Supabase project ref when the transactional URL is Supabase-shaped; else null. */
-  transactional_supabase_project_ref: string | null;
   hybrid_binding_ok: boolean;
   postgres_ping: boolean;
   wallet_challenge_table: boolean;
@@ -34,15 +29,6 @@ export type TrustExecutionStoreReadiness = {
   scoped_challenge_store_ready: boolean;
   detail: string[];
 };
-
-function transactionalHostSanitized(databaseUrl: string | null | undefined): string | null {
-  if (!databaseUrl?.trim()) return null;
-  try {
-    return new URL(databaseUrl.replace(/^postgres(ql)?:/i, "http:")).hostname;
-  } catch {
-    return null;
-  }
-}
 
 async function probeBoolean(
   sql: string,
@@ -64,14 +50,9 @@ export async function assessTrustExecutionStoreReadiness(
   const resolved = resolveTrustExecutionTransactionalPg(env);
   const detail: string[] = [];
   const hybridBinding = assessTrustExecutionHybridBinding(env);
-  const transactionalUrl = resolved?.databaseUrl ?? null;
   const readiness: TrustExecutionStoreReadiness = {
     configured: Boolean(resolved),
     binding: resolved?.binding ?? null,
-    transactional_host_sanitized: transactionalHostSanitized(transactionalUrl),
-    transactional_supabase_project_ref: transactionalUrl
-      ? supabaseProjectRefFromPostgresUrl(transactionalUrl)
-      : null,
     hybrid_binding_ok: hybridBinding.accepted,
     postgres_ping: false,
     wallet_challenge_table: false,
