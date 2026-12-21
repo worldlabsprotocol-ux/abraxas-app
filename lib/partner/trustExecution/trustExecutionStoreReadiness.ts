@@ -9,6 +9,9 @@ import {
 } from "@/lib/persistence/trustExecutionTransactionalPg";
 import { assessTrustExecutionHybridBinding } from "./trustExecutionHybridBinding";
 
+const LAUNCHPAD_PERSISTENCE_SUPPLEMENT =
+  "scripts/operations/migration-159-launchpad-harness-persistence-supplement.sql";
+
 export type TrustExecutionStoreReadiness = {
   configured: boolean;
   binding: TrustExecutionTransactionalPgBinding | null;
@@ -19,7 +22,9 @@ export type TrustExecutionStoreReadiness = {
   execution_outcomes_table: boolean;
   decision_receipts_table: boolean;
   trust_execution_receipt_link_table: boolean;
+  launchpad_verification_requests_table: boolean;
   harness_receipt_table: boolean;
+  launchpad_usage_events_table: boolean;
   sandbox_receipt_persistence_ready: boolean;
   scoped_challenge_store_ready: boolean;
   detail: string[];
@@ -55,7 +60,9 @@ export async function assessTrustExecutionStoreReadiness(
     execution_outcomes_table: false,
     decision_receipts_table: false,
     trust_execution_receipt_link_table: false,
+    launchpad_verification_requests_table: false,
     harness_receipt_table: false,
+    launchpad_usage_events_table: false,
     sandbox_receipt_persistence_ready: false,
     scoped_challenge_store_ready: false,
     detail,
@@ -132,10 +139,24 @@ export async function assessTrustExecutionStoreReadiness(
      ) as ok`,
     env,
   );
+  readiness.launchpad_verification_requests_table = await probeBoolean(
+    `select exists (
+       select 1 from information_schema.tables
+        where table_schema = 'public' and table_name = 'partner_launchpad_verification_requests'
+     ) as ok`,
+    env,
+  );
   readiness.harness_receipt_table = await probeBoolean(
     `select exists (
        select 1 from information_schema.tables
         where table_schema = 'public' and table_name = 'partner_launchpad_harness_receipts'
+     ) as ok`,
+    env,
+  );
+  readiness.launchpad_usage_events_table = await probeBoolean(
+    `select exists (
+       select 1 from information_schema.tables
+        where table_schema = 'public' and table_name = 'partner_launchpad_usage_events'
      ) as ok`,
     env,
   );
@@ -149,10 +170,15 @@ export async function assessTrustExecutionStoreReadiness(
     && readiness.decision_receipts_table
     && readiness.trust_execution_receipt_link_table;
 
+  const launchpadPersistenceSliceReady =
+    readiness.launchpad_verification_requests_table
+    && readiness.harness_receipt_table
+    && readiness.launchpad_usage_events_table;
+
   readiness.sandbox_receipt_persistence_ready =
     launchpadDurableExecutionStoreReady(env)
     && readiness.postgres_ping
-    && readiness.harness_receipt_table;
+    && launchpadPersistenceSliceReady;
 
   if (!readiness.wallet_challenge_table) {
     detail.push("Missing public.wallet_scoped_trust_challenges — apply migration 159.");
@@ -171,12 +197,29 @@ export async function assessTrustExecutionStoreReadiness(
       "partner_launchpad_signed_receipts must be the trust-execution link shape (receipt_id → decision_receipts), not harness denormalized columns.",
     );
   }
+  if (!readiness.launchpad_verification_requests_table) {
+    detail.push(
+      `Missing public.partner_launchpad_verification_requests — required before harness receipts (dependency-ordered ${LAUNCHPAD_PERSISTENCE_SUPPLEMENT}).`,
+    );
+  }
   if (!readiness.harness_receipt_table) {
     detail.push(
-      "Missing public.partner_launchpad_harness_receipts — apply migration 159 harness block or scripts/operations/migration-159-harness-receipts-supplement.sql on the transactional database.",
+      `Missing public.partner_launchpad_harness_receipts — apply dependency-ordered ${LAUNCHPAD_PERSISTENCE_SUPPLEMENT} on the transactional database (not the deprecated harness-only supplement).`,
     );
-  } else if (launchpadDurableExecutionStoreReady(env) && !readiness.sandbox_receipt_persistence_ready) {
-    detail.push("Harness receipt table present but sandbox receipt persistence prerequisites are not satisfied.");
+  }
+  if (!readiness.launchpad_usage_events_table) {
+    detail.push(
+      `Missing public.partner_launchpad_usage_events — required for recordSovereignVerificationRun (${LAUNCHPAD_PERSISTENCE_SUPPLEMENT}).`,
+    );
+  }
+  if (
+    launchpadDurableExecutionStoreReady(env)
+    && readiness.harness_receipt_table
+    && !launchpadPersistenceSliceReady
+  ) {
+    detail.push(
+      "Harness or sibling launchpad persistence tables incomplete — run verify-migration-159-launchpad-harness-persistence.sql before applying DDL.",
+    );
   }
 
   return readiness;
