@@ -10,11 +10,15 @@ export function BeginnerCreateTestAppPanel({
   onSubmit,
   submitting,
   error,
+  selectedPackLabel,
+  onChangePolicy,
   onBack,
 }: {
   workspaceStatusLine: string | null;
   applicationName: string;
   onApplicationNameChange: (value: string) => void;
+  selectedPackLabel?: string;
+  onChangePolicy?: () => void;
   onSubmit: () => void;
   submitting: boolean;
   error: string;
@@ -36,6 +40,19 @@ export function BeginnerCreateTestAppPanel({
       }
       advanced={onBack ? <button type="button" className="abx-builder-inline-link" onClick={onBack}>Back</button> : null}
     >
+      {selectedPackLabel ? (
+        <p className="abx-beginner-create-card__policy" data-testid="beginner-selected-policy-pack">
+          Verification policy: <strong>{selectedPackLabel}</strong>
+          {onChangePolicy ? (
+            <>
+              {" "}
+              <button type="button" className="abx-builder-inline-link" onClick={onChangePolicy}>
+                Change policy
+              </button>
+            </>
+          ) : null}
+        </p>
+      ) : null}
       <label className="abx-beginner-create-card__field">
         Application name
         <input

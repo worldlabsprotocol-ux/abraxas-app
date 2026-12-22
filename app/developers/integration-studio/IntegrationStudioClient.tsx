@@ -886,6 +886,7 @@ export function IntegrationStudioClient({
           autoRunTest={autoTestNewAppId === beginnerAppId}
           onAutoRunTestConsumed={() => setAutoTestNewAppId(null)}
           packId={packId}
+          onPackIdChange={setPackId}
           pathId={pathId}
           policyId={beginnerPolicyId}
           applicationName={applicationName}
