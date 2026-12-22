@@ -8,6 +8,8 @@ import { Btn } from "@/components/redesign/ui";
 import type { PolicyPackId } from "@/lib/partner/launchpad/policyPacks";
 import type { IntegrationStudioPathId } from "@/lib/partner/integrationStudio/contract";
 import { IntegrationStudioSessionHandoff } from "@/components/developers/IntegrationStudioSessionHandoff";
+import { IntegrationStudioPolicyPackChooser } from "@/components/developers/IntegrationStudioPolicyPackChooser";
+import { studioPackContract } from "@/lib/partner/integrationStudio/catalog";
 
 type ExistingApp = { id: string; application_name: string; policy_id: string };
 type Choice = "choose" | "new" | "existing" | "example";
@@ -15,7 +17,7 @@ type Choice = "choose" | "new" | "existing" | "example";
 export function IntegrationStudioBeginnerFlow({
   sessionChecked, signedIn, walletAuthorized, configuredAppId, configuredAppName, availableApps, choice,
   onChoiceChange, selectedAppId, onSelectedAppIdChange, autoRunTest,
-  onAutoRunTestConsumed, packId, pathId, policyId, applicationName,
+  onAutoRunTestConsumed, packId, onPackIdChange, pathId, policyId, applicationName,
   onApplicationNameChange, onCreateSandbox, submitting, createError,
   workspaceStatusLine, onContinueWithWallet, onRefreshSession,
   sessionTechnicalDetail = null,
@@ -34,6 +36,7 @@ export function IntegrationStudioBeginnerFlow({
   autoRunTest: boolean;
   onAutoRunTestConsumed: () => void;
   packId: PolicyPackId | null;
+  onPackIdChange: (packId: PolicyPackId | null) => void;
   pathId: IntegrationStudioPathId;
   policyId: string | null;
   applicationName: string;
@@ -131,8 +134,42 @@ export function IntegrationStudioBeginnerFlow({
   }
 
   if ((choice === "new" || choice === "example") && !configuredAppId) {
-    return <BeginnerCreateTestAppPanel workspaceStatusLine={workspaceStatusLine} applicationName={applicationName}
-      onApplicationNameChange={onApplicationNameChange} onSubmit={onCreateSandbox} submitting={submitting} error={createError} onBack={() => onChoiceChange("choose")} />;
+    if (!packId) {
+      return (
+        <BuilderActiveTask
+          taskKey="choose-policy-pack"
+          testId="beginner-policy-pack"
+          title="Choose a policy pack"
+          description="Select what your customers must prove before you create a sandbox test app."
+          action={
+            <IntegrationStudioPolicyPackChooser
+              testId="beginner-policy-pack-chooser"
+              packId={packId}
+              onPackIdChange={onPackIdChange}
+            />
+          }
+          advanced={
+            <button type="button" className="abx-builder-inline-link" onClick={() => onChoiceChange("choose")}>
+              Back
+            </button>
+          }
+        />
+      );
+    }
+    const selectedPackLabel = studioPackContract(packId)?.display_name ?? packId.replace(/_/g, " ");
+    return (
+      <BeginnerCreateTestAppPanel
+        workspaceStatusLine={workspaceStatusLine}
+        applicationName={applicationName}
+        onApplicationNameChange={onApplicationNameChange}
+        selectedPackLabel={selectedPackLabel}
+        onChangePolicy={() => onPackIdChange(null)}
+        onSubmit={onCreateSandbox}
+        submitting={submitting}
+        error={createError}
+        onBack={() => onChoiceChange("choose")}
+      />
+    );
   }
 
   return <IntegrationStudioRequestWorkbench packId={packId} pathId={pathId} policyId={policyId} applicationName={configuredAppName}

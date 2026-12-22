@@ -19,7 +19,7 @@ const base = {
   configuredAppId: null, availableApps: [{ id: "owned-app", application_name: "My app", policy_id: "wallet_control" }],
   choice: "choose" as const, onChoiceChange: vi.fn(), selectedAppId: null,
   onSelectedAppIdChange: vi.fn(), autoRunTest: false, onAutoRunTestConsumed: vi.fn(),
-  packId: "wallet_control" as const, pathId: "verify_with_abraxas" as const, policyId: "wallet_control",
+  packId: "wallet_control" as const, onPackIdChange: vi.fn(), pathId: "verify_with_abraxas" as const, policyId: "wallet_control",
   applicationName: "", onApplicationNameChange: vi.fn(), onCreateSandbox: vi.fn(), submitting: false,
   createError: "", workspaceStatusLine: "Ready", onContinueWithWallet: vi.fn(), onRefreshSession: vi.fn(),
 };
@@ -48,6 +48,26 @@ describe("beginner integration choice", () => {
     render(<IntegrationStudioBeginnerFlow {...base} signedIn={false} walletAuthorized={false} />);
     expect(screen.getByTestId("beginner-sign-in-required")).toBeInTheDocument();
     expect(screen.queryByText("My app")).not.toBeInTheDocument();
+  });
+  it("requires explicit policy pack selection before create test app", () => {
+    render(<IntegrationStudioBeginnerFlow {...base} choice="new" packId={null} />);
+    expect(screen.getByTestId("beginner-policy-pack")).toBeInTheDocument();
+    expect(screen.queryByTestId("beginner-create-test-app")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Sandbox institutional protocol access/i }));
+    expect(base.onPackIdChange).toHaveBeenCalledWith("sandbox_institutional_protocol_access");
+  });
+  it("shows create panel after policy pack is selected", () => {
+    render(
+      <IntegrationStudioBeginnerFlow
+        {...base}
+        choice="new"
+        packId="sandbox_institutional_protocol_access"
+      />,
+    );
+    expect(screen.getByTestId("beginner-create-test-app")).toBeInTheDocument();
+    expect(screen.getByTestId("beginner-selected-policy-pack")).toHaveTextContent(/Sandbox institutional/i);
+    fireEvent.click(screen.getByRole("button", { name: /Change policy/i }));
+    expect(base.onPackIdChange).toHaveBeenCalledWith(null);
   });
   it("offers sandbox API attach when wallet sign-in is unavailable", () => {
     render(
