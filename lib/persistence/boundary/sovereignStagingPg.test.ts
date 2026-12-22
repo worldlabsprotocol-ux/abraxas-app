@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { PRODUCTION_SUPABASE_PROJECT_REF } from "@/lib/passport/productionMigrationRelease";
+import { SOVEREIGN_PRODUCTION_MAIN_DATABASE_ID } from "@/lib/sovereignRuntime/sovereignStagingConstants";
 import {
   buildSovereignStagingPoolConfig,
+  classifySovereignStagingProbeFailure,
   explainSovereignStagingPoolRefusal,
   getSovereignStagingPgPool,
   resetSovereignStagingPgPoolForTests,
   resolveSovereignStagingDatabaseUrl,
 } from "./sovereignStagingPg";
+
+const MAIN_PG_URL = `postgresql://abraxas@db.${PRODUCTION_SUPABASE_PROJECT_REF}.supabase.co:5432/postgres`;
 
 describe("sovereign trust execution PostgreSQL binding", () => {
   it("accepts an explicit institutional binding", () => {
@@ -104,14 +109,48 @@ describe("sovereign trust execution PostgreSQL binding", () => {
         ABRAXAS_PG_SSL: "require",
       },
     )?.code).toBe("shared_demo_database_denied");
-    expect(explainSovereignStagingPoolRefusal(
-      "postgresql://abraxas@db.bztwutzprwsdrtqdpymf.supabase.co:5432/postgres",
-      {
-        ABRAXAS_SOVEREIGN_ENV_CLASS: "institutional",
-        ABRAXAS_SOVEREIGN_DATABASE_ID: "abraxas_sandbox_trust",
-        ABRAXAS_DATABASE_URL: "postgresql://abraxas@db.bztwutzprwsdrtqdpymf.supabase.co:5432/postgres",
-        ABRAXAS_PG_SSL: "require",
-      },
-    )?.code).toBe("production_supabase_ref_forbidden");
+    expect(explainSovereignStagingPoolRefusal(MAIN_PG_URL, {
+      ABRAXAS_SOVEREIGN_ENV_CLASS: "institutional",
+      ABRAXAS_SOVEREIGN_DATABASE_ID: "abraxas_sandbox_trust",
+      ABRAXAS_DATABASE_URL: MAIN_PG_URL,
+      ABRAXAS_PG_SSL: "require",
+    })?.code).toBe("production_supabase_ref_forbidden");
+  });
+
+  it("permits MAIN when institutional transactional bind is explicitly authorized", () => {
+    const env = {
+      ABRAXAS_SOVEREIGN_ENV_CLASS: "institutional",
+      ABRAXAS_SOVEREIGN_DATABASE_ID: SOVEREIGN_PRODUCTION_MAIN_DATABASE_ID,
+      ABRAXAS_DATABASE_URL: MAIN_PG_URL,
+      ABRAXAS_SOVEREIGN_PRODUCTION_TRANSACTIONAL_BIND_AUTHORIZATION: "operator-main-bind-test",
+      ABRAXAS_SOVEREIGN_PRODUCTION_TRANSACTIONAL_BIND_AUTHORIZATION_EXPECTED: "operator-main-bind-test",
+      ABRAXAS_PG_SSL: "require",
+      ABRAXAS_PG_SSL_REJECT_UNAUTHORIZED: "1",
+    };
+    expect(explainSovereignStagingPoolRefusal(MAIN_PG_URL, env)).toBeNull();
+  });
+
+  it("classifies policy refusal separately from connection failure for probes", () => {
+    const refusal = explainSovereignStagingPoolRefusal(MAIN_PG_URL, {
+      ABRAXAS_SOVEREIGN_ENV_CLASS: "institutional",
+      ABRAXAS_SOVEREIGN_DATABASE_ID: "abraxas_sandbox_trust",
+      ABRAXAS_DATABASE_URL: MAIN_PG_URL,
+    });
+    expect(refusal?.code).toBe("production_supabase_ref_forbidden");
+    expect(
+      classifySovereignStagingProbeFailure({
+        databaseUrl: MAIN_PG_URL,
+        env: {},
+        policyRefusal: refusal,
+      }),
+    ).toBe("policy_refusal");
+    expect(
+      classifySovereignStagingProbeFailure({
+        databaseUrl: MAIN_PG_URL,
+        env: {},
+        policyRefusal: null,
+        connectionError: "ECONNREFUSED",
+      }),
+    ).toBe("connection_failure");
   });
 });

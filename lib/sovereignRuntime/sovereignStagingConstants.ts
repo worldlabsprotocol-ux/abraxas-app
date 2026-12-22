@@ -6,6 +6,9 @@ import { SOVEREIGN_RUNTIME_SCHEMA_MANIFEST } from "@/lib/databaseRecovery/sovere
 /** Persistent sovereign staging database identity (Build #558). */
 export const SOVEREIGN_STAGING_DATABASE_ID = "abraxas_sovereign_staging";
 
+/** Explicit database identity for authorized Supabase MAIN transactional bind. */
+export const SOVEREIGN_PRODUCTION_MAIN_DATABASE_ID = "abraxas_production";
+
 /** Monotonic sovereign schema bundle label for staging runbooks. */
 export const SOVEREIGN_RUNTIME_SCHEMA_VERSION = "sovereign-runtime-v558";
 

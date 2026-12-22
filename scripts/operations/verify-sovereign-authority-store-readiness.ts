@@ -8,6 +8,7 @@
  *   npx tsx scripts/operations/verify-sovereign-authority-store-readiness.ts
  */
 import {
+  classifySovereignStagingProbeFailure,
   explainSovereignStagingPoolRefusal,
   getSovereignStagingPgPool,
   querySovereignStagingPg,
@@ -29,9 +30,7 @@ function redactedHost(databaseUrl: string): string {
 
 const stagingUrl = resolveSovereignStagingDatabaseUrl(env);
 const identityErr = validateSovereignDatabaseIdentity(env);
-const refusal = stagingUrl
-  ? explainSovereignStagingPoolRefusal(stagingUrl, env)
-  : { code: "missing_staging_url", message: "No sovereign staging database URL resolved" };
+const policyRefusal = stagingUrl ? explainSovereignStagingPoolRefusal(stagingUrl, env) : null;
 
 const report = {
   sovereign_env_class: env.ABRAXAS_SOVEREIGN_ENV_CLASS?.trim() ?? null,
@@ -41,7 +40,8 @@ const report = {
   database_host: stagingUrl ? redactedHost(stagingUrl) : null,
   database_identity_ok: identityErr === null,
   database_identity_issue: identityErr?.code ?? null,
-  pool_refusal_code: refusal?.code ?? null,
+  pool_refusal_code: policyRefusal?.code ?? (stagingUrl ? null : "missing_staging_url"),
+  pool_failure_kind: null as string | null,
   pool_available: false,
   postgres_ping: false,
   table_partner_launchpad_applications: false,
@@ -77,6 +77,7 @@ async function main() {
   }
 
   if (!stagingUrl) {
+    report.pool_failure_kind = "configuration_missing";
     report.detail.push(
       "Set ABRAXAS_DATABASE_URL for institutional sovereign staging, or enable validated Passport hybrid (ABRAXAS_PASSPORT_TRANSACTION_PG + ABRAXAS_PASSPORT_DATABASE_URL).",
     );
@@ -84,8 +85,13 @@ async function main() {
     process.exit(2);
   }
 
-  if (refusal) {
-    report.detail.push(`Pool refused: ${refusal.code}`);
+  report.pool_failure_kind = classifySovereignStagingProbeFailure({
+    databaseUrl: stagingUrl,
+    env,
+    policyRefusal,
+  });
+  if (policyRefusal) {
+    report.detail.push(`Pool refused (policy_refusal): ${policyRefusal.code} — ${policyRefusal.message}`);
     console.log(JSON.stringify(report, null, 2));
     process.exit(2);
   }
@@ -102,7 +108,9 @@ async function main() {
     const ping = await pool.query("select 1 as ok");
     report.postgres_ping = ping.rows[0]?.ok === 1;
   } catch (e) {
-    report.detail.push(`Ping failed: ${e instanceof Error ? e.message : String(e)}`);
+    const pingError = e instanceof Error ? e.message : String(e);
+    report.pool_failure_kind = "connection_failure";
+    report.detail.push(`Ping failed (connection_failure): ${pingError}`);
     console.log(JSON.stringify(report, null, 2));
     process.exit(2);
   }
