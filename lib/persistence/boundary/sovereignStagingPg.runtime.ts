@@ -54,6 +54,24 @@ export function buildSovereignStagingPoolConfig(
   return config;
 }
 
+export type SovereignStagingProbeFailureKind =
+  | "policy_refusal"
+  | "connection_failure"
+  | "configuration_missing";
+
+/** Distinguish policy refusal from connectivity/configuration for operator probes. */
+export function classifySovereignStagingProbeFailure(input: {
+  databaseUrl: string | null;
+  env: Record<string, string | undefined>;
+  policyRefusal: SovereignActivationIssue | SovereignIsolationIssue | null;
+  connectionError?: string | null;
+}): SovereignStagingProbeFailureKind | null {
+  if (input.policyRefusal) return "policy_refusal";
+  if (!input.databaseUrl) return "configuration_missing";
+  if (input.connectionError) return "connection_failure";
+  return null;
+}
+
 export function explainSovereignStagingPoolRefusal(
   databaseUrl: string,
   env: Record<string, string | undefined>,
@@ -62,7 +80,7 @@ export function explainSovereignStagingPoolRefusal(
     const hybridUrl = resolveHybridPassportExplicitDatabaseUrl(env);
     if (hybridUrl && hybridUrl === databaseUrl) return null;
   }
-  const blocked = assertNotProductionSupabaseProject(databaseUrl);
+  const blocked = assertNotProductionSupabaseProject(databaseUrl, env);
   if (blocked) return blocked;
   const envClass = parseSovereignEnvClass(env);
   if (envClass === "institutional" || envClass === "staging") {
