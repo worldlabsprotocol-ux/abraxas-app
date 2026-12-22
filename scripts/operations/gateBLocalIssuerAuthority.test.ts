@@ -1,0 +1,121 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import pg from "pg";
+import { generateTestSigningKeyPair } from "@/lib/decisionReceipts/signing";
+import { applySovereignSliceSchema } from "@/lib/persistence/boundary/sovereignSlice/bootstrap";
+import { GOVERNANCE_OPERATOR_PG_URL_ENV } from "@/lib/persistence/boundary/governanceOperatorPg";
+import { resetGovernanceOperatorPgPoolForTests } from "@/lib/persistence/boundary/governanceOperatorPg";
+import { resetSovereignStagingPgPoolForTests } from "@/lib/persistence/boundary/sovereignStagingPg";
+import { provisionDisposableSovereignRoleUrls } from "@/lib/persistence/boundary/issuerAuthority/disposableSovereignRoles";
+import {
+  GATE_B_LOCAL_BOOTSTRAP_APPROVAL_ENV,
+  applyGateBLocalIssuerBootstrap,
+  gateBLocalBootstrapMisuseReason,
+  planGateBLocalIssuerBootstrap,
+  probeLocalIssuerAuthorityReadiness,
+} from "./gateBLocalIssuerAuthority";
+
+describe("gate B local issuer authority operator helpers", () => {
+  it("refuses apply without approval or governance URL", () => {
+    const receipt = generateTestSigningKeyPair("gate-b-plan-receipt");
+    const anchor = generateTestSigningKeyPair("gate-b-plan-anchor");
+    const env: Record<string, string> = {
+      VERCEL_ENV: "development",
+      ABRAXAS_SIGNING_KEY: JSON.stringify(receipt.privateKeyJwk),
+      ABRAXAS_SIGNING_KEY_ID: receipt.signingKeyId,
+      ABRAXAS_ISSUER_AUTHORITY_ANCHOR_KEY_ID: anchor.signingKeyId,
+      ABRAXAS_ISSUER_AUTHORITY_ANCHOR_PUBLIC_JWK: JSON.stringify(anchor.publicKeyJwk),
+      ABRAXAS_ISSUER_AUTHORITY_ANCHOR_PRIVATE_JWK: JSON.stringify(anchor.privateKeyJwk),
+    };
+    const plan = planGateBLocalIssuerBootstrap({ env, apply: !false });
+    expect(plan.allowed).toBe(false);
+    expect(plan.refusal_reason).toBe("gate_b_local_bootstrap_not_approved");
+  });
+
+  it("dry-run succeeds without approval", () => {
+    const plan = planGateBLocalIssuerBootstrap({
+      env: { VERCEL_ENV: "development" },
+      apply: false,
+    });
+    expect(plan.mode).toBe("dry_run");
+    expect(plan.misuse_reason).toBeNull();
+    expect(plan.env_var_names).toContain(GATE_B_LOCAL_BOOTSTRAP_APPROVAL_ENV);
+    expect(plan.independent_verifier_pin?.anchor_key_id).toBeTruthy();
+  });
+
+  it("blocks production runtime misuse", () => {
+    const reason = gateBLocalBootstrapMisuseReason({
+      VERCEL_ENV: "production",
+      ABRAXAS_RUNTIME_ENV: "production",
+    });
+    expect(reason).toBe("gate_b_bootstrap_forbidden_production_runtime");
+  });
+});
+
+const PROOF = process.env.ABRAXAS_SOVEREIGN_OPERATIONAL_PROOF === "1";
+const describeProof = PROOF ? describe : describe.skip;
+
+describeProof("gate B local issuer authority disposable apply", () => {
+  const receipt = generateTestSigningKeyPair("gate-b-apply-receipt");
+  const anchor = generateTestSigningKeyPair("gate-b-apply-anchor");
+  const status = generateTestSigningKeyPair("gate-b-apply-status");
+  const governance = generateTestSigningKeyPair("gate-b-apply-governance");
+  let pool: pg.Pool;
+  let outputDir: string;
+
+  beforeAll(async () => {
+    outputDir = mkdtempSync(join(tmpdir(), "gate-b-local-bootstrap-"));
+    process.env.ABRAXAS_SOVEREIGN_ENV_CLASS = "disposable";
+    process.env.VERCEL_ENV = "development";
+    process.env.ABRAXAS_SIGNING_KEY = JSON.stringify(receipt.privateKeyJwk);
+    process.env.ABRAXAS_SIGNING_KEY_ID = receipt.signingKeyId;
+    process.env.ABRAXAS_ISSUER_AUTHORITY_ANCHOR_KEY_ID = anchor.signingKeyId;
+    process.env.ABRAXAS_ISSUER_AUTHORITY_ANCHOR_PUBLIC_JWK = JSON.stringify(anchor.publicKeyJwk);
+    process.env.ABRAXAS_ISSUER_AUTHORITY_ANCHOR_PRIVATE_JWK = JSON.stringify(anchor.privateKeyJwk);
+    process.env.ABRAXAS_STATUS_SIGNER_KEY_ID = status.signingKeyId;
+    process.env.ABRAXAS_STATUS_SIGNER_PUBLIC_JWK = JSON.stringify(status.publicKeyJwk);
+    process.env.ABRAXAS_STATUS_SIGNER_PRIVATE_JWK = JSON.stringify(status.privateKeyJwk);
+    process.env[GATE_B_LOCAL_BOOTSTRAP_APPROVAL_ENV] = "1";
+    process.env.ABRAXAS_GATE_B_LOCAL_GOVERNANCE_PRIVATE_JWK = JSON.stringify(governance.privateKeyJwk);
+    process.env.ABRAXAS_GATE_B_LOCAL_GOVERNANCE_PUBLIC_JWK = JSON.stringify(governance.publicKeyJwk);
+    process.env.ABRAXAS_GATE_B_LOCAL_GOVERNANCE_KEY_ID = governance.signingKeyId;
+
+    const dbName = "abraxas_gate_b_local_bootstrap";
+    const admin = new pg.Pool({
+      connectionString: "postgresql://postgres:postgres@127.0.0.1:5432/postgres",
+    });
+    await admin.query(`drop database if exists "${dbName}" with (force)`);
+    await admin.query(`create database "${dbName}"`);
+    await admin.end();
+    resetSovereignStagingPgPoolForTests();
+    resetGovernanceOperatorPgPoolForTests();
+    pool = new pg.Pool({ connectionString: `postgresql://postgres:postgres@127.0.0.1:5432/${dbName}` });
+    await applySovereignSliceSchema(pool);
+    const urls = await provisionDisposableSovereignRoleUrls({ databaseName: dbName, adminPool: pool });
+    process.env.ABRAXAS_DATABASE_URL = urls.runtimeUrl;
+    process.env.ABRAXAS_DISPOSABLE_PG_TEST_URL = urls.runtimeUrl;
+    process.env.ABRAXAS_DISPOSABLE_PG_ADMIN_URL = urls.adminUrl;
+    process.env[GOVERNANCE_OPERATOR_PG_URL_ENV] = urls.operatorUrl;
+  }, 120_000);
+
+  afterAll(async () => {
+    await pool?.end().catch(() => undefined);
+    rmSync(outputDir, { recursive: !false, force: !false });
+    resetSovereignStagingPgPoolForTests();
+    resetGovernanceOperatorPgPoolForTests();
+  });
+
+  it("bootstrap apply then probe passes", async () => {
+    const env = { ...process.env };
+    const applied = await applyGateBLocalIssuerBootstrap({ env, outputDir });
+    expect(applied.ok).toBeTruthy();
+    if (!applied.ok) return;
+
+    const probe = await probeLocalIssuerAuthorityReadiness(env, { loaded: false, path: ".env.local" });
+    expect(probe.ok).toBeTruthy();
+    expect(probe.issuer_authority_continuity.reusable_existing_row).toBeTruthy();
+    expect(probe.reason_codes).toEqual([]);
+  });
+});
