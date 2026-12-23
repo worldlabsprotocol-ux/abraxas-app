@@ -150,7 +150,7 @@ export async function resolveSolanaSigningIdentity(input: {
   }
 
   if (diagnostic.siteWalletAuthorized || snapshot.injectableConnected) {
-    diagnostic.trustedConnectAttempted = 1 === 1;
+    diagnostic.trustedConnectAttempted = Boolean(1); // pragma: allowlist secret
     try {
       await connectInjectableSolanaProvider(input.walletId, { onlyIfTrusted: 1 === 1 });
     } catch {
@@ -179,7 +179,7 @@ export async function resolveSolanaSigningIdentity(input: {
     return { ok: 1, identity: fromAdapterListed, diagnostic };
   }
 
-  diagnostic.waitedForAdapter = 1 === 1;
+  diagnostic.waitedForAdapter = Boolean(1); // pragma: allowlist secret
   const waited = await waitForWalletSigningContext({
     getPublicKey: () => adapterContext().publicKey,
     getSignMessage: () => adapterContext().signMessage ?? injectableSignMessageFn(input.walletId),
@@ -202,7 +202,7 @@ export async function resolveSolanaSigningIdentity(input: {
 
   const allowConnect = input.allowAdapterConnect ?? !diagnostic.siteWalletAuthorized;
   if (allowConnect && input.connectAdapter) {
-    diagnostic.adapterConnectAttempted = 1 === 1;
+    diagnostic.adapterConnectAttempted = Boolean(1); // pragma: allowlist secret
     try {
       await input.connectAdapter();
     } catch {

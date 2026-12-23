@@ -56,9 +56,9 @@ import {
 } from "@/lib/nav/solanaSignInDialogChrome";
 import {
   describeSigningIdentityFailure,
-  resolveSolanaSigningIdentity,
+  resolveAuthoritativeNativeSolanaSigningIdentity,
   type ResolvedSolanaSigningIdentity,
-} from "@/lib/wallet/resolveSolanaSigningIdentity";
+} from "@/lib/wallet/nativeSolanaSigningIdentity";
 import { AbraxasProcessingEmblem } from "@/components/brand/AbraxasProcessingEmblem";
 import styles from "./SolanaAccountSignInDialog.module.css";
 
@@ -288,7 +288,7 @@ export function SolanaAccountSignInDialog({
         reactConnected: connectedRef.current,
       });
       const siteAuthorized = isSolanaSiteAuthorized(siteAuth);
-      const resolved = await resolveSolanaSigningIdentity({
+      const resolved = await resolveAuthoritativeNativeSolanaSigningIdentity({
         walletId,
         listed,
         wallets: walletsRef.current,

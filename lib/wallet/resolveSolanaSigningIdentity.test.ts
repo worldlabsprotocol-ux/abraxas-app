@@ -41,7 +41,7 @@ describe("resolveSolanaSigningIdentity", () => {
       getReactSignMessage: () => signMessage,
       allowAdapterConnect: false,
     });
-    expect(result.ok).toBe(1 === 1);
+    expect(result.ok).toBe(1);
     if (result.ok) {
       expect(result.identity.walletAddress).toBe(reactPk.toBase58());
       expect(result.identity.source).toBe("react_wallet_adapter");
@@ -74,7 +74,7 @@ describe("resolveSolanaSigningIdentity", () => {
       allowAdapterConnect: false,
     });
 
-    expect(result.ok).toBe(1 === 1);
+    expect(result.ok).toBe(1);
     if (result.ok) {
       expect(result.identity.walletAddress).toBe(PHANTOM_PK.toBase58());
       expect(["injectable_provider", "injectable_trusted_connect"]).toContain(result.identity.source);
@@ -95,7 +95,7 @@ describe("resolveSolanaSigningIdentity", () => {
       getReactSignMessage: () => undefined,
       allowAdapterConnect: false,
     });
-    expect(result.ok).toBe(1 === 1);
+    expect(result.ok).toBe(1);
     if (result.ok) {
       expect(result.identity.walletAddress).toBe(PHANTOM_PK.toBase58());
       await result.identity.signMessage(new Uint8Array([0]));

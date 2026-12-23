@@ -123,7 +123,7 @@ test.describe("Account applications operator sign-in journey", () => {
     await expect(page.getByTestId("sol-account-signin-dialog")).toHaveCount(0);
   });
 
-  test("site-authorized Phantom shows Review after connect rejection", async ({ page }) => {
+  test("MOCKED — site-authorized Phantom shows Review after connect rejection", async ({ page }) => {
     await mockApplicationsOperatorState(page);
     await page.addInitScript(() => {
       const pubkey = {
