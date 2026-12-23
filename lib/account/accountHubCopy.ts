@@ -94,3 +94,8 @@ export const ACCOUNT_PARTNER_LINKED_MEMBERSHIPS_TITLE = "Applications linked to 
 
 export const ACCOUNT_HOLDER_SIGN_IN_REQUIRED =
   "Sign in to view your account hub. Passport and Launchpad operator sessions remain separate." as const;
+
+export const ACCOUNT_OPERATOR_NATIVE_SIGN_IN_CTA = "Sign in to Abraxas account" as const;
+
+export const ACCOUNT_OPERATOR_NATIVE_SIGN_IN_GUIDANCE =
+  "Partner membership and recovery require a durable Abraxas account. Connect your Solana wallet and approve the sign-in message in your wallet — this is separate from an ephemeral workspace wallet session and does not grant Launchpad by itself." as const;

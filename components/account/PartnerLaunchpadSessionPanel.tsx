@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Btn } from "@/components/redesign/ui";
 import { ABRAXAS_FONT_MONO, ABRAXAS_FONT_SANS } from "@/lib/abraxasTypography";
 import { launchpadResumeHref } from "@/lib/partner/activationPath";
@@ -11,7 +12,13 @@ import {
   ACCOUNT_PARTNER_RECOVERY_TITLE,
   ACCOUNT_PARTNER_SESSION_BODY,
   ACCOUNT_PARTNER_SESSION_TITLE,
+  ACCOUNT_OPERATOR_NATIVE_SIGN_IN_CTA,
 } from "@/lib/account/accountHubCopy";
+import {
+  beginNativeAccountSignInJourney,
+  nativeAccountApplicationsHref,
+  NATIVE_ACCOUNT_SIGN_IN_SECTION_ID,
+} from "@/lib/account/nativeAccountSignInEntry";
 import { INSTITUTIONAL_SANDBOX_LAUNCHPAD_HREF } from "@/lib/partner/launchpad/institutionalActivationEntry";
 import {
   claimApplicationMembershipWithApiKey,
@@ -49,6 +56,9 @@ export function PartnerLaunchpadSessionPanel({
   const [busy, setBusy] = useState(false);
   const [nativeAccountSignedIn, setNativeAccountSignedIn] = useState(false);
   const [showApiKeyFallback, setShowApiKeyFallback] = useState(false);
+  const [nativeSignInPending, setNativeSignInPending] = useState(false);
+  const pathname = usePathname();
+  const onApplicationsPage = pathname === "/account/applications";
 
   useEffect(() => {
     void (async () => {
@@ -202,9 +212,23 @@ export function PartnerLaunchpadSessionPanel({
               >
                 Resume Launchpad with account
               </Btn>
+            ) : onApplicationsPage ? (
+              <Btn
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                aria-controls={NATIVE_ACCOUNT_SIGN_IN_SECTION_ID}
+                aria-expanded={nativeSignInPending}
+                onClick={() => {
+                  setNativeSignInPending(1 === 1);
+                  beginNativeAccountSignInJourney({ reason: "operator_launchpad" });
+                }}
+              >
+                {ACCOUNT_OPERATOR_NATIVE_SIGN_IN_CTA}
+              </Btn>
             ) : (
-              <Btn href="/account/applications" size="sm" variant="secondary">
-                Sign in to Abraxas account
+              <Btn href={nativeAccountApplicationsHref()} size="sm" variant="secondary">
+                {ACCOUNT_OPERATOR_NATIVE_SIGN_IN_CTA}
               </Btn>
             )}
           </div>

@@ -512,6 +512,7 @@ export function SolanaAccountSignInDialog({
       }}
     >
       <div className={styles.panel} ref={panelRef}>
+        <div className={styles.panelScroll}>
         <div className={styles.hero}>
           <AbraxasProcessingEmblem size={64} pulse={pending} className={styles.heroEmblem} />
         </div>
@@ -670,6 +671,14 @@ export function SolanaAccountSignInDialog({
           </>
         ) : null}
 
+        {walletConnected && phase === "connected" && !localError ? (
+          <p className={styles.signInFootnote}>
+            Review the request, then approve it in your wallet.
+          </p>
+        ) : null}
+        </div>
+
+        <div className={styles.panelFooter}>
         <div className={styles.actions}>
           {showReviewPrimary ? (
             <button
@@ -736,12 +745,7 @@ export function SolanaAccountSignInDialog({
             </button>
           ) : null}
         </div>
-
-        {walletConnected && phase === "connected" && !localError ? (
-          <p className={styles.signInFootnote}>
-            Review the request, then approve it in your wallet.
-          </p>
-        ) : null}
+        </div>
       </div>
     </div>
   );

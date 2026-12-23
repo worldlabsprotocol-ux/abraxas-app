@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { RedesignPage } from "@/components/redesign/RedesignPage";
 import { PageHeader, ContentCard } from "@/components/redesign/RedesignContent";
 import { Btn } from "@/components/redesign/ui";
@@ -16,6 +16,11 @@ import { useAccountOverview, ACCOUNT_OVERVIEW_QUERY_KEY } from "@/lib/hooks/useA
 import { useQueryClient } from "@tanstack/react-query";
 import { INSTITUTIONAL_INTEGRATION_WORKSPACE_HREF } from "@/lib/partner/launchpad/institutionalActivationEntry";
 import { InstitutionalDeveloperJourneyNav } from "@/components/developers/InstitutionalDeveloperJourneyNav";
+import {
+  dispatchOpenNativeAccountSignIn,
+  NATIVE_ACCOUNT_SIGN_IN_SECTION_ID,
+  scrollToNativeAccountSignInSection,
+} from "@/lib/account/nativeAccountSignInEntry";
 
 export default function AccountApplicationsPage() {
   const qc = useQueryClient();
@@ -23,6 +28,13 @@ export default function AccountApplicationsPage() {
   const [partnerSignedIn, setPartnerSignedIn] = useState<boolean | null>(null);
 
   const partnerActive = partnerSignedIn ?? overview?.partner_console.authenticated ?? false;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.location.hash !== `#${NATIVE_ACCOUNT_SIGN_IN_SECTION_ID}`) return;
+    scrollToNativeAccountSignInSection();
+    dispatchOpenNativeAccountSignIn({ reason: "page_hash" });
+  }, []);
 
   const onSessionChange = useCallback(
     (authenticated: boolean) => {
@@ -44,7 +56,7 @@ export default function AccountApplicationsPage() {
         <AccountSessionsNotice />
       </div>
 
-      <ContentCard title="Your Abraxas account">
+      <ContentCard id={NATIVE_ACCOUNT_SIGN_IN_SECTION_ID} title="Your Abraxas account">
         <p style={{ margin: "0 0 0.75rem", fontSize: "0.82rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
           Solana wallet sign-in for Launchpad, sandbox applications, and premium integration paths. Identity verification
           is only required when a specific application policy demands it.
