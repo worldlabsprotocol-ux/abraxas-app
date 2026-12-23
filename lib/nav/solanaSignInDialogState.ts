@@ -117,7 +117,7 @@ export function mapWalletConnectFailure(
       : "Phantom is not ready to connect. Unlock the extension, refresh, then try again.";
   }
   if (name === "WalletConnectionError" || message === "wallet_connection_rejected") {
-    return "Connection request rejected. Open your wallet and approve the connection, or choose another wallet.";
+    return "Connection request was rejected or is already open in Phantom. If your wallet is already connected to localhost, click Review sign-in request — site connection is not Abraxas account sign-in.";
   }
   if (name === "WalletNotReadyError") {
     return walletId === "Solflare"
@@ -131,7 +131,7 @@ export function mapWalletConnectFailure(
       : "Phantom is not ready yet. Unlock the extension or try again.";
   }
   if (lower.includes("rejected") || lower.includes("user rejected") || lower.includes("cancel")) {
-    return "Connection request dismissed. Choose a wallet and try again.";
+    return "Connection dismissed. If Phantom is already connected, use Review sign-in request. Otherwise choose a wallet and try again.";
   }
   if (lower.includes("not found") || lower.includes("not detected")) {
     return "Wallet not detected. Install the extension or choose another wallet.";

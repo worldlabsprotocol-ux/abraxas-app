@@ -38,22 +38,40 @@ export function detectInjectableWallet(walletId: PreferredSolanaWalletId): boole
   return walletId === "Phantom" ? detectPhantomInjectable() : detectSolflareInjectable();
 }
 
+type InjectableSolanaProvider = {
+  connect?: () => Promise<unknown>;
+  isConnected?: boolean;
+  publicKey?: unknown;
+};
+
 /** Direct provider connect while adapter readyState catches up (same user gesture). */
-export async function connectInjectableSolanaProvider(walletId: PreferredSolanaWalletId): Promise<void> {
+export async function connectInjectableSolanaProvider(
+  walletId: PreferredSolanaWalletId,
+  options?: { skipIfAuthorized?: boolean },
+): Promise<void> {
   if (typeof window === "undefined") {
     throw new Error("wallet_provider_unavailable");
   }
   const w = window as InjectableWindow;
+  const alreadyAuthorized = (provider: InjectableSolanaProvider | undefined) =>
+    Boolean(
+      options?.skipIfAuthorized
+      && (provider?.isConnected || provider?.publicKey),
+    );
+
   if (walletId === "Phantom") {
-    const provider = w.phantom?.solana ?? w.solana;
+    const provider = (w.phantom?.solana ?? w.solana) as InjectableSolanaProvider | undefined;
     if (provider && typeof provider.connect === "function") {
+      if (alreadyAuthorized(provider)) return;
       await provider.connect();
       return;
     }
   }
   if (walletId === "Solflare") {
-    const provider = (w as { solflare?: { connect?: () => Promise<unknown> } }).solflare ?? w.solana;
+    const provider = ((w as { solflare?: InjectableSolanaProvider }).solflare
+      ?? w.solana) as InjectableSolanaProvider | undefined;
     if (provider && typeof provider.connect === "function") {
+      if (alreadyAuthorized(provider)) return;
       await provider.connect();
       return;
     }

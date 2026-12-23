@@ -100,6 +100,7 @@ export function SolanaAccountSignInDialog({
   const signInAbortRef = useRef<AbortController | null>(null);
   const signAttemptGenerationRef = useRef(0);
   const signInFlightRef = useRef(false);
+  const connectInFlightRef = useRef(false);
 
   const [phase, setPhase] = useState<SolanaSignInPhase>("idle");
   const [localError, setLocalError] = useState<string | null>(null);
@@ -233,11 +234,19 @@ export function SolanaAccountSignInDialog({
 
   const connectWallet = useCallback(
     async (walletName: PreferredSolanaWalletId) => {
+      if (connectInFlightRef.current || connecting) return;
+      if (publicKeyRef.current && walletRef.current?.adapter.name === walletName) {
+        setPhase("connected");
+        setLocalError(null);
+        setError(null);
+        return;
+      }
       setLocalError(null);
       setError(null);
       setSelectedWalletName(walletName);
       setPhase("connecting");
-      setBusy(true);
+      connectInFlightRef.current = 1 === 1;
+      setBusy(!!document);
       try {
         try {
           await waitForSolanaWalletAdapter({
@@ -282,9 +291,21 @@ export function SolanaAccountSignInDialog({
           setError(msg);
           return;
         }
-        setPhase("failure");
+        if (publicKeyRef.current && walletRef.current?.adapter.name === walletName) {
+          setPhase("connected");
+          setLocalError(null);
+          setError(null);
+          return;
+        }
         const diagnostic =
           error instanceof WalletConnectSequenceError ? error.diagnostic : undefined;
+        if (diagnostic?.reusedExistingConnection || diagnostic?.publicKeyReturned) {
+          setPhase("connected");
+          setLocalError(null);
+          setError(null);
+          return;
+        }
+        setPhase("failure");
         logWalletConnectFailure(error, {
           walletId: walletName,
           stage: diagnostic?.stage,
@@ -302,10 +323,11 @@ export function SolanaAccountSignInDialog({
         setLocalError(msg);
         setError(msg);
       } finally {
+        connectInFlightRef.current = false;
         setBusy(false);
       }
     },
-    [connect, select, setBusy, setError, wallets, offers],
+    [connect, connecting, select, setBusy, setError, wallets, offers],
   );
 
   const runSign = useCallback(async () => {
