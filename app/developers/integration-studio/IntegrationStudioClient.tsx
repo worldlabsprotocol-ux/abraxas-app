@@ -73,6 +73,11 @@ import { establishLaunchpadSessionWithAccount } from "@/lib/partner/launchpad/la
 import { readHomeBuilderDiscoveryIntent } from "@/lib/home/homeBuilderDiscovery";
 import { focusHomepageBuilderWorkspace } from "@/lib/home/homepageWorkspaceFocus";
 import { capturePostAuthResumePath } from "@/lib/nav/postAuthResume";
+import {
+  BEGINNER_CHOICE_STORAGE_KEY,
+  nativeAccountSessionAuthenticated,
+  resolveStudioResumeApplicationId,
+} from "@/lib/developers/integrationStudioLaunchpadResume";
 import { IntegrationStudioBeginnerFlow } from "@/components/developers/IntegrationStudioBeginnerFlow";
 import { IntegrationStudioRequestWorkbench } from "@/components/developers/IntegrationStudioRequestWorkbench";
 import { IntegrationStudioSessionHandoff } from "@/components/developers/IntegrationStudioSessionHandoff";
@@ -105,8 +110,6 @@ import {
 const FONT = ABRAXAS_FONT_SANS;
 const MONO = ABRAXAS_FONT_MONO;
 const STUDIO_DRAFT_STORAGE_KEY = "abraxas_integration_studio_draft_v1";
-const BEGINNER_CHOICE_STORAGE_KEY = "abraxas_beginner_integration_choice_v1";
-
 const PATH_LABEL: Record<IntegrationStudioPathId, string> = {
   verify_with_abraxas: "Verify with Abraxas",
   hosted_partner_flow: "Hosted Partner Flow",
@@ -504,13 +507,31 @@ export function IntegrationStudioClient({
       const data = await res.json() as { authenticated?: boolean; partner_id?: string };
       let authenticated = Boolean(data.authenticated);
       if (!authenticated) {
-        const restored = await establishLaunchpadSessionWithAccount({ applicationId: configuredAppId });
+        const resumeApplicationId = resolveStudioResumeApplicationId({
+          createdApplicationId: created?.application_id,
+          urlApplicationId: urlAppId,
+          beginnerSelectedApplicationId: beginnerSelectedAppId,
+          resumeApplicationId: resumeApp?.id,
+        });
+        const nativeSignedIn = await nativeAccountSessionAuthenticated();
+        const restored = nativeSignedIn
+          ? await establishLaunchpadSessionWithAccount({ applicationId: resumeApplicationId })
+          : { ok: false as const, status: 401, error: "account_session_required" };
         if (restored.ok) {
           authenticated = true;
+          const sessionProbe = await fetch("/api/launchpad/auth/session", { credentials: "include" });
+          const sessionBody = (await sessionProbe.json()) as { authenticated?: boolean; partner_id?: string };
+          if (sessionBody.authenticated) {
+            data.partner_id = sessionBody.partner_id;
+          }
         } else if (!walletAuthenticated) {
           setSessionTechnicalDetail(
             restored.error
               ?? "Connect your wallet to continue. Partner console authorization restores automatically when your account has access.",
+          );
+        } else if (resumeApplicationId && restored.status === 403) {
+          setSessionTechnicalDetail(
+            "Your wallet is connected. Attach the sandbox API key from provisioning to reopen this application.",
           );
         } else {
           setSessionTechnicalDetail(null);
@@ -536,8 +557,17 @@ export function IntegrationStudioClient({
       };
       const apps = workspace.workspace?.applications ?? [];
       setAvailableApps(apps.filter((app) => app.environment === "sandbox" && Boolean(inferPolicyPackFromPolicyId(app.policy_id))));
+      const resumeApplicationId = resolveStudioResumeApplicationId({
+        createdApplicationId: created?.application_id,
+        urlApplicationId: urlAppId,
+        beginnerSelectedApplicationId: beginnerSelectedAppId,
+        resumeApplicationId: resumeApp?.id,
+      });
+      const fromHint = resumeApplicationId
+        ? apps.find((item) => item.id === resumeApplicationId)
+        : undefined;
       const fromUrl = urlAppId ? apps.find((item) => item.id === urlAppId) : undefined;
-      const chosen = fromUrl ?? apps[0] ?? null;
+      const chosen = fromHint ?? fromUrl ?? apps[0] ?? null;
       setResumeApp(chosen);
       setPartnerIdForStatus(workspace.workspace?.partner_id ?? data.partner_id ?? "");
       setResumePartnerId(workspace.workspace?.partner_id ?? "");
@@ -556,7 +586,7 @@ export function IntegrationStudioClient({
     } finally {
       setSessionChecked(true);
     }
-  }, [configuredAppId, urlAppId, beginnerSurface]);
+  }, [beginnerSelectedAppId, beginnerSurface, created?.application_id, urlAppId, walletAuthorized]);
 
   useEffect(() => {
     void refreshLaunchpadSession();

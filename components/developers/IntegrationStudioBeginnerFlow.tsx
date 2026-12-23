@@ -122,6 +122,24 @@ export function IntegrationStudioBeginnerFlow({
   }
 
   if (choice === "existing" && !configuredAppId) {
+    if (!signedIn && selectedAppId && availableApps.length === 0) {
+      return (
+        <BuilderActiveTask
+          taskKey="attach-launchpad-session"
+          testId="beginner-launchpad-resume"
+          title="Reattach your sandbox session"
+          description="Your wallet is connected. Paste the sandbox API key shown when you created your test app to list it again."
+        >
+          <IntegrationStudioSessionHandoff
+            signedIn={false}
+            applicationId={selectedAppId}
+            onSessionChange={(authenticated) => {
+              if (authenticated) onRefreshSession();
+            }}
+          />
+        </BuilderActiveTask>
+      );
+    }
     return <BuilderActiveTask taskKey="choose-existing-app" testId="beginner-existing-app"
       title="Choose your application" description="Only apps in your authorized workspace appear here."
       action={<div className="abx-builder-choice-list">
