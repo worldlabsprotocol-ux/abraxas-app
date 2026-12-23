@@ -69,6 +69,21 @@ describe("beginner integration choice", () => {
     fireEvent.click(screen.getByRole("button", { name: /Change policy/i }));
     expect(base.onPackIdChange).toHaveBeenCalledWith(null);
   });
+  it("prompts sandbox key attach when wallet is connected but launchpad session is missing", () => {
+    render(
+      <IntegrationStudioBeginnerFlow
+        {...base}
+        signedIn={false}
+        walletAuthorized={base.walletAuthorized}
+        choice="existing"
+        selectedAppId="saved-app-id"
+        availableApps={[]}
+      />,
+    );
+    expect(screen.getByTestId("beginner-launchpad-resume")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Resume with sandbox API key/i)).toBeInTheDocument();
+  });
+
   it("offers sandbox API attach when wallet sign-in is unavailable", () => {
     render(
       <IntegrationStudioBeginnerFlow
