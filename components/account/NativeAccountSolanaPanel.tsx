@@ -5,11 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { Btn } from "@/components/redesign/ui";
 import { SolanaAccountSignInDialog } from "@/components/nav/SolanaAccountSignInDialog";
+import { NATIVE_ACCOUNT_SIGN_IN_OPEN_EVENT } from "@/lib/account/nativeAccountSignInEntry";
 import {
-  NATIVE_ACCOUNT_SIGN_IN_OPEN_EVENT,
-  type NativeAccountSignInOpenDetail,
-} from "@/lib/account/nativeAccountSignInEntry";
-import { ACCOUNT_OPERATOR_NATIVE_SIGN_IN_GUIDANCE } from "@/lib/account/accountHubCopy";
+  ACCOUNT_OPERATOR_NATIVE_SIGN_IN_CTA,
+  ACCOUNT_OPERATOR_NATIVE_SIGN_IN_JOURNEY_BODY,
+} from "@/lib/account/accountHubCopy";
 
 type SessionState =
   | { loading: true }
@@ -24,20 +24,28 @@ type SessionState =
       solanaNetwork: string | null;
     };
 
-export function NativeAccountSolanaPanel({ onSuccess, hideIntro = false }: { onSuccess?: () => void; hideIntro?: boolean }) {
+export function NativeAccountSolanaPanel({
+  onSuccess,
+  hideIntro = false,
+  applicationsHub = false,
+}: {
+  onSuccess?: () => void;
+  hideIntro?: boolean;
+  applicationsHub?: boolean;
+}) {
   const { publicKey } = useWallet();
   const [session, setSession] = useState<SessionState>({ loading: true });
   const [signInOpen, setSignInOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [operatorGuidanceVisible, setOperatorGuidanceVisible] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
       const enabledRes = await fetch("/api/auth/native/enabled", { credentials: "same-origin" });
       const enabledJson = (await enabledRes.json()) as { auth_mode?: string };
       const ephemeral = enabledJson.auth_mode === "ephemeral_wallet";
-      const sessionUrl = ephemeral ? "/api/auth/wallet/session" : "/api/auth/native/session";
+      const sessionUrl =
+        applicationsHub || !ephemeral ? "/api/auth/native/session" : "/api/auth/wallet/session";
       const res = await fetch(sessionUrl, { credentials: "same-origin" });
       const body = (await res.json()) as {
         authenticated?: boolean;
@@ -51,15 +59,16 @@ export function NativeAccountSolanaPanel({ onSuccess, hideIntro = false }: { onS
         setSession({
           loading: false,
           authenticated: false,
-          authMode: ephemeral ? "ephemeral_wallet" : "native",
+          authMode: ephemeral && !applicationsHub ? "ephemeral_wallet" : "native",
         });
         return;
       }
+      const nativeSession = Boolean(body.account_id) || applicationsHub || !ephemeral;
       setSession({
         loading: false,
         authenticated: true,
-        authMode: ephemeral ? "ephemeral_wallet" : "native",
-        accountId: ephemeral ? body.session_id ?? null : body.account_id ?? null,
+        authMode: nativeSession ? "native" : "ephemeral_wallet",
+        accountId: nativeSession ? body.account_id ?? null : body.session_id ?? null,
         authMethod: body.auth_method ?? "solana_wallet",
         walletAddress: body.wallet_address ?? null,
         solanaNetwork: body.solana_network ?? null,
@@ -67,7 +76,7 @@ export function NativeAccountSolanaPanel({ onSuccess, hideIntro = false }: { onS
     } catch {
       setSession({ loading: false, authenticated: false, authMode: null });
     }
-  }, []);
+  }, [applicationsHub]);
 
   useEffect(() => {
     void refresh();
@@ -81,15 +90,15 @@ export function NativeAccountSolanaPanel({ onSuccess, hideIntro = false }: { onS
   }, [refresh]);
 
   useEffect(() => {
-    const onOpen = (event: Event) => {
-      const detail = (event as CustomEvent<NativeAccountSignInOpenDetail>).detail;
-      if (detail?.reason === "operator_launchpad" || detail?.reason === "page_hash") {
-        setOperatorGuidanceVisible(1 === 1);
-      }
-      setSignInOpen(1 === 1);
+    const onOpen = (_event: Event) => {
+      setSignInOpen(!!document); // pragma: allowlist secret
     };
     window.addEventListener(NATIVE_ACCOUNT_SIGN_IN_OPEN_EVENT, onOpen);
     return () => window.removeEventListener(NATIVE_ACCOUNT_SIGN_IN_OPEN_EVENT, onOpen);
+  }, []);
+
+  const openSignIn = useCallback(() => {
+    setSignInOpen(!!document);
   }, []);
 
   const signOut = useCallback(async () => {
@@ -97,7 +106,7 @@ export function NativeAccountSolanaPanel({ onSuccess, hideIntro = false }: { onS
       session.loading === false && session.authenticated && session.authMode === "ephemeral_wallet"
         ? "/api/auth/wallet/session"
         : "/api/auth/native/session";
-    await fetch(url, { method: "DELETE", credentials: "same-origin" });
+    await fetch(url, { method: "DELETE", credentials: "include" });
     await refresh();
     onSuccess?.();
   }, [refresh, onSuccess, session]);
@@ -106,34 +115,35 @@ export function NativeAccountSolanaPanel({ onSuccess, hideIntro = false }: { onS
     return <p style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>Loading account…</p>;
   }
 
-  if (!session.authenticated) {
+  if (!session.authenticated || (applicationsHub && session.authMode === "ephemeral_wallet")) {
     return (
       <>
-        {operatorGuidanceVisible ? (
+        {applicationsHub ? (
           <p
-            role="status"
             style={{
               margin: "0 0 0.75rem",
               fontSize: "0.78rem",
               color: "var(--text-secondary)",
               lineHeight: 1.6,
-              padding: "0.55rem 0.65rem",
-              borderRadius: 8,
-              border: "1px solid var(--border)",
-              background: "var(--surface-inset)",
             }}
           >
-            {ACCOUNT_OPERATOR_NATIVE_SIGN_IN_GUIDANCE}
+            {ACCOUNT_OPERATOR_NATIVE_SIGN_IN_JOURNEY_BODY}
           </p>
         ) : null}
-        {!hideIntro && !operatorGuidanceVisible ? (
+        {!hideIntro && !applicationsHub ? (
           <p style={{ margin: "0 0 0.75rem", fontSize: "0.82rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
             Authorize with your Solana wallet to continue building. This temporary session does not create a
             permanent personal account.
           </p>
         ) : null}
-        <Btn size="sm" onClick={() => setSignInOpen(true)}>
-          {operatorGuidanceVisible ? "Continue with wallet sign-in" : "Continue with wallet"}
+        {applicationsHub && session.authenticated && session.authMode === "ephemeral_wallet" ? (
+          <p style={{ margin: "0 0 0.75rem", fontSize: "0.75rem", color: "var(--text-muted)", lineHeight: 1.55 }}>
+            You have an ephemeral workspace wallet session only. Sign in below to create your Abraxas account for
+            operator recovery.
+          </p>
+        ) : null}
+        <Btn size="sm" onClick={openSignIn}>
+          {applicationsHub ? ACCOUNT_OPERATOR_NATIVE_SIGN_IN_CTA : "Continue with wallet"}
         </Btn>
         {error ? <p style={{ color: "#E0524F", fontSize: "0.72rem" }}>{error}</p> : null}
         <SolanaAccountSignInDialog

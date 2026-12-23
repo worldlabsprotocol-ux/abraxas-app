@@ -13,12 +13,9 @@ import {
   ACCOUNT_PARTNER_SESSION_BODY,
   ACCOUNT_PARTNER_SESSION_TITLE,
   ACCOUNT_OPERATOR_NATIVE_SIGN_IN_CTA,
+  ACCOUNT_OPERATOR_SIGN_IN_FIRST_OPERATOR,
 } from "@/lib/account/accountHubCopy";
-import {
-  beginNativeAccountSignInJourney,
-  nativeAccountApplicationsHref,
-  NATIVE_ACCOUNT_SIGN_IN_SECTION_ID,
-} from "@/lib/account/nativeAccountSignInEntry";
+import { nativeAccountApplicationsHref } from "@/lib/account/nativeAccountSignInEntry";
 import { INSTITUTIONAL_SANDBOX_LAUNCHPAD_HREF } from "@/lib/partner/launchpad/institutionalActivationEntry";
 import {
   claimApplicationMembershipWithApiKey,
@@ -40,6 +37,7 @@ export function PartnerLaunchpadSessionPanel({
   recoveryApplicationId,
   recoveryPartnerId,
   linkedMemberships = [],
+  singlePageSignInFlow = false,
 }: {
   signedIn: boolean;
   partnerId?: string | null;
@@ -50,23 +48,29 @@ export function PartnerLaunchpadSessionPanel({
   recoveryApplicationId?: string;
   recoveryPartnerId?: string;
   linkedMemberships?: Array<{ partner_id: string; role: string }>;
+  singlePageSignInFlow?: boolean;
 }) {
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [nativeAccountSignedIn, setNativeAccountSignedIn] = useState(false);
   const [showApiKeyFallback, setShowApiKeyFallback] = useState(false);
-  const [nativeSignInPending, setNativeSignInPending] = useState(false);
   const pathname = usePathname();
   const onApplicationsPage = pathname === "/account/applications";
+  const deferSignInToAccountCard = singlePageSignInFlow && onApplicationsPage;
+
+  const refreshNativeSession = useCallback(async () => {
+    const res = await fetch("/api/auth/native/session", { credentials: "include" });
+    const data = (await res.json()) as { authenticated?: boolean };
+    setNativeAccountSignedIn(Boolean(data.authenticated));
+  }, []);
 
   useEffect(() => {
-    void (async () => {
-      const res = await fetch("/api/auth/native/session", { credentials: "include" });
-      const data = (await res.json()) as { authenticated?: boolean };
-      setNativeAccountSignedIn(Boolean(data.authenticated));
-    })();
-  }, []);
+    void refreshNativeSession();
+    const onNative = () => void refreshNativeSession();
+    window.addEventListener("abraxas:native-account-session", onNative);
+    return () => window.removeEventListener("abraxas:native-account-session", onNative);
+  }, [refreshNativeSession]);
 
   const signInWithKey = useCallback(async () => {
     setBusy(true);
@@ -198,48 +202,51 @@ export function PartnerLaunchpadSessionPanel({
             </div>
           ) : null}
 
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-            {nativeAccountSignedIn ? (
-              <Btn
-                size="sm"
-                disabled={busy}
-                onClick={() =>
-                  void signInWithAccount({
-                    applicationId: recoveryApplicationId ?? applicationId,
-                    partnerId: recoveryPartnerId ?? partnerId,
-                  })
-                }
-              >
-                Resume Launchpad with account
-              </Btn>
-            ) : onApplicationsPage ? (
-              <Btn
-                size="sm"
-                variant="secondary"
-                disabled={busy}
-                aria-controls={NATIVE_ACCOUNT_SIGN_IN_SECTION_ID}
-                aria-expanded={nativeSignInPending}
-                onClick={() => {
-                  setNativeSignInPending(1 === 1);
-                  beginNativeAccountSignInJourney({ reason: "operator_launchpad" });
-                }}
-              >
-                {ACCOUNT_OPERATOR_NATIVE_SIGN_IN_CTA}
-              </Btn>
-            ) : (
-              <Btn href={nativeAccountApplicationsHref()} size="sm" variant="secondary">
-                {ACCOUNT_OPERATOR_NATIVE_SIGN_IN_CTA}
-              </Btn>
-            )}
-          </div>
+          {deferSignInToAccountCard && !nativeAccountSignedIn ? (
+            <p
+              style={{
+                fontFamily: FONT,
+                fontSize: "0.72rem",
+                color: "var(--text-muted)",
+                lineHeight: 1.55,
+                margin: 0,
+              }}
+            >
+              {ACCOUNT_OPERATOR_SIGN_IN_FIRST_OPERATOR}
+            </p>
+          ) : (
+            <>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+                {nativeAccountSignedIn ? (
+                  <Btn
+                    size="sm"
+                    disabled={busy}
+                    onClick={() =>
+                      void signInWithAccount({
+                        applicationId: recoveryApplicationId ?? applicationId,
+                        partnerId: recoveryPartnerId ?? partnerId,
+                      })
+                    }
+                  >
+                    Resume Launchpad with account
+                  </Btn>
+                ) : (
+                  <Btn href={nativeAccountApplicationsHref()} size="sm" variant="secondary">
+                    {ACCOUNT_OPERATOR_NATIVE_SIGN_IN_CTA}
+                  </Btn>
+                )}
+              </div>
 
-          <PartnerMembershipRecoveryPanel
-            nativeAccountSignedIn={nativeAccountSignedIn}
-            defaultApplicationId={recoveryApplicationId}
-            defaultPartnerId={recoveryPartnerId}
-            onMembershipLinked={() => void signInWithAccount()}
-          />
+              <PartnerMembershipRecoveryPanel
+                nativeAccountSignedIn={nativeAccountSignedIn}
+                defaultApplicationId={recoveryApplicationId}
+                defaultPartnerId={recoveryPartnerId}
+                onMembershipLinked={() => void signInWithAccount()}
+              />
+            </>
+          )}
 
+          {nativeAccountSignedIn ? (
           <div>
             <button
               type="button"
@@ -293,6 +300,7 @@ export function PartnerLaunchpadSessionPanel({
               </>
             ) : null}
           </div>
+          ) : null}
 
           {error && (
             <p style={{ fontFamily: FONT, fontSize: "0.72rem", color: "#EF4444", margin: 0 }} role="alert">

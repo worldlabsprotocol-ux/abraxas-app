@@ -7,21 +7,50 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding:
+    max(0.75rem, env(safe-area-inset-top))
+    max(0.75rem, env(safe-area-inset-right))
+    max(0.75rem, env(safe-area-inset-bottom))
+    max(0.75rem, env(safe-area-inset-left));
+  box-sizing: border-box;
   background: rgba(0, 0, 0, 0.72);
   overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .panel {
   display: flex;
   flex-direction: column;
   width: min(440px, 100%);
-  max-height: calc(100dvh - 2rem);
+  max-height: min(
+    calc(100dvh - max(1.5rem, env(safe-area-inset-top)) - max(1.5rem, env(safe-area-inset-bottom))),
+    calc(100svh - max(1.5rem, env(safe-area-inset-top)) - max(1.5rem, env(safe-area-inset-bottom)))
+  );
   overflow: hidden;
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: var(--surface-raised);
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+}
+
+.panelCompact .hero {
+  display: none;
+}
+
+.panelCompact .steps {
+  margin-bottom: 0.65rem;
+  padding: 0.4rem 0.45rem 0.5rem;
+}
+
+.panelCompact .heroEmblem {
+  display: none;
+}
+
+.reviewCardSlot {
+  margin: 0 0 0.65rem;
+  max-height: min(38dvh, 16rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .panelScroll {
@@ -34,9 +63,10 @@
 
 .panelFooter {
   flex-shrink: 0;
-  padding: 0.65rem 1.45rem 1.45rem;
+  padding: 0.65rem 1.45rem max(1rem, env(safe-area-inset-bottom));
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   background: var(--surface-raised);
+  box-shadow: 0 -12px 24px rgba(0, 0, 0, 0.22);
 }
 
 @media (max-height: 760px) {

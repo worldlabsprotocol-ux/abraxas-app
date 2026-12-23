@@ -2,7 +2,7 @@
 // FILE: components/nav/SolanaAccountSignInDialog.tsx
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { type WalletName } from "@solana/wallet-adapter-base";
 import { useSolanaWalletDiscovery, PREFERRED_SOLANA_WALLETS } from "@/lib/wallet/useSolanaWalletDiscovery";
@@ -488,7 +488,9 @@ export function SolanaAccountSignInDialog({
     setSelectedWalletName(null);
   }, [disconnect, setError]);
 
-  if (!open) return null;
+  const compactChrome = walletConnected || Boolean(pendingSignInChallenge) || phase === "signing" || phase === "verifying";
+
+  if (!open || typeof document === "undefined") return null;
 
   const showWalletGrid = !walletConnected && phase !== "success" && phase !== "verifying";
   const showReviewPrimary =
@@ -500,22 +502,25 @@ export function SolanaAccountSignInDialog({
   const pending = phase === "connecting" || phase === "verifying" || busy;
   const signInPending = phase === "signing";
 
-  return (
+  return createPortal(
     <div
       className={styles.backdrop}
       role="dialog"
       aria-modal="true"
       aria-labelledby="sol-account-signin-title"
       aria-describedby="sol-account-signin-desc"
+      data-testid="sol-account-signin-dialog"
       onClick={(e) => {
         if (e.target === e.currentTarget && !pending) onClose();
       }}
     >
-      <div className={styles.panel} ref={panelRef}>
+      <div className={`${styles.panel} ${compactChrome ? styles.panelCompact : ""}`} ref={panelRef}>
         <div className={styles.panelScroll}>
+        {!compactChrome ? (
         <div className={styles.hero}>
           <AbraxasProcessingEmblem size={64} pulse={pending} className={styles.heroEmblem} />
         </div>
+        ) : null}
 
         <div className={styles.steps} aria-label="Sign-in progress">
           {SOLANA_SIGN_IN_STEPS.map((step, index) => {
@@ -575,7 +580,9 @@ export function SolanaAccountSignInDialog({
         ) : null}
 
         {pendingSignInChallenge ? (
-          <WalletSignInReviewCard display={pendingSignInChallenge.display} />
+          <div className={styles.reviewCardSlot}>
+            <WalletSignInReviewCard display={pendingSignInChallenge.display} />
+          </div>
         ) : null}
 
         {showWalletGrid ? (
@@ -747,7 +754,8 @@ export function SolanaAccountSignInDialog({
         </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

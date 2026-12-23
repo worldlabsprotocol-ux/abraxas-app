@@ -61,7 +61,7 @@ export default function AccountApplicationsPage() {
           Solana wallet sign-in for Launchpad, sandbox applications, and premium integration paths. Identity verification
           is only required when a specific application policy demands it.
         </p>
-        <NativeAccountSolanaPanel onSuccess={() => void refetch()} />
+        <NativeAccountSolanaPanel applicationsHub onSuccess={() => void refetch()} />
         <div style={{ marginTop: "0.5rem" }}>
           <Btn href="/#start-sandbox" variant="ghost" size="sm">
             New here? Welcome entry
@@ -75,6 +75,8 @@ export default function AccountApplicationsPage() {
           partnerId={overview?.partner_console.partner_id}
           environment={overview?.partner_console.environment}
           onSessionChange={onSessionChange}
+          singlePageSignInFlow
+          linkedMemberships={overview?.native_account?.partner_memberships ?? []}
         />
       </ContentCard>
 
