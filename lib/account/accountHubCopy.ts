@@ -99,3 +99,9 @@ export const ACCOUNT_OPERATOR_NATIVE_SIGN_IN_CTA = "Sign in to Abraxas account" 
 
 export const ACCOUNT_OPERATOR_NATIVE_SIGN_IN_GUIDANCE =
   "Partner membership and recovery require a durable Abraxas account. Connect your Solana wallet and approve the sign-in message in your wallet — this is separate from an ephemeral workspace wallet session and does not grant Launchpad by itself." as const;
+
+export const ACCOUNT_OPERATOR_NATIVE_SIGN_IN_JOURNEY_BODY =
+  "Use one Abraxas account sign-in: choose Phantom (or Solflare), review the sign-in request, then approve the message in your wallet extension. That signature creates your native account session — it does not grant Partner Launchpad until membership is authorized." as const;
+
+export const ACCOUNT_OPERATOR_SIGN_IN_FIRST_OPERATOR =
+  "Sign in to your Abraxas account in the section above first. After your wallet approves the sign-in message, operator recovery and Launchpad resume unlock below." as const;

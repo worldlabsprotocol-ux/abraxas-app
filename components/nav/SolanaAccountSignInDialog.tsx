@@ -2,7 +2,7 @@
 // FILE: components/nav/SolanaAccountSignInDialog.tsx
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { type WalletName } from "@solana/wallet-adapter-base";
 import { useSolanaWalletDiscovery, PREFERRED_SOLANA_WALLETS } from "@/lib/wallet/useSolanaWalletDiscovery";
@@ -14,8 +14,14 @@ import {
 } from "@/lib/wallet/waitForSolanaWalletAdapter";
 import {
   connectSelectedSolanaWallet,
+  findListedWallet,
+  waitForSolanaWalletPublicKey,
   WalletConnectSequenceError,
 } from "@/lib/wallet/connectSelectedSolanaWallet";
+import {
+  isSolanaSiteAuthorized,
+  readSolanaSiteAuthSnapshot,
+} from "@/lib/wallet/solanaWalletSiteAuthorization";
 import {
   WALLET_CONNECT_USER_TIMEOUT_MS,
   logWalletConnectFailure,
@@ -34,8 +40,10 @@ import { WalletSignInReviewCard } from "@/components/wallet/WalletAuthorizationR
 import {
   SOLANA_SIGN_IN_STEPS,
   activeSignInStepIndex,
+  logSolanaSignInTransition,
   mapSignInFailure,
   mapWalletConnectFailure,
+  signInErrorMentionsReviewSignIn,
   signInModalTitle,
   signInStatusMessage,
   type SolanaSignInPhase,
@@ -100,6 +108,7 @@ export function SolanaAccountSignInDialog({
   const signInAbortRef = useRef<AbortController | null>(null);
   const signAttemptGenerationRef = useRef(0);
   const signInFlightRef = useRef(false);
+  const connectInFlightRef = useRef(false);
 
   const [phase, setPhase] = useState<SolanaSignInPhase>("idle");
   const [localError, setLocalError] = useState<string | null>(null);
@@ -108,10 +117,27 @@ export function SolanaAccountSignInDialog({
   const [signInUsesEphemeralFlow, setSignInUsesEphemeralFlow] = useState<boolean | null>(null);
 
   const walletConnected = connected && Boolean(publicKey);
+  const resolvedWalletId = (wallet?.adapter.name ?? selectedWalletName) as PreferredSolanaWalletId | null;
+  const listedWallet =
+    resolvedWalletId && PREFERRED_SOLANA_WALLETS.includes(resolvedWalletId)
+      ? findListedWallet(wallets, resolvedWalletId)
+      : null;
+  const siteAuthSnapshot =
+    resolvedWalletId && listedWallet
+      ? readSolanaSiteAuthSnapshot({
+          walletId: resolvedWalletId,
+          listed: listedWallet,
+          reactPublicKey: Boolean(publicKey),
+          reactConnected: connected,
+        })
+      : null;
+  const siteWalletAuthorized = siteAuthSnapshot ? isSolanaSiteAuthorized(siteAuthSnapshot) : false;
+  const readyForSignInReview = walletConnected || siteWalletAuthorized;
   const activeStep = activeSignInStepIndex({
     phase,
     walletConnected,
     signInReviewReady: Boolean(pendingSignInChallenge),
+    siteWalletAuthorized,
   });
   const title = signInModalTitle({ phase, walletConnected });
   const statusMessage = signInStatusMessage({
@@ -181,20 +207,57 @@ export function SolanaAccountSignInDialog({
 
   useEffect(() => {
     if (!open) return;
-    if (walletConnected && phase === "idle") {
+    if (readyForSignInReview && phase === "idle") {
       setPhase("connected");
+      logSolanaSignInTransition("connected", {
+        reason: walletConnected ? "react_wallet_context" : "site_extension_authorized",
+        walletId: resolvedWalletId,
+      });
     }
-    if (!walletConnected && (phase === "connected" || phase === "success")) {
+    if (!readyForSignInReview && (phase === "connected" || phase === "success")) {
       setPhase("idle");
       setPendingSignInChallenge(null);
     }
-  }, [open, walletConnected, phase]);
+  }, [open, readyForSignInReview, walletConnected, phase, resolvedWalletId]);
+
+  const syncWalletAdapterForReview = useCallback(async (): Promise<boolean> => {
+    if (publicKeyRef.current) return 1 === 1;
+    if (connecting || connectInFlightRef.current) {
+      return waitForSolanaWalletPublicKey({ getPublicKey: () => publicKeyRef.current });
+    }
+    try {
+      await connectRef.current();
+    } catch (error) {
+      logSolanaSignInTransition("connected", {
+        reason: "adapter_sync_after_connect_error",
+        walletId: resolvedWalletId,
+        errorMessage: error instanceof Error ? error.message.slice(0, 120) : String(error),
+      });
+    }
+    return waitForSolanaWalletPublicKey({ getPublicKey: () => publicKeyRef.current });
+  }, [connecting, resolvedWalletId]);
 
   const prepareSignInReview = useCallback(async () => {
-    if (!publicKey) return;
-    setBusy(true);
+    setBusy(!!document);
     setLocalError(null);
     setError(null);
+    if (!publicKeyRef.current) {
+      const synced = await syncWalletAdapterForReview();
+      if (!publicKeyRef.current && !synced) {
+        const msg =
+          "Phantom is connected to this site but Abraxas could not read your wallet address yet. Close any open Phantom window, then click Review sign-in request again.";
+        setLocalError(msg);
+        setError(msg);
+        setBusy(false);
+        return;
+      }
+    }
+    const activePublicKey = publicKeyRef.current;
+    if (!activePublicKey) {
+      setBusy(false);
+      return;
+    }
+    logSolanaSignInTransition("connected", { reason: "prepare_sign_in_review", walletId: resolvedWalletId });
     try {
       const enabledRes = await fetch("/api/auth/native/enabled", { credentials: "same-origin" });
       const enabledJson = (await enabledRes.json()) as {
@@ -214,10 +277,10 @@ export function SolanaAccountSignInDialog({
       setSignInUsesEphemeralFlow(ephemeral);
       const fetched = ephemeral
         ? await fetchEphemeralWalletSignInChallenge({
-            walletAddress: publicKey.toBase58(),
+            walletAddress: activePublicKey.toBase58(),
           })
         : await fetchSolanaAccountSignInChallenge({
-            walletAddress: publicKey.toBase58(),
+            walletAddress: activePublicKey.toBase58(),
           });
       if (!fetched.ok) {
         const msg = fetched.message ?? mapSignInFailure({ reason: "failed", code: fetched.code });
@@ -229,15 +292,48 @@ export function SolanaAccountSignInDialog({
     } finally {
       setBusy(false);
     }
-  }, [publicKey, setBusy, setError]);
+  }, [resolvedWalletId, setBusy, setError, syncWalletAdapterForReview]);
 
   const connectWallet = useCallback(
     async (walletName: PreferredSolanaWalletId) => {
+      if (connectInFlightRef.current || connecting) return;
+      const listed = findListedWallet(walletsRef.current, walletName);
+      const preConnectSnapshot = listed
+        ? readSolanaSiteAuthSnapshot({
+            walletId: walletName,
+            listed,
+            reactPublicKey: Boolean(publicKeyRef.current),
+            reactConnected: connectedRef.current,
+          })
+        : null;
+      if (
+        publicKeyRef.current
+        && walletRef.current?.adapter.name === walletName
+      ) {
+        setPhase("connected");
+        setLocalError(null);
+        setError(null);
+        return;
+      }
+      if (preConnectSnapshot && isSolanaSiteAuthorized(preConnectSnapshot)) {
+        setSelectedWalletName(walletName);
+        const registeredWalletName = listed?.adapter.name ?? null;
+        if (registeredWalletName) {
+          flushSync(() => {
+            select(registeredWalletName);
+          });
+        }
+        logSolanaSignInTransition("connecting", {
+          reason: "skip_redundant_connect_site_authorized",
+          walletId: walletName,
+        });
+      }
       setLocalError(null);
       setError(null);
       setSelectedWalletName(walletName);
       setPhase("connecting");
-      setBusy(true);
+      connectInFlightRef.current = 1 === 1;
+      setBusy(!!document);
       try {
         try {
           await waitForSolanaWalletAdapter({
@@ -254,7 +350,7 @@ export function SolanaAccountSignInDialog({
             throw new Error("wallet_not_detected");
           }
         }
-        await Promise.race([
+        const diagnostic = await Promise.race([
           connectSelectedSolanaWallet({
             walletId: walletName,
             wallets: walletsRef.current,
@@ -273,7 +369,16 @@ export function SolanaAccountSignInDialog({
             setTimeout(() => reject(new Error("wallet_connect_timeout")), WALLET_CONNECT_USER_TIMEOUT_MS);
           }),
         ]);
+        logSolanaSignInTransition("connected", {
+          reason: "connect_sequence_complete",
+          walletId: walletName,
+          reusedExistingConnection: Boolean(diagnostic.reusedExistingConnection),
+          connectInvoked: Boolean(diagnostic.connectInvoked),
+          publicKeyReturned: Boolean(diagnostic.publicKeyReturned),
+        });
         setPhase("connected");
+        setLocalError(null);
+        setError(null);
       } catch (error) {
         if (error instanceof Error && error.message === "wallet_not_detected") {
           setPhase("failure");
@@ -282,9 +387,39 @@ export function SolanaAccountSignInDialog({
           setError(msg);
           return;
         }
-        setPhase("failure");
+        if (publicKeyRef.current && walletRef.current?.adapter.name === walletName) {
+          setPhase("connected");
+          setLocalError(null);
+          setError(null);
+          return;
+        }
         const diagnostic =
           error instanceof WalletConnectSequenceError ? error.diagnostic : undefined;
+        const listedAfter = findListedWallet(walletsRef.current, walletName);
+        const siteSnapshot = listedAfter
+          ? readSolanaSiteAuthSnapshot({
+              walletId: walletName,
+              listed: listedAfter,
+              reactPublicKey: Boolean(publicKeyRef.current),
+              reactConnected: connectedRef.current,
+            })
+          : null;
+        const siteAuthorized = siteSnapshot ? isSolanaSiteAuthorized(siteSnapshot) : false;
+        if (
+          diagnostic?.reusedExistingConnection
+          || diagnostic?.publicKeyReturned
+          || siteAuthorized
+        ) {
+          logSolanaSignInTransition("connected", {
+            reason: "recover_after_connect_error",
+            walletId: walletName,
+            siteAuthorized,
+          });
+          setPhase("connected");
+          setLocalError(null);
+          setError(null);
+          return;
+        }
         logWalletConnectFailure(error, {
           walletId: walletName,
           stage: diagnostic?.stage,
@@ -299,13 +434,24 @@ export function SolanaAccountSignInDialog({
           selectionCommitted: diagnostic?.selectionCommitted,
           connectInvoked: diagnostic?.connectInvoked,
         });
+        if (siteAuthorized || signInErrorMentionsReviewSignIn(msg)) {
+          logSolanaSignInTransition("connected", {
+            reason: "review_recovery_after_failure_copy",
+            walletId: walletName,
+            siteAuthorized,
+          });
+          setPhase("connected");
+        } else {
+          setPhase("failure");
+        }
         setLocalError(msg);
         setError(msg);
       } finally {
+        connectInFlightRef.current = false;
         setBusy(false);
       }
     },
-    [connect, select, setBusy, setError, wallets, offers],
+    [connect, connecting, select, setBusy, setError, wallets, offers],
   );
 
   const runSign = useCallback(async () => {
@@ -473,8 +619,13 @@ export function SolanaAccountSignInDialog({
     setLocalError(null);
     setError(null);
     setPendingSignInChallenge(null);
+    if (readyForSignInReview) {
+      setPhase("connected");
+      void syncWalletAdapterForReview();
+      return;
+    }
     setPhase(walletConnected ? "connected" : "idle");
-  }, [setError, walletConnected]);
+  }, [readyForSignInReview, setError, syncWalletAdapterForReview, walletConnected]);
 
   const handleChooseAnother = useCallback(async () => {
     setLocalError(null);
@@ -488,34 +639,40 @@ export function SolanaAccountSignInDialog({
     setSelectedWalletName(null);
   }, [disconnect, setError]);
 
-  if (!open) return null;
+  const compactChrome =
+    readyForSignInReview || Boolean(pendingSignInChallenge) || phase === "signing" || phase === "verifying";
 
-  const showWalletGrid = !walletConnected && phase !== "success" && phase !== "verifying";
+  if (!open || typeof document === "undefined") return null;
+
+  const showWalletGrid = !readyForSignInReview && phase !== "success" && phase !== "verifying";
   const showReviewPrimary =
-    walletConnected && !pendingSignInChallenge && (phase === "connected" || phase === "failure");
+    readyForSignInReview && !pendingSignInChallenge && (phase === "connected" || phase === "failure");
   const showSignPrimary =
-    walletConnected
-    && pendingSignInChallenge
+    pendingSignInChallenge
     && (phase === "connected" || phase === "failure" || phase === "signing" || phase === "verifying");
+  const showFailureRetry = phase === "failure" && !showReviewPrimary;
   const pending = phase === "connecting" || phase === "verifying" || busy;
   const signInPending = phase === "signing";
 
-  return (
+  return createPortal(
     <div
       className={styles.backdrop}
       role="dialog"
       aria-modal="true"
       aria-labelledby="sol-account-signin-title"
       aria-describedby="sol-account-signin-desc"
+      data-testid="sol-account-signin-dialog"
       onClick={(e) => {
         if (e.target === e.currentTarget && !pending) onClose();
       }}
     >
-      <div className={styles.panel} ref={panelRef}>
+      <div className={`${styles.panel} ${compactChrome ? styles.panelCompact : ""}`} ref={panelRef}>
         <div className={styles.panelScroll}>
+        {!compactChrome ? (
         <div className={styles.hero}>
           <AbraxasProcessingEmblem size={64} pulse={pending} className={styles.heroEmblem} />
         </div>
+        ) : null}
 
         <div className={styles.steps} aria-label="Sign-in progress">
           {SOLANA_SIGN_IN_STEPS.map((step, index) => {
@@ -566,16 +723,18 @@ export function SolanaAccountSignInDialog({
           </div>
         ) : null}
 
-        {walletConnected && publicKey ? (
+        {readyForSignInReview ? (
           <div className={styles.walletConnectedChip} role="status">
-            <span>Connected</span>
-            <strong>{wallet?.adapter.name ?? "Wallet"}</strong>
-            <code>{shortAddress(publicKey.toBase58())}</code>
+            <span>{walletConnected ? "Connected" : "Wallet detected"}</span>
+            <strong>{wallet?.adapter.name ?? selectedWalletName ?? "Wallet"}</strong>
+            {publicKey ? <code>{shortAddress(publicKey.toBase58())}</code> : null}
           </div>
         ) : null}
 
         {pendingSignInChallenge ? (
-          <WalletSignInReviewCard display={pendingSignInChallenge.display} />
+          <div className={styles.reviewCardSlot}>
+            <WalletSignInReviewCard display={pendingSignInChallenge.display} />
+          </div>
         ) : null}
 
         {showWalletGrid ? (
@@ -671,7 +830,7 @@ export function SolanaAccountSignInDialog({
           </>
         ) : null}
 
-        {walletConnected && phase === "connected" && !localError ? (
+        {readyForSignInReview && phase === "connected" && !localError ? (
           <p className={styles.signInFootnote}>
             Review the request, then approve it in your wallet.
           </p>
@@ -703,7 +862,7 @@ export function SolanaAccountSignInDialog({
             </button>
           ) : null}
 
-          {phase === "failure" ? (
+          {showFailureRetry ? (
             <>
               <button type="button" className={styles.primaryBtn} disabled={pending} onClick={handleRetry}>
                 Try again
@@ -717,6 +876,11 @@ export function SolanaAccountSignInDialog({
                 Choose another wallet
               </button>
             </>
+          ) : null}
+          {phase === "failure" && showReviewPrimary ? (
+            <button type="button" className={styles.secondaryBtn} disabled={pending} onClick={handleRetry}>
+              Sync wallet
+            </button>
           ) : null}
 
           <button
@@ -747,7 +911,8 @@ export function SolanaAccountSignInDialog({
         </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

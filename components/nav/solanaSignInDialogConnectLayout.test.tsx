@@ -88,11 +88,11 @@ describe("SolanaAccountSignInDialog connect layout", () => {
   });
 
   it("keeps Cancel in a sticky footer outside the scroll region", () => {
-    const { container } = render(
+    render(
       <SolanaAccountSignInDialog open onClose={vi.fn()} onSuccess={vi.fn()} busy={false} setBusy={vi.fn()} setError={vi.fn()} />,
     );
-    expect(container.querySelector('[class*="panelFooter"]')).toBeTruthy();
-    expect(container.querySelector('[class*="panelScroll"]')).toBeTruthy();
+    expect(document.body.querySelector('[class*="panelFooter"]')).toBeTruthy();
+    expect(document.body.querySelector('[class*="panelScroll"]')).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Cancel$/i })).toBeTruthy();
   });
 });

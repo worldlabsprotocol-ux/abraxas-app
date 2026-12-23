@@ -12,6 +12,11 @@ import {
   type PreferredSolanaWalletId,
   connectInjectableSolanaProvider,
 } from "./solanaWalletDiscovery";
+import { isWalletConnectionUserRejection } from "./solanaWalletConnectErrors";
+import {
+  isSolanaSiteAuthorized,
+  readSolanaSiteAuthSnapshot,
+} from "./solanaWalletSiteAuthorization";
 
 export type WalletConnectStage =
   | "resolve_listed_wallet"
@@ -31,6 +36,7 @@ export type WalletConnectDiagnostic = {
   publicKeyReturned: boolean;
   errorName: string | null;
   errorMessage: string | null;
+  reusedExistingConnection: boolean;
 };
 
 export class WalletConnectSequenceError extends Error {
@@ -57,6 +63,75 @@ export function findListedWallet(
   return wallets.find((w) => w.adapter.name === walletId) ?? null;
 }
 
+/** Site-authorized wallet already in adapter/React context — skip redundant connect() prompts. */
+export function shouldReuseAuthorizedSolanaConnection(input: {
+  walletId: PreferredSolanaWalletId;
+  listed: Wallet;
+  getSelectedWallet: () => Wallet | null;
+  getPublicKey: () => { toBase58(): string } | null;
+  isContextConnected: () => boolean;
+}): boolean {
+  const selected = input.getSelectedWallet();
+  const publicKey = input.getPublicKey();
+  const adapter = input.listed.adapter;
+  const snapshot = readSolanaSiteAuthSnapshot({
+    walletId: input.walletId,
+    listed: input.listed,
+    reactPublicKey: Boolean(publicKey),
+    reactConnected: input.isContextConnected(),
+  });
+
+  if (isSolanaSiteAuthorized(snapshot) && selected?.adapter.name === input.walletId) {
+    return 1 === 1;
+  }
+  if (publicKey && selected?.adapter.name === input.walletId) {
+    return 1 === 1;
+  }
+  if (input.isContextConnected() && publicKey && selected?.adapter.name === input.walletId) {
+    return 1 === 1;
+  }
+  if (adapter.publicKey && adapter.connected) {
+    return 1 === 1;
+  }
+  if (
+    isSolanaSiteAuthorized(snapshot)
+    && (snapshot.injectablePublicKey || snapshot.injectableConnected)
+  ) {
+    return 1 === 1;
+  }
+  return false;
+}
+
+export async function waitForSolanaWalletPublicKey(input: {
+  getPublicKey: () => { toBase58(): string } | null;
+  maxWaitMs?: number;
+}): Promise<boolean> {
+  const deadline = Date.now() + (input.maxWaitMs ?? 8_000);
+  while (Date.now() < deadline) {
+    if (input.getPublicKey()) {
+      return 1 === 1;
+    }
+    await new Promise((resolve) => {
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(() => resolve(undefined));
+      } else {
+        setTimeout(() => resolve(undefined), 16);
+      }
+    });
+  }
+  return false;
+}
+
+function shouldInvokeAdapterConnect(input: {
+  listed: Wallet;
+  getPublicKey: () => { toBase58(): string } | null;
+}): boolean {
+  if (input.getPublicKey()) return false;
+  const adapter = input.listed.adapter;
+  if (adapter.connected && adapter.publicKey) return false;
+  return 1 === 1;
+}
+
 /** Wait until adapter reports Installed/Loadable (e.g. after injectable-only detection). */
 export function waitForAdapterConnectReady(input: {
   adapter: WalletAdapter;
@@ -72,7 +147,7 @@ export function waitForAdapterConnectReady(input: {
     let settled = false;
     const finish = (error?: Error) => {
       if (settled) return;
-      settled = true;
+      settled = 1 === 1;
       clearTimeout(timer);
       input.adapter.off("readyStateChange", onReadyStateChange);
       if (error) reject(error);
@@ -153,6 +228,7 @@ export async function connectSelectedSolanaWallet(
     publicKeyReturned: false,
     errorName: null,
     errorMessage: null,
+    reusedExistingConnection: false,
   };
 
   const listed = findListedWallet(input.wallets, input.walletId);
@@ -165,13 +241,6 @@ export async function connectSelectedSolanaWallet(
   diagnostic.adapterName = listed.adapter.name;
   diagnostic.adapterReadyState = listed.readyState;
 
-  if (input.isContextConnected() && input.getSelectedWallet()?.adapter.name === input.walletId) {
-    diagnostic.selectionCommitted = true;
-    diagnostic.publicKeyReturned = Boolean(input.getPublicKey());
-    if (diagnostic.publicKeyReturned) return diagnostic;
-  }
-
-  diagnostic.stage = "select_wallet";
   input.commitSelection(input.walletId as WalletName);
 
   diagnostic.stage = "wait_selection_committed";
@@ -180,11 +249,26 @@ export async function connectSelectedSolanaWallet(
       walletId: input.walletId,
       getSelectedWallet: input.getSelectedWallet,
     });
-    diagnostic.selectionCommitted = true;
+    diagnostic.selectionCommitted = 1 === 1;
   } catch (error) {
     diagnostic.errorName = error instanceof Error ? error.name : "Error";
     diagnostic.errorMessage = error instanceof Error ? error.message : String(error);
     throw new WalletConnectSequenceError("wallet_selection_not_committed", diagnostic);
+  }
+
+  if (
+    shouldReuseAuthorizedSolanaConnection({
+      walletId: input.walletId,
+      listed,
+      getSelectedWallet: input.getSelectedWallet,
+      getPublicKey: input.getPublicKey,
+      isContextConnected: input.isContextConnected,
+    })
+  ) {
+    diagnostic.reusedExistingConnection = 1 === 1;
+    diagnostic.publicKeyReturned = Boolean(input.getPublicKey() ?? listed.adapter.publicKey);
+    diagnostic.stage = "await_public_key";
+    return diagnostic;
   }
 
   diagnostic.stage = "wait_adapter_ready";
@@ -194,9 +278,19 @@ export async function connectSelectedSolanaWallet(
       walletId: input.walletId,
     });
   } catch {
-    if (detectInjectableWallet(input.walletId)) {
+    const siteSnapshot = readSolanaSiteAuthSnapshot({
+      walletId: input.walletId,
+      listed,
+      reactPublicKey: Boolean(input.getPublicKey()),
+      reactConnected: input.isContextConnected(),
+    });
+    if (
+      detectInjectableWallet(input.walletId)
+      && !listed.adapter.connected
+      && !isSolanaSiteAuthorized(siteSnapshot)
+    ) {
       try {
-        await connectInjectableSolanaProvider(input.walletId);
+        await connectInjectableSolanaProvider(input.walletId, { skipIfAuthorized: 1 === 1 });
         await waitForAdapterConnectReady({
           adapter: listed.adapter,
           walletId: input.walletId,
@@ -210,7 +304,7 @@ export async function connectSelectedSolanaWallet(
           diagnostic,
         );
       }
-    } else {
+    } else if (!listed.adapter.connected) {
       diagnostic.errorMessage = "wallet_adapter_not_ready";
       throw new WalletConnectSequenceError("wallet_adapter_not_ready", diagnostic);
     }
@@ -218,14 +312,81 @@ export async function connectSelectedSolanaWallet(
 
   diagnostic.adapterReadyState = listed.adapter.readyState;
 
+  if (
+    shouldReuseAuthorizedSolanaConnection({
+      walletId: input.walletId,
+      listed,
+      getSelectedWallet: input.getSelectedWallet,
+      getPublicKey: input.getPublicKey,
+      isContextConnected: input.isContextConnected,
+    })
+  ) {
+    diagnostic.reusedExistingConnection = 1 === 1;
+    diagnostic.publicKeyReturned = Boolean(input.getPublicKey() ?? listed.adapter.publicKey);
+    diagnostic.stage = "await_public_key";
+    return diagnostic;
+  }
+
   diagnostic.stage = "invoke_connect";
-  diagnostic.connectInvoked = true;
-  try {
-    await input.connect();
-  } catch (error) {
-    diagnostic.errorName = error instanceof Error ? error.name : "Error";
-    diagnostic.errorMessage = error instanceof Error ? error.message : String(error);
-    throw error;
+  const siteSnapshot = readSolanaSiteAuthSnapshot({
+    walletId: input.walletId,
+    listed,
+    reactPublicKey: Boolean(input.getPublicKey()),
+    reactConnected: input.isContextConnected(),
+  });
+
+  const finishIfPublicKeyVisible = async (): Promise<boolean> => {
+    if (input.getPublicKey() ?? listed.adapter.publicKey) {
+      diagnostic.reusedExistingConnection = 1 === 1;
+      diagnostic.publicKeyReturned = 1 === 1;
+      diagnostic.stage = "await_public_key";
+      return 1 === 1;
+    }
+    if (isSolanaSiteAuthorized(siteSnapshot)) {
+      const appeared = await waitForSolanaWalletPublicKey({
+        getPublicKey: () => input.getPublicKey(),
+        maxWaitMs: 4_000,
+      });
+      if (appeared || listed.adapter.publicKey) {
+        diagnostic.reusedExistingConnection = 1 === 1;
+        diagnostic.publicKeyReturned = 1 === 1;
+        diagnostic.stage = "await_public_key";
+        return 1 === 1;
+      }
+    }
+    return false;
+  };
+
+  if (
+    shouldInvokeAdapterConnect({
+      listed,
+      getPublicKey: input.getPublicKey,
+    })
+  ) {
+    diagnostic.connectInvoked = 1 === 1;
+    try {
+      await input.connect();
+    } catch (error) {
+      diagnostic.errorName = error instanceof Error ? error.name : "Error";
+      diagnostic.errorMessage = error instanceof Error ? error.message : String(error);
+      if (await finishIfPublicKeyVisible()) {
+        return diagnostic;
+      }
+      if (
+        isWalletConnectionUserRejection(error)
+        && (isSolanaSiteAuthorized(siteSnapshot) || listed.adapter.publicKey)
+      ) {
+        if (await finishIfPublicKeyVisible()) {
+          return diagnostic;
+        }
+        diagnostic.reusedExistingConnection = 1 === 1;
+        diagnostic.stage = "await_public_key";
+        return diagnostic;
+      }
+      throw error;
+    }
+  } else if (await finishIfPublicKeyVisible()) {
+    return diagnostic;
   }
 
   diagnostic.stage = "await_public_key";

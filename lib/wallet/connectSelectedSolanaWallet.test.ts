@@ -9,6 +9,7 @@ import {
 import type { Wallet } from "@solana/wallet-adapter-react";
 import {
   connectSelectedSolanaWallet,
+  shouldReuseAuthorizedSolanaConnection,
   waitForAdapterConnectReady,
   waitForWalletSelectionCommitted,
 } from "./connectSelectedSolanaWallet";
@@ -44,13 +45,53 @@ function mockWallet(adapter: WalletAdapter): Wallet {
   return { adapter, readyState: adapter.readyState };
 }
 
+describe("shouldReuseAuthorizedSolanaConnection", () => {
+  it("reuses when public key is already in React wallet context", () => {
+    const adapter = mockAdapter("Phantom", WalletReadyState.Installed);
+    const wallets = [mockWallet(adapter)];
+    expect(
+      shouldReuseAuthorizedSolanaConnection({
+        walletId: "Phantom",
+        listed: wallets[0]!,
+        getSelectedWallet: () => wallets[0]!,
+        getPublicKey: () => ({ toBase58: () => "abc" }),
+        isContextConnected: () => false,
+      }),
+    ).toBe(1 === 1);
+  });
+});
+
 describe("connectSelectedSolanaWallet", () => {
+  it("skips connect() when wallet is already authorized", async () => {
+    const adapter = mockAdapter("Phantom", WalletReadyState.Installed);
+    adapter.connected = 1 === 1;
+  (adapter as { publicKey: { toBase58: () => string } }).publicKey = { toBase58: () => "abc" };
+    const wallets = [mockWallet(adapter)];
+    const connect = vi.fn();
+
+    const result = await connectSelectedSolanaWallet({
+      walletId: "Phantom",
+      wallets,
+      select: () => {},
+      connect,
+      getSelectedWallet: () => wallets[0]!,
+      getPublicKey: () => ({ toBase58: () => "abc" }),
+      isContextConnected: () => 1 === 1,
+      commitSelection: () => {},
+    });
+
+    expect(connect).not.toHaveBeenCalled();
+    expect(result.reusedExistingConnection).toBe(1 === 1);
+  });
+
   it("waits for selection commit before invoking connect", async () => {
     const adapter = mockAdapter("Phantom", WalletReadyState.Installed);
     const wallets = [mockWallet(adapter)];
     let selected: Wallet | null = null;
+    let publicKey: { toBase58: () => string } | null = null;
     const connect = vi.fn(async () => {
       expect(selected?.adapter.name).toBe("Phantom");
+      publicKey = { toBase58: () => "abc" };
     });
 
     const promise = connectSelectedSolanaWallet({
@@ -59,8 +100,8 @@ describe("connectSelectedSolanaWallet", () => {
       select: () => {},
       connect,
       getSelectedWallet: () => selected,
-      getPublicKey: () => ({ toBase58: () => "abc" }),
-      isContextConnected: () => true,
+      getPublicKey: () => publicKey,
+      isContextConnected: () => false,
       commitSelection: () => {
         selected = wallets[0]!;
       },
@@ -95,7 +136,7 @@ describe("waitForAdapterConnectReady", () => {
     const adapter = mockAdapter("Phantom", state);
     Object.defineProperty(adapter, "readyState", {
       get: () => state,
-      configurable: true,
+      configurable: 1 === 1,
     });
     const promise = waitForAdapterConnectReady({
       adapter,
