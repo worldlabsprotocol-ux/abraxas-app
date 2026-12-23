@@ -317,9 +317,12 @@ export function SolanaAccountSignInDialog({
       }
       if (preConnectSnapshot && isSolanaSiteAuthorized(preConnectSnapshot)) {
         setSelectedWalletName(walletName);
-        flushSync(() => {
-          select(walletName);
-        });
+        const registeredWalletName = listed?.adapter.name ?? null;
+        if (registeredWalletName) {
+          flushSync(() => {
+            select(registeredWalletName);
+          });
+        }
         logSolanaSignInTransition("connecting", {
           reason: "skip_redundant_connect_site_authorized",
           walletId: walletName,
