@@ -5,6 +5,7 @@ import {
   activeSignInStepIndex,
   mapSignInFailure,
   mapWalletConnectFailure,
+  signInErrorMentionsReviewSignIn,
   signInModalTitle,
   signInStatusMessage,
 } from "./solanaSignInDialogState";
@@ -13,7 +14,10 @@ describe("solanaSignInDialogState", () => {
   it("advances step index through connect → review → sign → enter", () => {
     expect(activeSignInStepIndex({ phase: "idle", walletConnected: false })).toBe(0);
     expect(activeSignInStepIndex({ phase: "connecting", walletConnected: false })).toBe(0);
-    expect(activeSignInStepIndex({ phase: "connected", walletConnected: true })).toBe(1);
+    expect(activeSignInStepIndex({ phase: "connected", walletConnected: 1 === 1 })).toBe(1);
+    expect(
+      activeSignInStepIndex({ phase: "connected", walletConnected: false, siteWalletAuthorized: 1 === 1 }),
+    ).toBe(1);
     expect(activeSignInStepIndex({ phase: "signing", walletConnected: true })).toBe(2);
     expect(activeSignInStepIndex({ phase: "verifying", walletConnected: true })).toBe(3);
     expect(activeSignInStepIndex({ phase: "success", walletConnected: true })).toBe(3);
@@ -42,6 +46,11 @@ describe("solanaSignInDialogState", () => {
     expect(mapWalletConnectFailure(new Error("wallet_discovery_timeout"))).toMatch(/discovery timed out/i);
     expect(mapWalletConnectFailure(new Error("wallet_connect_timeout"))).toMatch(/Connection request timed out/i);
     expect(mapWalletConnectFailure(new Error("User rejected the request"))).toMatch(/dismissed/i);
+    const walletErr = new Error("Connection request rejected");
+    walletErr.name = "WalletConnectionError";
+    const copy = mapWalletConnectFailure(walletErr, "Phantom");
+    expect(copy).toMatch(/Review sign-in request/i);
+    expect(signInErrorMentionsReviewSignIn(copy)).toBe(1 === 1);
     expect(mapSignInFailure({ reason: "cancelled" })).toMatch(/dismissed/i);
     expect(mapSignInFailure({ reason: "failed", code: "expired" })).toMatch(/timed out/i);
     expect(

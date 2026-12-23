@@ -23,14 +23,29 @@ export function activeSignInStepIndex(input: {
   phase: SolanaSignInPhase;
   walletConnected: boolean;
   signInReviewReady?: boolean;
+  siteWalletAuthorized?: boolean;
 }): number {
   if (input.phase === "success") return 3;
   if (input.phase === "verifying") return 3;
   if (input.phase === "signing") return 2;
   if (input.signInReviewReady) return 1;
-  if (input.walletConnected || input.phase === "connected") return 1;
+  if (input.siteWalletAuthorized || input.walletConnected || input.phase === "connected") return 1;
   if (input.phase === "connecting") return 0;
   return 0;
+}
+
+export function signInErrorMentionsReviewSignIn(message: string | null | undefined): boolean {
+  if (!message) return false;
+  return message.toLowerCase().includes("review sign-in request");
+}
+
+/** Dev-safe phase transitions (no addresses or challenge payloads). */
+export function logSolanaSignInTransition(
+  phase: SolanaSignInPhase,
+  detail: Record<string, string | boolean | null>,
+): void {
+  if (typeof console === "undefined" || !console.info) return;
+  console.info("[abraxas native sign-in]", { phase, ...detail });
 }
 
 export function signInModalTitle(input: {
@@ -117,7 +132,7 @@ export function mapWalletConnectFailure(
       : "Phantom is not ready to connect. Unlock the extension, refresh, then try again.";
   }
   if (name === "WalletConnectionError" || message === "wallet_connection_rejected") {
-    return "Connection request was rejected or is already open in Phantom. If your wallet is already connected to localhost, click Review sign-in request — site connection is not Abraxas account sign-in.";
+    return "Connection request was rejected or is already open in Phantom. If your wallet is already connected to this site, use Review sign-in request below — site connection is not Abraxas account sign-in.";
   }
   if (name === "WalletNotReadyError") {
     return walletId === "Solflare"

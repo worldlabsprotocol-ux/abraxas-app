@@ -1,5 +1,5 @@
 // FILE: tests/native-auth/account-applications-operator-sign-in.spec.ts
-// CI uses mocked APIs. Real Phantom/Brave duplicate-connect rejection and message signing require founder manual re-test.
+// CI uses mocked APIs. Real Phantom/Brave: site-authorized wallet, duplicate connect, Review button, and signing need founder manual checklist (gate-b-account-signin-ux.md).
 import path from "node:path";
 import { test, expect } from "@playwright/test";
 
