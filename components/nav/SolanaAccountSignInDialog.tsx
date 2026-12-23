@@ -59,6 +59,12 @@ import {
   resolveAuthoritativeNativeSolanaSigningIdentity,
   type ResolvedSolanaSigningIdentity,
 } from "@/lib/wallet/nativeSolanaSigningIdentity";
+import {
+  logNativeSignInMachineTransition,
+  mapSignInPhaseToMachinePhase,
+  resolveNativeConnectStrategy,
+  shouldSkipAdapterConnectOnReview,
+} from "@/lib/wallet/nativeSolanaSignInStateMachine";
 import { AbraxasProcessingEmblem } from "@/components/brand/AbraxasProcessingEmblem";
 import styles from "./SolanaAccountSignInDialog.module.css";
 
@@ -319,6 +325,19 @@ export function SolanaAccountSignInDialog({
   );
 
   const prepareSignInReview = useCallback(async () => {
+    if (
+      shouldSkipAdapterConnectOnReview({
+        siteWalletAuthorized,
+        connectInFlight: connectInFlightRef.current,
+        adapterConnecting: connecting,
+      })
+    ) {
+      logNativeSignInMachineTransition(
+        mapSignInPhaseToMachinePhase(phase, { hasSigningPublicKey: Boolean(publicKeyRef.current) }),
+        "public_key_available",
+        "review_without_adapter_connect",
+      );
+    }
     setBusy(!!document);
     setLocalError(null);
     setError(null);
@@ -370,12 +389,37 @@ export function SolanaAccountSignInDialog({
     } finally {
       setBusy(false);
     }
-  }, [resolvedWalletId, setBusy, setError, ensureSigningIdentity]);
+  }, [
+    resolvedWalletId,
+    setBusy,
+    setError,
+    ensureSigningIdentity,
+    siteWalletAuthorized,
+    connecting,
+    phase,
+  ]);
 
   const connectWallet = useCallback(
     async (walletName: PreferredSolanaWalletId) => {
       if (connectInFlightRef.current || connecting) return;
       const listed = findListedWallet(walletsRef.current, walletName);
+      const strategy = resolveNativeConnectStrategy({
+        siteWalletAuthorized: Boolean(
+          listed
+            && isSolanaSiteAuthorized(
+              readSolanaSiteAuthSnapshot({
+                walletId: walletName,
+                listed,
+                reactPublicKey: Boolean(publicKeyRef.current),
+                reactConnected: connectedRef.current,
+              }),
+            ),
+        ),
+        hasInjectableAddress: false,
+        hasReactOrAdapterPublicKey: Boolean(publicKeyRef.current),
+        connectInFlight: connectInFlightRef.current,
+      });
+      if (strategy === "none") return;
       const preConnectSnapshot = listed
         ? readSolanaSiteAuthSnapshot({
             walletId: walletName,

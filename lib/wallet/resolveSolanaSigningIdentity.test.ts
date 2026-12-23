@@ -83,6 +83,22 @@ describe("resolveSolanaSigningIdentity", () => {
     expect(readInjectableWalletAddressBase58("Phantom")).toBe(PHANTOM_PK.toBase58());
   });
 
+  it("reject path: no pubkey from any source without connect permission", async () => {
+    const result = await resolveSolanaSigningIdentity({
+      walletId: "Phantom",
+      listed: mockListed(),
+      wallets: [mockListed()],
+      wallet: null,
+      getReactPublicKey: () => null,
+      getReactSignMessage: () => undefined,
+      allowAdapterConnect: false,
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.reason).toBe("no_wallet_address");
+    }
+  });
+
   it("outcome 3: listed adapter publicKey when React lags", async () => {
     const signMessage = vi.fn(async () => new Uint8Array([3]));
     const listed = mockListed({ publicKey: PHANTOM_PK, signMessage });
