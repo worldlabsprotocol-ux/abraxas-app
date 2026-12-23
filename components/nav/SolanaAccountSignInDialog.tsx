@@ -48,6 +48,12 @@ import {
   signInStatusMessage,
   type SolanaSignInPhase,
 } from "@/lib/nav/solanaSignInDialogState";
+import {
+  computeReadyForSignInReview,
+  computeShowFailureRetry,
+  computeShowReviewSignInPrimary,
+  computeShowWalletGrid,
+} from "@/lib/nav/solanaSignInDialogChrome";
 import { AbraxasProcessingEmblem } from "@/components/brand/AbraxasProcessingEmblem";
 import styles from "./SolanaAccountSignInDialog.module.css";
 
@@ -122,24 +128,28 @@ export function SolanaAccountSignInDialog({
     resolvedWalletId && PREFERRED_SOLANA_WALLETS.includes(resolvedWalletId)
       ? findListedWallet(wallets, resolvedWalletId)
       : null;
-  const siteAuthSnapshot =
-    resolvedWalletId && listedWallet
-      ? readSolanaSiteAuthSnapshot({
-          walletId: resolvedWalletId,
-          listed: listedWallet,
-          reactPublicKey: Boolean(publicKey),
-          reactConnected: connected,
-        })
-      : null;
+  const siteAuthSnapshot = resolvedWalletId
+    ? readSolanaSiteAuthSnapshot({
+        walletId: resolvedWalletId,
+        listed: listedWallet,
+        reactPublicKey: Boolean(publicKey),
+        reactConnected: connected,
+      })
+    : null;
   const siteWalletAuthorized = siteAuthSnapshot ? isSolanaSiteAuthorized(siteAuthSnapshot) : false;
-  const readyForSignInReview = walletConnected || siteWalletAuthorized;
+  const readyForSignInReview = computeReadyForSignInReview({
+    walletConnected,
+    siteWalletAuthorized,
+    localError,
+    selectedWalletName,
+  });
   const activeStep = activeSignInStepIndex({
     phase,
     walletConnected,
     signInReviewReady: Boolean(pendingSignInChallenge),
     siteWalletAuthorized,
   });
-  const title = signInModalTitle({ phase, walletConnected });
+  const title = signInModalTitle({ phase, walletConnected, readyForSignInReview });
   const statusMessage = signInStatusMessage({
     phase,
     walletName: wallet?.adapter.name ?? selectedWalletName,
@@ -219,6 +229,36 @@ export function SolanaAccountSignInDialog({
       setPendingSignInChallenge(null);
     }
   }, [open, readyForSignInReview, walletConnected, phase, resolvedWalletId]);
+
+  useEffect(() => {
+    if (!open || process.env.NODE_ENV !== "development") return;
+    logSolanaSignInTransition(phase, {
+      reason: "runtime_snapshot",
+      walletId: resolvedWalletId,
+      reactConnected: connected,
+      reactPublicKey: Boolean(publicKey),
+      adapterConnected: siteAuthSnapshot?.adapterConnected ?? null,
+      adapterPublicKey: siteAuthSnapshot?.adapterPublicKey ?? null,
+      injectableConnected: siteAuthSnapshot?.injectableConnected ?? null,
+      injectablePublicKey: siteAuthSnapshot?.injectablePublicKey ?? null,
+      siteWalletAuthorized,
+      readyForSignInReview,
+      connecting,
+      connectInFlight: connectInFlightRef.current,
+      selectedWalletName,
+    });
+  }, [
+    open,
+    phase,
+    resolvedWalletId,
+    connected,
+    publicKey,
+    siteAuthSnapshot,
+    siteWalletAuthorized,
+    readyForSignInReview,
+    connecting,
+    selectedWalletName,
+  ]);
 
   const syncWalletAdapterForReview = useCallback(async (): Promise<boolean> => {
     if (publicKeyRef.current) return 1 === 1;
@@ -323,10 +363,14 @@ export function SolanaAccountSignInDialog({
             select(registeredWalletName);
           });
         }
-        logSolanaSignInTransition("connecting", {
+        logSolanaSignInTransition("connected", {
           reason: "skip_redundant_connect_site_authorized",
           walletId: walletName,
         });
+        setPhase("connected");
+        setLocalError(null);
+        setError(null);
+        return;
       }
       setLocalError(null);
       setError(null);
@@ -644,13 +688,16 @@ export function SolanaAccountSignInDialog({
 
   if (!open || typeof document === "undefined") return null;
 
-  const showWalletGrid = !readyForSignInReview && phase !== "success" && phase !== "verifying";
-  const showReviewPrimary =
-    readyForSignInReview && !pendingSignInChallenge && (phase === "connected" || phase === "failure");
+  const showWalletGrid = computeShowWalletGrid({ readyForSignInReview, phase });
+  const showReviewPrimary = computeShowReviewSignInPrimary({
+    readyForSignInReview,
+    pendingSignInChallenge: Boolean(pendingSignInChallenge),
+    phase,
+  });
   const showSignPrimary =
     pendingSignInChallenge
     && (phase === "connected" || phase === "failure" || phase === "signing" || phase === "verifying");
-  const showFailureRetry = phase === "failure" && !showReviewPrimary;
+  const showFailureRetry = computeShowFailureRetry({ phase, showReviewPrimary });
   const pending = phase === "connecting" || phase === "verifying" || busy;
   const signInPending = phase === "signing";
 

@@ -34,7 +34,7 @@ export type SolanaSiteAuthSnapshot = {
 
 export function readSolanaSiteAuthSnapshot(input: {
   walletId: PreferredSolanaWalletId;
-  listed: Wallet | null;
+  listed?: Wallet | null;
   reactPublicKey: boolean;
   reactConnected: boolean;
 }): SolanaSiteAuthSnapshot {

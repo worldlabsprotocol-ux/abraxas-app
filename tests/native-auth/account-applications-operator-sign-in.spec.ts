@@ -123,6 +123,46 @@ test.describe("Account applications operator sign-in journey", () => {
     await expect(page.getByTestId("sol-account-signin-dialog")).toHaveCount(0);
   });
 
+  test("site-authorized Phantom shows Review after connect rejection", async ({ page }) => {
+    await mockApplicationsOperatorState(page);
+    await page.addInitScript(() => {
+      const pubkey = {
+        toBase58: () => "PlaywrightPhantom11111111111111111111111",
+        toString: () => "PlaywrightPhantom11111111111111111111111",
+      };
+      (window as Window & {
+        phantom?: { solana?: { isConnected: boolean; publicKey: typeof pubkey; connect: () => Promise<void> } };
+      }).phantom = {
+        solana: {
+          isConnected: 1 === 1,
+          publicKey: pubkey,
+          connect: async () => {
+            const err = new Error("Connection request rejected");
+            (err as Error & { name: string }).name = "WalletConnectionError";
+            throw err;
+          },
+        },
+      };
+    });
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await page.goto("/account/applications", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /^Sign in to Abraxas account$/i }).click();
+    const dialog = page.getByTestId("sol-account-signin-dialog");
+    await expect(dialog).toBeVisible();
+
+    const phantomConnect = dialog
+      .getByRole("button", { name: /Connect with Phantom|^Phantom$/i })
+      .first();
+    if (await phantomConnect.isVisible()) {
+      await phantomConnect.click();
+    }
+
+    await expect(dialog.getByRole("button", { name: /Review sign-in request/i })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(dialog.getByText(/Connect your wallet/i)).toHaveCount(0);
+  });
+
   test("operator section defers recovery until native sign-in", async ({ page }) => {
     await mockApplicationsOperatorState(page);
     await page.setViewportSize({ width: 1440, height: 900 });
