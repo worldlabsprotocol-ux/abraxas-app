@@ -78,12 +78,13 @@ export function redactedDatabaseHost(databaseUrl: string | null | undefined): st
   }
 }
 
-/** Minimal dotenv merge — does not override existing process env (matches dotenv default). */
+/** Minimal dotenv merge — does not override existing target values (matches dotenv default). */
 export function mergeDotenvFile(
   target: Record<string, string | undefined>,
   filePath: string,
-): { loaded: boolean; path: string } {
-  if (!existsSync(filePath)) return { loaded: false, path: filePath };
+): { loaded: boolean; path: string; appliedFromFile: string[] } {
+  const appliedFromFile: string[] = [];
+  if (!existsSync(filePath)) return { loaded: false, path: filePath, appliedFromFile };
   const content = readFileSync(filePath, "utf8");
   for (const rawLine of content.split("\n")) {
     const line = rawLine.trimEnd();
@@ -102,10 +103,16 @@ export function mergeDotenvFile(
       value = value.slice(1, -1);
     }
     target[key] = value;
+    appliedFromFile.push(key);
   }
-  return { loaded: OK, path: filePath };
+  return { loaded: OK, path: filePath, appliedFromFile };
 }
 
+/**
+ * Operator CLI only: merge dotenv into a local env bag and hydrate process.env for keys
+ * still unset or empty, so registry helpers that read process.env (implicit receipt key)
+ * match the merged file.
+ */
 export function loadOperatorProcessEnv(input?: {
   dotenvPath?: string;
 }): { env: Record<string, string | undefined>; dotenv: { loaded: boolean; path: string } } {
@@ -114,7 +121,15 @@ export function loadOperatorProcessEnv(input?: {
     || process.env.DOTENV_CONFIG_PATH?.trim()
     || ".env.local";
   const dotenv = mergeDotenvFile(env, path);
-  return { env, dotenv };
+  for (const key of dotenv.appliedFromFile) {
+    const value = env[key];
+    if (value === undefined) continue;
+    const current = process.env[key];
+    if (current === undefined || current === "") {
+      process.env[key] = value;
+    }
+  }
+  return { env, dotenv: { loaded: dotenv.loaded, path: dotenv.path } };
 }
 
 function anchorPrivatePresent(env: Record<string, string | undefined>): boolean {

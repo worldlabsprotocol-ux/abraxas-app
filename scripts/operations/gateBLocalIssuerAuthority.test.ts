@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -15,6 +15,7 @@ import {
   GATE_B_LOCAL_BOOTSTRAP_APPROVAL_ENV,
   applyGateBLocalIssuerBootstrap,
   gateBLocalBootstrapMisuseReason,
+  loadOperatorProcessEnv,
   planGateBLocalIssuerBootstrap,
   probeLocalIssuerAuthorityReadiness,
   writeGateBLocalIssuerKeysOnly,
@@ -46,6 +47,48 @@ describe("gate B local issuer authority operator helpers", () => {
     expect(plan.misuse_reason).toBeNull();
     expect(plan.env_var_names).toContain(GATE_B_LOCAL_BOOTSTRAP_APPROVAL_ENV);
     expect(plan.independent_verifier_pin?.anchor_key_id).toBeTruthy();
+  });
+
+  it("hydrates process.env from dotenv so implicit receipt registry loads", async () => {
+    const receipt = generateTestSigningKeyPair("gate-b-probe-registry");
+    const dir = mkdtempSync(join(tmpdir(), "gate-b-dotenv-"));
+    const dotenvPath = join(dir, ".env.local.probe");
+    writeFileSync(
+      dotenvPath,
+      [
+        "VERCEL_ENV=development",
+        `ABRAXAS_SIGNING_KEY=${JSON.stringify(receipt.privateKeyJwk)}`,
+        `ABRAXAS_SIGNING_KEY_ID=${receipt.signingKeyId}`,
+        `ABRAXAS_PUBLIC_KEY=${JSON.stringify(receipt.publicKeyJwk)}`,
+      ].join("\n"),
+      "utf8",
+    );
+    const savedSigning = process.env.ABRAXAS_SIGNING_KEY;
+    const savedId = process.env.ABRAXAS_SIGNING_KEY_ID;
+    const savedPublic = process.env.ABRAXAS_PUBLIC_KEY;
+    const savedVercel = process.env.VERCEL_ENV;
+    delete process.env.ABRAXAS_SIGNING_KEY;
+    delete process.env.ABRAXAS_SIGNING_KEY_ID;
+    delete process.env.ABRAXAS_PUBLIC_KEY;
+    process.env.VERCEL_ENV = "production";
+    try {
+      const { env, dotenv } = loadOperatorProcessEnv({ dotenvPath });
+      expect(dotenv.loaded).toBeTruthy();
+      const probe = await probeLocalIssuerAuthorityReadiness(env, dotenv);
+      expect(probe.receipt_verification_registry.loads).toBeTruthy();
+      expect(probe.receipt_signing_key.present).toBeTruthy();
+      expect(probe.reason_codes).not.toContain("unavailable");
+    } finally {
+      if (savedSigning === undefined) delete process.env.ABRAXAS_SIGNING_KEY;
+      else process.env.ABRAXAS_SIGNING_KEY = savedSigning;
+      if (savedId === undefined) delete process.env.ABRAXAS_SIGNING_KEY_ID;
+      else process.env.ABRAXAS_SIGNING_KEY_ID = savedId;
+      if (savedPublic === undefined) delete process.env.ABRAXAS_PUBLIC_KEY;
+      else process.env.ABRAXAS_PUBLIC_KEY = savedPublic;
+      if (savedVercel === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = savedVercel;
+      rmSync(dir, { recursive: !false, force: !false });
+    }
   });
 
   it("write-keys-only writes jwks and merge script without postgres", () => {
