@@ -86,4 +86,13 @@ describe("SolanaAccountSignInDialog connect layout", () => {
     expect(screen.queryByText(/Connect Phantom/i)).toBeNull();
     expect(screen.queryByText(/Connect with Phantom/i, { selector: "span" })).toBeNull();
   });
+
+  it("keeps Cancel in a sticky footer outside the scroll region", () => {
+    const { container } = render(
+      <SolanaAccountSignInDialog open onClose={vi.fn()} onSuccess={vi.fn()} busy={false} setBusy={vi.fn()} setError={vi.fn()} />,
+    );
+    expect(container.querySelector('[class*="panelFooter"]')).toBeTruthy();
+    expect(container.querySelector('[class*="panelScroll"]')).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Cancel$/i })).toBeTruthy();
+  });
 });

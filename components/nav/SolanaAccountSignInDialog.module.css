@@ -13,19 +13,35 @@
 }
 
 .panel {
+  display: flex;
+  flex-direction: column;
   width: min(440px, 100%);
   max-height: calc(100dvh - 2rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: var(--surface-raised);
-  padding: 1.35rem 1.45rem 1.45rem;
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
 }
 
+.panelScroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.35rem 1.45rem 0.75rem;
+}
+
+.panelFooter {
+  flex-shrink: 0;
+  padding: 0.65rem 1.45rem 1.45rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--surface-raised);
+}
+
 @media (max-height: 760px) {
-  .panel { padding: 0.85rem 1rem 1rem; }
+  .panelScroll { padding: 0.85rem 1rem 0.55rem; }
+  .panelFooter { padding: 0.55rem 1rem 1rem; }
   .hero { margin-bottom: 0.35rem; }
   .heroEmblem { display: none; }
   .steps { margin-bottom: 0.65rem; padding: 0.4rem 0.45rem 0.5rem; }
@@ -410,8 +426,12 @@
 }
 
 @media (max-width: 480px) {
-  .panel {
-    padding: 1rem 1rem 1.15rem;
+  .panelScroll {
+    padding: 1rem 1rem 0.55rem;
+  }
+
+  .panelFooter {
+    padding: 0.55rem 1rem 1.15rem;
   }
 
   .steps {

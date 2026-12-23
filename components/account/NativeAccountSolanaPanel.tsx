@@ -5,6 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { Btn } from "@/components/redesign/ui";
 import { SolanaAccountSignInDialog } from "@/components/nav/SolanaAccountSignInDialog";
+import {
+  NATIVE_ACCOUNT_SIGN_IN_OPEN_EVENT,
+  type NativeAccountSignInOpenDetail,
+} from "@/lib/account/nativeAccountSignInEntry";
+import { ACCOUNT_OPERATOR_NATIVE_SIGN_IN_GUIDANCE } from "@/lib/account/accountHubCopy";
 
 type SessionState =
   | { loading: true }
@@ -25,6 +30,7 @@ export function NativeAccountSolanaPanel({ onSuccess, hideIntro = false }: { onS
   const [signInOpen, setSignInOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [operatorGuidanceVisible, setOperatorGuidanceVisible] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -74,6 +80,18 @@ export function NativeAccountSolanaPanel({ onSuccess, hideIntro = false }: { onS
     };
   }, [refresh]);
 
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const detail = (event as CustomEvent<NativeAccountSignInOpenDetail>).detail;
+      if (detail?.reason === "operator_launchpad" || detail?.reason === "page_hash") {
+        setOperatorGuidanceVisible(1 === 1);
+      }
+      setSignInOpen(1 === 1);
+    };
+    window.addEventListener(NATIVE_ACCOUNT_SIGN_IN_OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(NATIVE_ACCOUNT_SIGN_IN_OPEN_EVENT, onOpen);
+  }, []);
+
   const signOut = useCallback(async () => {
     const url =
       session.loading === false && session.authenticated && session.authMode === "ephemeral_wallet"
@@ -91,14 +109,31 @@ export function NativeAccountSolanaPanel({ onSuccess, hideIntro = false }: { onS
   if (!session.authenticated) {
     return (
       <>
-        {!hideIntro ? (
-        <p style={{ margin: "0 0 0.75rem", fontSize: "0.82rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
-          Authorize with your Solana wallet to continue building. This temporary session does not create a
-          permanent personal account.
-        </p>
+        {operatorGuidanceVisible ? (
+          <p
+            role="status"
+            style={{
+              margin: "0 0 0.75rem",
+              fontSize: "0.78rem",
+              color: "var(--text-secondary)",
+              lineHeight: 1.6,
+              padding: "0.55rem 0.65rem",
+              borderRadius: 8,
+              border: "1px solid var(--border)",
+              background: "var(--surface-inset)",
+            }}
+          >
+            {ACCOUNT_OPERATOR_NATIVE_SIGN_IN_GUIDANCE}
+          </p>
+        ) : null}
+        {!hideIntro && !operatorGuidanceVisible ? (
+          <p style={{ margin: "0 0 0.75rem", fontSize: "0.82rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
+            Authorize with your Solana wallet to continue building. This temporary session does not create a
+            permanent personal account.
+          </p>
         ) : null}
         <Btn size="sm" onClick={() => setSignInOpen(true)}>
-          Continue with wallet
+          {operatorGuidanceVisible ? "Continue with wallet sign-in" : "Continue with wallet"}
         </Btn>
         {error ? <p style={{ color: "#E0524F", fontSize: "0.72rem" }}>{error}</p> : null}
         <SolanaAccountSignInDialog
