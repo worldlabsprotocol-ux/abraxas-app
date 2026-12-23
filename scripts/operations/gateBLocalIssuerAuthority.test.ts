@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -10,11 +10,14 @@ import { resetGovernanceOperatorPgPoolForTests } from "@/lib/persistence/boundar
 import { resetSovereignStagingPgPoolForTests } from "@/lib/persistence/boundary/sovereignStagingPg";
 import { provisionDisposableSovereignRoleUrls } from "@/lib/persistence/boundary/issuerAuthority/disposableSovereignRoles";
 import {
+  DEFAULT_LOCAL_ANCHOR_KEY_ID,
+  DEFAULT_LOCAL_STATUS_SIGNER_KEY_ID,
   GATE_B_LOCAL_BOOTSTRAP_APPROVAL_ENV,
   applyGateBLocalIssuerBootstrap,
   gateBLocalBootstrapMisuseReason,
   planGateBLocalIssuerBootstrap,
   probeLocalIssuerAuthorityReadiness,
+  writeGateBLocalIssuerKeysOnly,
 } from "./gateBLocalIssuerAuthority";
 
 describe("gate B local issuer authority operator helpers", () => {
@@ -43,6 +46,33 @@ describe("gate B local issuer authority operator helpers", () => {
     expect(plan.misuse_reason).toBeNull();
     expect(plan.env_var_names).toContain(GATE_B_LOCAL_BOOTSTRAP_APPROVAL_ENV);
     expect(plan.independent_verifier_pin?.anchor_key_id).toBeTruthy();
+  });
+
+  it("write-keys-only writes jwks and merge script without postgres", () => {
+    const outputDir = mkdtempSync(join(tmpdir(), "gate-b-write-keys-"));
+    const result = writeGateBLocalIssuerKeysOnly({
+      env: { VERCEL_ENV: "development" },
+      outputDir,
+    });
+    expect(result.ok).toBeTruthy();
+    if (!result.ok) return;
+    for (const name of [
+      "anchor.private.jwk",
+      "anchor.public.jwk",
+      "status-signer.private.jwk",
+      "status-signer.public.jwk",
+      "independent-verifier-pin.json",
+      "gate-b-local-env.merge.ps1",
+    ]) {
+      expect(existsSync(join(outputDir, name)), `missing ${name}`).toBeTruthy();
+    }
+    const pub = JSON.parse(readFileSync(join(outputDir, "anchor.public.jwk"), "utf8")) as JsonWebKey;
+    expect(pub.d).toBeUndefined();
+    const merge = readFileSync(join(outputDir, "gate-b-local-env.merge.ps1"), "utf8");
+    expect(merge).toContain(DEFAULT_LOCAL_ANCHOR_KEY_ID);
+    expect(merge).toContain(DEFAULT_LOCAL_STATUS_SIGNER_KEY_ID);
+    expect(merge).toContain("Read-JwkOneLine");
+    rmSync(outputDir, { recursive: !false, force: !false });
   });
 
   it("blocks production runtime misuse", () => {

@@ -3,11 +3,13 @@
  * Gate B local issuer-authority bootstrap helper (operator machine only).
  *
  * Default --dry-run: prints env var names, public fingerprints, and steps (no writes).
+ * --write-keys-only: writes JWK files + gate-b-local-env.merge.ps1 (no Postgres).
  * --apply: requires ABRAXAS_GATE_B_LOCAL_ISSUER_BOOTSTRAP_APPROVED=1 and
  *   ABRAXAS_GOVERNANCE_OPERATOR_PG_URL; runs disposable governance witness ceremony
  *   for local Gate B test authority only. Never run on Vercel production.
  *
  *   DOTENV_CONFIG_PATH=.env.local npx tsx scripts/operations/gate-b-local-issuer-authority-bootstrap.ts
+ *   npx tsx scripts/operations/gate-b-local-issuer-authority-bootstrap.ts --write-keys-only --output-dir C:\\AbraxasCustody\\gate-b-local
  *   DOTENV_CONFIG_PATH=.env.local npx tsx scripts/operations/gate-b-local-issuer-authority-bootstrap.ts --apply --output-dir C:\\AbraxasCustody\\gate-b-local
  */
 import { resolve } from "node:path";
@@ -15,23 +17,51 @@ import {
   applyGateBLocalIssuerBootstrap,
   loadOperatorProcessEnv,
   planGateBLocalIssuerBootstrap,
+  writeGateBLocalIssuerKeysOnly,
 } from "./gateBLocalIssuerAuthority";
 
-function parseArgv(argv: string[]): { apply: boolean; outputDir: string | null } {
+function parseArgv(argv: string[]): {
+  apply: boolean;
+  writeKeysOnly: boolean;
+  outputDir: string | null;
+} {
   const apply = argv.includes("--apply");
+  const writeKeysOnly = argv.includes("--write-keys-only");
   const outIndex = argv.indexOf("--output-dir");
   const raw = outIndex >= 0 ? argv[outIndex + 1] : null;
   const outputDir = raw && !raw.startsWith("--") ? resolve(raw) : null;
-  return { apply, outputDir };
+  return { apply, writeKeysOnly, outputDir };
 }
 
 async function main(): Promise<number> {
   const { env } = loadOperatorProcessEnv();
-  const { apply, outputDir } = parseArgv(process.argv.slice(2));
+  const { apply, writeKeysOnly, outputDir } = parseArgv(process.argv.slice(2));
 
-  if (apply && !outputDir) {
+  if ((apply || writeKeysOnly) && !outputDir) {
     console.error("gate_b_output_dir_required: Pass --output-dir with an absolute directory outside the repository.");
     return 2;
+  }
+  if (apply && writeKeysOnly) {
+    console.error("gate_b_bootstrap_mode_conflict: Use only one of --apply or --write-keys-only.");
+    return 2;
+  }
+
+  if (writeKeysOnly) {
+    const result = writeGateBLocalIssuerKeysOnly({ env, outputDir: outputDir! });
+    if (!result.ok) {
+      console.log(JSON.stringify({ mode: "write_keys_only", ok: false, reason: result.reason }, null, 2));
+      return 2;
+    }
+    console.log(JSON.stringify({
+      mode: "write_keys_only",
+      ok: !false,
+      wrote_files: result.wrote_files,
+      public_fingerprints: result.public_fingerprints,
+      independent_verifier_pin: result.independent_verifier_pin,
+      registry_env_optional_note: result.registry_env_optional_note,
+      next_step: "From repo root run: powershell -File <output-dir>\\gate-b-local-env.merge.ps1",
+    }, null, 2));
+    return 0;
   }
 
   const plan = planGateBLocalIssuerBootstrap({
@@ -85,7 +115,9 @@ async function main(): Promise<number> {
   return 0;
 }
 
-main().catch((error) => {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exit(1);
-});
+main()
+  .then((code) => process.exit(code))
+  .catch((error) => {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  });

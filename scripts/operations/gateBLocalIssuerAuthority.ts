@@ -36,8 +36,13 @@ import { isPublicProductProduction } from "@/lib/product/publicOrigin";
 
 export const GATE_B_LOCAL_BOOTSTRAP_APPROVAL_ENV = "ABRAXAS_GATE_B_LOCAL_ISSUER_BOOTSTRAP_APPROVED" as const;
 export const DEFAULT_LOCAL_ANCHOR_KEY_ID = "gate-b-local-issuer-anchor";
+export const DEFAULT_LOCAL_STATUS_SIGNER_KEY_ID = "gate-b-local-status-signer";
 
 const OK = !false as const;
+
+function publicJwkFromPrivate(privateJwk: JsonWebKey): JsonWebKey {
+  return { kty: privateJwk.kty, crv: privateJwk.crv, x: privateJwk.x };
+}
 
 function receiptSigningKeyIdFromEnv(env: Record<string, string | undefined>): string {
   return env.ABRAXAS_SIGNING_KEY_ID?.trim() || "abraxas-primary";
@@ -348,7 +353,8 @@ function resolveOrGenerateKey(
       publicKeyJwk,
     };
   }
-  return generateTestSigningKeyPair(label);
+  const generated = generateTestSigningKeyPair(label);
+  return { ...generated, signingKeyId: defaultKeyId };
 }
 
 export type GateBBootstrapPlan = {
@@ -389,7 +395,7 @@ export function planGateBLocalIssuerBootstrap(input: {
     input.env.ABRAXAS_STATUS_SIGNER_PRIVATE_JWK,
     input.env.ABRAXAS_STATUS_SIGNER_PUBLIC_JWK,
     input.env.ABRAXAS_STATUS_SIGNER_KEY_ID,
-    "gate-b-local-status-signer",
+    DEFAULT_LOCAL_STATUS_SIGNER_KEY_ID,
   );
   const governance = resolveOrGenerateKey(
     "gate-b-local-governance",
@@ -427,7 +433,7 @@ export function planGateBLocalIssuerBootstrap(input: {
   const steps = [
     "Keep wallet authorization evidence — rerun partner_flow:evaluate with the same challenge after issuer env is ready.",
     "Set receipt signing keys (ABRAXAS_SIGNING_KEY / ABRAXAS_SIGNING_KEY_ID) — anchor keys are separate from receipt signing.",
-    `Populate ${RECEIPT_VERIFICATION_REGISTRY_ENV} so the active receipt key fingerprint matches ABRAXAS_SIGNING_KEY (bootstrap helper can emit JSON).`,
+    `${RECEIPT_VERIFICATION_REGISTRY_ENV} is optional when ABRAXAS_SIGNING_KEY, ABRAXAS_SIGNING_KEY_ID, and ABRAXAS_PUBLIC_KEY are already set (registry loads implicit active key); set explicit registry when fingerprints must be pinned in env.`,
     "Set issuer anchor + status signer env vars (never substitute ABRAXAS_SIGNING_KEY for the issuer anchor).",
     `Set ${GOVERNANCE_OPERATOR_PG_URL_ENV} to abraxas_governance_operator credentials for the sovereign database.`,
     "Run probe: npx tsx scripts/operations/probe-local-issuer-authority-readiness.ts (expect exit 0 when continuity row matches digest).",
@@ -461,6 +467,120 @@ export function planGateBLocalIssuerBootstrap(input: {
     registry_json_preview_key_id: signing.signingKeyId,
     independent_verifier_pin: verifierPin,
     output_dir: input.outputDir ?? null,
+  };
+}
+
+export function buildGateBLocalEnvMergePs1(input: {
+  keysDir: string;
+  anchorKeyId: string;
+  statusSignerKeyId: string;
+}): string {
+  const keysDir = input.keysDir.replace(/'/g, "''");
+  return [
+    "# Gate B local issuer authority — appends issuer anchor + status signer to .env.local",
+    "# Run from abraxas-app repo root. Does not print private keys to the console.",
+    "# ABRAXAS_RECEIPT_VERIFICATION_REGISTRY is optional when ABRAXAS_SIGNING_KEY,",
+    "# ABRAXAS_SIGNING_KEY_ID, and ABRAXAS_PUBLIC_KEY are already configured.",
+    "param(",
+    "  [string]$EnvLocalPath = (Join-Path (Get-Location) '.env.local')",
+    `  [string]$KeysDir = '${keysDir}'`,
+    ")",
+    "$ErrorActionPreference = 'Stop'",
+    "function Read-JwkOneLine([string]$Name) {",
+    "  $raw = Get-Content -Raw -Path (Join-Path $KeysDir $Name)",
+    "  return ($raw | ConvertFrom-Json | ConvertTo-Json -Compress -Depth 10)",
+    "}",
+    "$block = @(",
+    "  ''",
+    "  '# --- Gate B local issuer authority (generated) ---'",
+    `  'ABRAXAS_ISSUER_AUTHORITY_ANCHOR_KEY_ID=${input.anchorKeyId}'`,
+    "  \"ABRAXAS_ISSUER_AUTHORITY_ANCHOR_PUBLIC_JWK=$(Read-JwkOneLine 'anchor.public.jwk')\"",
+    "  \"ABRAXAS_ISSUER_AUTHORITY_ANCHOR_PRIVATE_JWK=$(Read-JwkOneLine 'anchor.private.jwk')\"",
+    `  'ABRAXAS_STATUS_SIGNER_KEY_ID=${input.statusSignerKeyId}'`,
+    "  \"ABRAXAS_STATUS_SIGNER_PUBLIC_JWK=$(Read-JwkOneLine 'status-signer.public.jwk')\"",
+    "  \"ABRAXAS_STATUS_SIGNER_PRIVATE_JWK=$(Read-JwkOneLine 'status-signer.private.jwk')\"",
+    ") -join \"`n\"",
+    "Add-Content -Path $EnvLocalPath -Value $block",
+    "Write-Host \"Appended Gate B issuer authority env vars to $EnvLocalPath\"",
+    "",
+  ].join("\n");
+}
+
+export function writeGateBLocalIssuerKeysOnly(input: {
+  env: Record<string, string | undefined>;
+  outputDir: string;
+}):
+  | {
+      ok: typeof OK;
+      wrote_files: string[];
+      public_fingerprints: Record<string, string | null>;
+      independent_verifier_pin: ReturnType<typeof buildTrustAnchorBundleV1>;
+      registry_env_optional_note: string;
+    }
+  | { ok: false; reason: string } {
+  const misuse = gateBLocalBootstrapMisuseReason(input.env);
+  if (misuse) return { ok: false, reason: misuse };
+
+  const anchor = resolveOrGenerateKey(
+    "gate-b-local-anchor",
+    input.env,
+    input.env.ABRAXAS_ISSUER_AUTHORITY_ANCHOR_PRIVATE_JWK,
+    input.env.ABRAXAS_ISSUER_AUTHORITY_ANCHOR_PUBLIC_JWK,
+    input.env.ABRAXAS_ISSUER_AUTHORITY_ANCHOR_KEY_ID,
+    DEFAULT_LOCAL_ANCHOR_KEY_ID,
+  );
+  const status = resolveOrGenerateKey(
+    "gate-b-local-status",
+    input.env,
+    input.env.ABRAXAS_STATUS_SIGNER_PRIVATE_JWK,
+    input.env.ABRAXAS_STATUS_SIGNER_PUBLIC_JWK,
+    input.env.ABRAXAS_STATUS_SIGNER_KEY_ID,
+    DEFAULT_LOCAL_STATUS_SIGNER_KEY_ID,
+  );
+  const runtimeEnvironment = resolveReceiptKeyRuntimeEnvironment(input.env);
+  const pin = buildTrustAnchorBundleV1({
+    anchorKeyId: anchor.signingKeyId,
+    anchorPublicJwk: anchor.publicKeyJwk,
+    environment: runtimeEnvironment,
+    minimumRegistryVersionHint: INITIAL_ISSUER_REGISTRY_VERSION,
+  });
+
+  mkdirSync(input.outputDir, { recursive: OK });
+  const wrote: string[] = [];
+  const writeJwk = (name: string, jwk: JsonWebKey) => {
+    const path = join(input.outputDir, name);
+    writeFileSync(path, `${JSON.stringify(jwk, null, 2)}\n`, { mode: 0o600 });
+    wrote.push(path);
+  };
+  writeJwk("anchor.private.jwk", anchor.privateKeyJwk);
+  writeJwk("anchor.public.jwk", publicJwkFromPrivate(anchor.privateKeyJwk));
+  writeJwk("status-signer.private.jwk", status.privateKeyJwk);
+  writeJwk("status-signer.public.jwk", publicJwkFromPrivate(status.privateKeyJwk));
+  const pinPath = join(input.outputDir, "independent-verifier-pin.json");
+  writeFileSync(pinPath, `${JSON.stringify(pin, null, 2)}\n`);
+  wrote.push(pinPath);
+  const mergePath = join(input.outputDir, "gate-b-local-env.merge.ps1");
+  writeFileSync(
+    mergePath,
+    buildGateBLocalEnvMergePs1({
+      keysDir: input.outputDir,
+      anchorKeyId: DEFAULT_LOCAL_ANCHOR_KEY_ID,
+      statusSignerKeyId: DEFAULT_LOCAL_STATUS_SIGNER_KEY_ID,
+    }),
+    { mode: 0o600 },
+  );
+  wrote.push(mergePath);
+
+  return {
+    ok: OK,
+    wrote_files: wrote,
+    public_fingerprints: {
+      issuer_anchor: publicEd25519JwkFingerprint(anchor.publicKeyJwk),
+      status_signer: publicEd25519JwkFingerprint(status.publicKeyJwk),
+    },
+    independent_verifier_pin: pin,
+    registry_env_optional_note:
+      "ABRAXAS_RECEIPT_VERIFICATION_REGISTRY is optional when ABRAXAS_SIGNING_KEY, ABRAXAS_SIGNING_KEY_ID, and ABRAXAS_PUBLIC_KEY are set; probe may still exit 2 until merge script is applied and governance/continuity are satisfied.",
   };
 }
 
@@ -503,7 +623,7 @@ export async function applyGateBLocalIssuerBootstrap(input: {
     input.env.ABRAXAS_STATUS_SIGNER_PRIVATE_JWK,
     input.env.ABRAXAS_STATUS_SIGNER_PUBLIC_JWK,
     input.env.ABRAXAS_STATUS_SIGNER_KEY_ID,
-    "gate-b-local-status-signer",
+    DEFAULT_LOCAL_STATUS_SIGNER_KEY_ID,
   );
   const governance = resolveOrGenerateKey(
     "gate-b-local-governance",
