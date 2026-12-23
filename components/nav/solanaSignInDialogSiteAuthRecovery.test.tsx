@@ -113,6 +113,70 @@ describe("SolanaAccountSignInDialog Phantom site-auth recovery", () => {
     expect(connect).not.toHaveBeenCalled();
   });
 
+  it("loads challenge on Review using injectable pubkey when React wallet context is empty", async () => {
+    const injectableAddress = "11111111111111111111111111111112";
+    (window as Window & { phantom?: { solana?: { isConnected: boolean; publicKey: { toBase58: () => string }; signMessage: () => Promise<{ signature: Uint8Array }> } } }).phantom =
+      {
+        solana: {
+          isConnected: 1 === 1,
+          publicKey: { toBase58: () => injectableAddress },
+          signMessage: async () => ({ signature: new Uint8Array([1]) }),
+        },
+      };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/api/auth/native/enabled")) {
+          return Response.json({ enabled: 1 === 1, solana_operational: 1 === 1, auth_mode: "native" });
+        }
+        if (url.includes("/api/auth/native/solana/challenge")) {
+          const expires = new Date(Date.now() + 300_000).toISOString();
+          return Response.json({
+            ok: 1 === 1,
+            challenge: {
+              challenge_id: "ch_injectable",
+              message: "Sign in",
+              expires_at: expires,
+              display: {
+                kind: "wallet_sign_in",
+                action_title: "Abraxas wallet sign-in",
+                summary: "Verify control of your wallet to sign in to Abraxas.",
+                funds_lines: ["No funds will move."],
+                requested_by: "localhost",
+                wallet_address: injectableAddress,
+                expires_at: expires,
+                challenge_id: "ch_injectable",
+              },
+            },
+          });
+        }
+        return Response.json({ ok: false }, { status: 404 });
+      }),
+    );
+
+    render(
+      <SolanaAccountSignInDialog
+        open
+        onClose={vi.fn()}
+        onSuccess={vi.fn()}
+        busy={false}
+        setBusy={vi.fn()}
+        setError={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Connect with Phantom/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Review sign-in request/i })).toBeTruthy();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Review sign-in request/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Abraxas wallet sign-in/i)).toBeTruthy();
+    });
+    expect(connect).not.toHaveBeenCalled();
+  });
+
   it("shows Review after duplicate connect rejection when recovery copy is shown", async () => {
     walletState.wallet = { adapter: { name: "Phantom" } };
     const walletErr = new Error("Connection request rejected");

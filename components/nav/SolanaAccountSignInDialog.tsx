@@ -54,6 +54,11 @@ import {
   computeShowReviewSignInPrimary,
   computeShowWalletGrid,
 } from "@/lib/nav/solanaSignInDialogChrome";
+import {
+  describeSigningIdentityFailure,
+  resolveSolanaSigningIdentity,
+  type ResolvedSolanaSigningIdentity,
+} from "@/lib/wallet/resolveSolanaSigningIdentity";
 import { AbraxasProcessingEmblem } from "@/components/brand/AbraxasProcessingEmblem";
 import styles from "./SolanaAccountSignInDialog.module.css";
 
@@ -115,8 +120,12 @@ export function SolanaAccountSignInDialog({
   const signAttemptGenerationRef = useRef(0);
   const signInFlightRef = useRef(false);
   const connectInFlightRef = useRef(false);
+  const signingIdentityRef = useRef<ResolvedSolanaSigningIdentity | null>(null);
+  const signMessageRef = useRef(signMessage);
+  signMessageRef.current = signMessage;
 
   const [phase, setPhase] = useState<SolanaSignInPhase>("idle");
+  const [resolvedWalletAddress, setResolvedWalletAddress] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [selectedWalletName, setSelectedWalletName] = useState<string | null>(null);
   const [pendingSignInChallenge, setPendingSignInChallenge] = useState<SignInReviewChallenge | null>(null);
@@ -161,6 +170,8 @@ export function SolanaAccountSignInDialog({
     setSelectedWalletName(null);
     setPendingSignInChallenge(null);
     setSignInUsesEphemeralFlow(null);
+    signingIdentityRef.current = null;
+    setResolvedWalletAddress(null);
   }, []);
 
   const abortPendingSignIn = useCallback(() => {
@@ -260,44 +271,71 @@ export function SolanaAccountSignInDialog({
     selectedWalletName,
   ]);
 
-  const syncWalletAdapterForReview = useCallback(async (): Promise<boolean> => {
-    if (publicKeyRef.current) return 1 === 1;
-    if (connecting || connectInFlightRef.current) {
-      return waitForSolanaWalletPublicKey({ getPublicKey: () => publicKeyRef.current });
-    }
-    try {
-      await connectRef.current();
-    } catch (error) {
-      logSolanaSignInTransition("connected", {
-        reason: "adapter_sync_after_connect_error",
-        walletId: resolvedWalletId,
-        errorMessage: error instanceof Error ? error.message.slice(0, 120) : String(error),
+  const ensureSigningIdentity = useCallback(
+    async (options?: { allowAdapterConnect?: boolean }) => {
+      const walletId = (
+        resolvedWalletId && PREFERRED_SOLANA_WALLETS.includes(resolvedWalletId)
+          ? resolvedWalletId
+          : "Phantom"
+      ) as PreferredSolanaWalletId;
+      const listed =
+        findListedWallet(walletsRef.current, walletId)
+        ?? (walletId === "Phantom" ? findListedWallet(walletsRef.current, "Phantom") : null);
+      const siteAuth = readSolanaSiteAuthSnapshot({
+        walletId,
+        listed,
+        reactPublicKey: Boolean(publicKeyRef.current),
+        reactConnected: connectedRef.current,
       });
-    }
-    return waitForSolanaWalletPublicKey({ getPublicKey: () => publicKeyRef.current });
-  }, [connecting, resolvedWalletId]);
+      const siteAuthorized = isSolanaSiteAuthorized(siteAuth);
+      const resolved = await resolveSolanaSigningIdentity({
+        walletId,
+        listed,
+        wallets: walletsRef.current,
+        wallet: walletRef.current,
+        getReactPublicKey: () => publicKeyRef.current,
+        getReactSignMessage: () => signMessageRef.current,
+        getReactConnected: () => connectedRef.current,
+        connectAdapter: () => connectRef.current(),
+        allowAdapterConnect: options?.allowAdapterConnect ?? !siteAuthorized,
+      });
+      if (resolved.ok) {
+        signingIdentityRef.current = resolved.identity;
+        setResolvedWalletAddress(resolved.identity.walletAddress);
+        logSolanaSignInTransition("connected", {
+          reason: "signing_identity_resolved",
+          walletId,
+          identitySource: resolved.identity.source,
+          siteWalletAuthorized: siteAuthorized,
+          reactHadPublicKey: resolved.diagnostic.reactHadPublicKey,
+          injectableHadPublicKey: resolved.diagnostic.injectableHadPublicKey,
+          trustedConnectAttempted: resolved.diagnostic.trustedConnectAttempted,
+          adapterConnectAttempted: resolved.diagnostic.adapterConnectAttempted,
+        });
+      }
+      return resolved;
+    },
+    [resolvedWalletId],
+  );
 
   const prepareSignInReview = useCallback(async () => {
     setBusy(!!document);
     setLocalError(null);
     setError(null);
-    if (!publicKeyRef.current) {
-      const synced = await syncWalletAdapterForReview();
-      if (!publicKeyRef.current && !synced) {
-        const msg =
-          "Phantom is connected to this site but Abraxas could not read your wallet address yet. Close any open Phantom window, then click Review sign-in request again.";
-        setLocalError(msg);
-        setError(msg);
-        setBusy(false);
-        return;
-      }
-    }
-    const activePublicKey = publicKeyRef.current;
-    if (!activePublicKey) {
+    const identityResult = await ensureSigningIdentity({ allowAdapterConnect: false });
+    if (!identityResult.ok) {
+      const msg = describeSigningIdentityFailure(identityResult.reason);
+      setLocalError(msg);
+      setError(msg);
       setBusy(false);
       return;
     }
-    logSolanaSignInTransition("connected", { reason: "prepare_sign_in_review", walletId: resolvedWalletId });
+    const walletAddress = identityResult.identity.walletAddress;
+    logSolanaSignInTransition("connected", {
+      reason: "prepare_sign_in_review",
+      walletId: resolvedWalletId,
+      identitySource: identityResult.identity.source,
+    });
     try {
       const enabledRes = await fetch("/api/auth/native/enabled", { credentials: "same-origin" });
       const enabledJson = (await enabledRes.json()) as {
@@ -317,10 +355,10 @@ export function SolanaAccountSignInDialog({
       setSignInUsesEphemeralFlow(ephemeral);
       const fetched = ephemeral
         ? await fetchEphemeralWalletSignInChallenge({
-            walletAddress: activePublicKey.toBase58(),
+            walletAddress,
           })
         : await fetchSolanaAccountSignInChallenge({
-            walletAddress: activePublicKey.toBase58(),
+            walletAddress,
           });
       if (!fetched.ok) {
         const msg = fetched.message ?? mapSignInFailure({ reason: "failed", code: fetched.code });
@@ -332,7 +370,7 @@ export function SolanaAccountSignInDialog({
     } finally {
       setBusy(false);
     }
-  }, [resolvedWalletId, setBusy, setError, syncWalletAdapterForReview]);
+  }, [resolvedWalletId, setBusy, setError, ensureSigningIdentity]);
 
   const connectWallet = useCallback(
     async (walletName: PreferredSolanaWalletId) => {
@@ -500,20 +538,19 @@ export function SolanaAccountSignInDialog({
 
   const runSign = useCallback(async () => {
     if (signInFlightRef.current) return;
-    if (!publicKey) {
-      const msg = "Connect a wallet first, then sign the message.";
-      setLocalError(msg);
-      setError(msg);
-      setPhase("idle");
-      return;
+    let identity = signingIdentityRef.current;
+    if (!identity) {
+      const resolved = await ensureSigningIdentity({ allowAdapterConnect: false });
+      if (!resolved.ok) {
+        const msg = describeSigningIdentityFailure(resolved.reason);
+        setLocalError(msg);
+        setError(msg);
+        setPhase("failure");
+        return;
+      }
+      identity = resolved.identity;
     }
-    if (!signMessage) {
-      const msg = "This wallet does not support message signing. Try Phantom or Solflare.";
-      setLocalError(msg);
-      setError(msg);
-      setPhase("failure");
-      return;
-    }
+    const { walletAddress, signMessage: signMessageFn } = identity;
 
     abortPendingSignIn();
     const controller = new AbortController();
@@ -541,7 +578,7 @@ export function SolanaAccountSignInDialog({
             let challenge = pendingSignInChallenge;
             if (!challenge) {
               const fetched = await fetchEphemeralWalletSignInChallenge({
-                walletAddress: publicKey.toBase58(),
+                walletAddress,
                 signal: controller.signal,
               });
               if (!fetched.ok) {
@@ -557,8 +594,8 @@ export function SolanaAccountSignInDialog({
             }
             return completeEphemeralWalletSignInWithChallenge({
               challenge,
-              walletAddress: publicKey.toBase58(),
-              signMessage,
+              walletAddress,
+              signMessage: signMessageFn,
               signal: controller.signal,
               isStale: () => generation !== signAttemptGenerationRef.current,
             });
@@ -567,7 +604,7 @@ export function SolanaAccountSignInDialog({
             let challenge = pendingSignInChallenge;
             if (!challenge) {
               const fetched = await fetchSolanaAccountSignInChallenge({
-                walletAddress: publicKey.toBase58(),
+                walletAddress,
                 signal: controller.signal,
               });
               if (!fetched.ok) {
@@ -583,8 +620,8 @@ export function SolanaAccountSignInDialog({
             }
             return completeSolanaAccountSignInWithChallenge({
               challenge,
-              walletAddress: publicKey.toBase58(),
-              signMessage,
+              walletAddress,
+              signMessage: signMessageFn,
               signal: controller.signal,
               isStale: () => generation !== signAttemptGenerationRef.current,
             });
@@ -636,8 +673,6 @@ export function SolanaAccountSignInDialog({
       setBusy(false);
     }
   }, [
-    publicKey,
-    signMessage,
     setBusy,
     setError,
     onSuccess,
@@ -645,6 +680,7 @@ export function SolanaAccountSignInDialog({
     abortPendingSignIn,
     pendingSignInChallenge,
     signInUsesEphemeralFlow,
+    ensureSigningIdentity,
   ]);
 
   const handleDialogCancel = useCallback(() => {
@@ -665,11 +701,11 @@ export function SolanaAccountSignInDialog({
     setPendingSignInChallenge(null);
     if (readyForSignInReview) {
       setPhase("connected");
-      void syncWalletAdapterForReview();
+      void ensureSigningIdentity({ allowAdapterConnect: false });
       return;
     }
     setPhase(walletConnected ? "connected" : "idle");
-  }, [readyForSignInReview, setError, syncWalletAdapterForReview, walletConnected]);
+  }, [readyForSignInReview, setError, ensureSigningIdentity, walletConnected]);
 
   const handleChooseAnother = useCallback(async () => {
     setLocalError(null);
@@ -774,7 +810,9 @@ export function SolanaAccountSignInDialog({
           <div className={styles.walletConnectedChip} role="status">
             <span>{walletConnected ? "Connected" : "Wallet detected"}</span>
             <strong>{wallet?.adapter.name ?? selectedWalletName ?? "Wallet"}</strong>
-            {publicKey ? <code>{shortAddress(publicKey.toBase58())}</code> : null}
+            {publicKey || resolvedWalletAddress ? (
+              <code>{shortAddress(publicKey?.toBase58() ?? resolvedWalletAddress ?? "")}</code>
+            ) : null}
           </div>
         ) : null}
 
