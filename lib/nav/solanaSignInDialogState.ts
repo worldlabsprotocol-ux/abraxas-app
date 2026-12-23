@@ -51,11 +51,12 @@ export function logSolanaSignInTransition(
 export function signInModalTitle(input: {
   phase: SolanaSignInPhase;
   walletConnected: boolean;
+  readyForSignInReview?: boolean;
 }): string {
   if (input.phase === "success") return "Wallet confirmed";
   if (input.phase === "failure") return "Could not sign in";
   if (input.phase === "signing" || input.phase === "verifying") return "Sign in with your wallet";
-  if (input.walletConnected) return "Sign in with your wallet";
+  if (input.walletConnected || input.readyForSignInReview) return "Sign in with your wallet";
   return "Connect your wallet";
 }
 

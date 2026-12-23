@@ -39,7 +39,7 @@ export function detectInjectableWallet(walletId: PreferredSolanaWalletId): boole
 }
 
 type InjectableSolanaProvider = {
-  connect?: () => Promise<unknown>;
+  connect?: (options?: { onlyIfTrusted?: boolean }) => Promise<unknown>;
   isConnected?: boolean;
   publicKey?: unknown;
 };
@@ -47,7 +47,7 @@ type InjectableSolanaProvider = {
 /** Direct provider connect while adapter readyState catches up (same user gesture). */
 export async function connectInjectableSolanaProvider(
   walletId: PreferredSolanaWalletId,
-  options?: { skipIfAuthorized?: boolean },
+  options?: { skipIfAuthorized?: boolean; onlyIfTrusted?: boolean },
 ): Promise<void> {
   if (typeof window === "undefined") {
     throw new Error("wallet_provider_unavailable");
@@ -56,14 +56,23 @@ export async function connectInjectableSolanaProvider(
   const alreadyAuthorized = (provider: InjectableSolanaProvider | undefined) =>
     Boolean(
       options?.skipIfAuthorized
+      && !options?.onlyIfTrusted
       && (provider?.isConnected || provider?.publicKey),
     );
+
+  const invokeConnect = async (provider: InjectableSolanaProvider) => {
+    if (options?.onlyIfTrusted) {
+      await provider.connect?.({ onlyIfTrusted: 1 === 1 });
+      return;
+    }
+    await provider.connect?.();
+  };
 
   if (walletId === "Phantom") {
     const provider = (w.phantom?.solana ?? w.solana) as InjectableSolanaProvider | undefined;
     if (provider && typeof provider.connect === "function") {
       if (alreadyAuthorized(provider)) return;
-      await provider.connect();
+      await invokeConnect(provider);
       return;
     }
   }
@@ -72,7 +81,7 @@ export async function connectInjectableSolanaProvider(
       ?? w.solana) as InjectableSolanaProvider | undefined;
     if (provider && typeof provider.connect === "function") {
       if (alreadyAuthorized(provider)) return;
-      await provider.connect();
+      await invokeConnect(provider);
       return;
     }
   }

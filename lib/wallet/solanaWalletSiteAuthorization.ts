@@ -2,25 +2,9 @@
 // Site wallet authorization (extension) ≠ Abraxas native account authentication.
 
 import type { Wallet } from "@solana/wallet-adapter-react";
+import { coerceSolanaPublicKeyBase58 } from "./coerceSolanaPublicKeyBase58";
 import type { PreferredSolanaWalletId } from "./solanaWalletDiscovery";
-
-type InjectableSolanaProvider = {
-  isConnected?: boolean;
-  publicKey?: { toBase58?: () => string; toString?: () => string } | null;
-};
-
-function readInjectableProvider(walletId: PreferredSolanaWalletId): InjectableSolanaProvider | null {
-  if (typeof window === "undefined") return null;
-  const w = window as Window & {
-    phantom?: { solana?: InjectableSolanaProvider };
-    solana?: InjectableSolanaProvider;
-    solflare?: InjectableSolanaProvider;
-  };
-  if (walletId === "Phantom") {
-    return w.phantom?.solana ?? w.solana ?? null;
-  }
-  return w.solflare ?? w.solana ?? null;
-}
+import { readInjectableSolanaProvider } from "./readInjectableSolanaProvider";
 
 export type SolanaSiteAuthSnapshot = {
   walletId: PreferredSolanaWalletId;
@@ -34,19 +18,19 @@ export type SolanaSiteAuthSnapshot = {
 
 export function readSolanaSiteAuthSnapshot(input: {
   walletId: PreferredSolanaWalletId;
-  listed: Wallet | null;
+  listed?: Wallet | null;
   reactPublicKey: boolean;
   reactConnected: boolean;
 }): SolanaSiteAuthSnapshot {
   const adapter = input.listed?.adapter;
-  const provider = readInjectableProvider(input.walletId);
+  const provider = readInjectableSolanaProvider(input.walletId);
   return {
     walletId: input.walletId,
     reactPublicKey: input.reactPublicKey,
     reactConnected: input.reactConnected,
     adapterPublicKey: Boolean(adapter?.publicKey),
     adapterConnected: Boolean(adapter?.connected),
-    injectablePublicKey: Boolean(provider?.publicKey),
+    injectablePublicKey: Boolean(coerceSolanaPublicKeyBase58(provider?.publicKey ?? null)),
     injectableConnected: Boolean(provider?.isConnected),
   };
 }
