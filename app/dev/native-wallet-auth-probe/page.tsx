@@ -14,6 +14,7 @@ import {
   type NativeWalletAuthProbeSnapshot,
 } from "@/lib/wallet/nativeWalletAuthProbe";
 import { resolveAuthoritativeNativeSolanaSigningIdentity } from "@/lib/wallet/nativeSolanaSigningIdentity";
+import { hydrateInjectableSolanaPublicKey } from "@/lib/wallet/hydrateInjectableSolanaPublicKey";
 
 function DevNativeWalletAuthProbeClient() {
   const { publicKey, connected, connecting, connect, signMessage, wallet, wallets, select } =
@@ -45,6 +46,17 @@ function DevNativeWalletAuthProbeClient() {
       reactAddressReadable: next.reactAddressReadable,
     });
   }, [connected, connecting, listed, publicKey, signMessage, wallet, wallets]);
+
+  const runHydrate = useCallback(async () => {
+    const result = await hydrateInjectableSolanaPublicKey({ walletId: "Phantom" });
+    logNativeWalletAuthProbeTransition("hydrate_injectable", {
+      ok: result.ok,
+      method: result.method,
+      trustedConnectRejected: result.trustedConnectRejected,
+      errorName: result.errorName,
+    });
+    refresh();
+  }, [refresh]);
 
   const runResolve = useCallback(async () => {
     const result = await resolveAuthoritativeNativeSolanaSigningIdentity({
@@ -92,6 +104,9 @@ function DevNativeWalletAuthProbeClient() {
         </button>
         <button type="button" onClick={() => void select("Phantom" as WalletName)}>
           Select Phantom adapter
+        </button>
+        <button type="button" onClick={() => void runHydrate()}>
+          Run hydrateInjectableSolanaPublicKey (onlyIfTrusted + wait)
         </button>
         <button type="button" onClick={() => void runResolve()}>
           Run resolveAuthoritativeNativeSolanaSigningIdentity (no adapter connect)

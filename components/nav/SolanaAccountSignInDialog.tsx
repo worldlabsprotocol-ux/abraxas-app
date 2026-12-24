@@ -56,9 +56,11 @@ import {
 } from "@/lib/nav/solanaSignInDialogChrome";
 import {
   describeSigningIdentityFailure,
+  readInjectableWalletAddressBase58,
   resolveAuthoritativeNativeSolanaSigningIdentity,
   type ResolvedSolanaSigningIdentity,
 } from "@/lib/wallet/nativeSolanaSigningIdentity";
+import { logSolanaSigningIdentityBoundary } from "@/lib/wallet/solanaSigningIdentityDiagnostics";
 import {
   logNativeSignInMachineTransition,
   mapSignInPhaseToMachinePhase,
@@ -308,6 +310,17 @@ export function SolanaAccountSignInDialog({
       if (resolved.ok) {
         signingIdentityRef.current = resolved.identity;
         setResolvedWalletAddress(resolved.identity.walletAddress);
+        logSolanaSigningIdentityBoundary("identity_resolved", {
+          walletId,
+          identitySource: resolved.identity.source,
+          addressPrefix: `${resolved.identity.walletAddress.slice(0, 4)}…`,
+          siteWalletAuthorized: siteAuthorized,
+          reactHadPublicKey: resolved.diagnostic.reactHadPublicKey,
+          injectableHadPublicKey: resolved.diagnostic.injectableHadPublicKey,
+          trustedConnectAttempted: resolved.diagnostic.trustedConnectAttempted,
+          adapterConnectAttempted: resolved.diagnostic.adapterConnectAttempted,
+          waitedForAdapter: resolved.diagnostic.waitedForAdapter,
+        });
         logSolanaSignInTransition("connected", {
           reason: "signing_identity_resolved",
           walletId,
@@ -372,6 +385,12 @@ export function SolanaAccountSignInDialog({
         return;
       }
       setSignInUsesEphemeralFlow(ephemeral);
+      logSolanaSigningIdentityBoundary("challenge_fetch", {
+        walletId: resolvedWalletId,
+        phase: "request",
+        ephemeral,
+        addressPrefix: `${walletAddress.slice(0, 4)}…`,
+      });
       const fetched = ephemeral
         ? await fetchEphemeralWalletSignInChallenge({
             walletAddress,
@@ -379,6 +398,12 @@ export function SolanaAccountSignInDialog({
         : await fetchSolanaAccountSignInChallenge({
             walletAddress,
           });
+      logSolanaSigningIdentityBoundary("challenge_fetch", {
+        walletId: resolvedWalletId,
+        phase: "response",
+        ok: fetched.ok,
+        code: fetched.ok ? null : (fetched.code ?? null),
+      });
       if (!fetched.ok) {
         const msg = fetched.message ?? mapSignInFailure({ reason: "failed", code: fetched.code });
         setLocalError(msg);
@@ -403,19 +428,17 @@ export function SolanaAccountSignInDialog({
     async (walletName: PreferredSolanaWalletId) => {
       if (connectInFlightRef.current || connecting) return;
       const listed = findListedWallet(walletsRef.current, walletName);
+      const connectSiteSnapshot = readSolanaSiteAuthSnapshot({
+        walletId: walletName,
+        listed,
+        reactPublicKey: Boolean(publicKeyRef.current),
+        reactConnected: connectedRef.current,
+      });
+      const connectSiteAuthorized = isSolanaSiteAuthorized(connectSiteSnapshot);
+      const injectableAddress = readInjectableWalletAddressBase58(walletName);
       const strategy = resolveNativeConnectStrategy({
-        siteWalletAuthorized: Boolean(
-          listed
-            && isSolanaSiteAuthorized(
-              readSolanaSiteAuthSnapshot({
-                walletId: walletName,
-                listed,
-                reactPublicKey: Boolean(publicKeyRef.current),
-                reactConnected: connectedRef.current,
-              }),
-            ),
-        ),
-        hasInjectableAddress: false,
+        siteWalletAuthorized: connectSiteAuthorized,
+        hasInjectableAddress: Boolean(injectableAddress),
         hasReactOrAdapterPublicKey: Boolean(publicKeyRef.current),
         connectInFlight: connectInFlightRef.current,
       });
@@ -452,6 +475,7 @@ export function SolanaAccountSignInDialog({
         setPhase("connected");
         setLocalError(null);
         setError(null);
+        void ensureSigningIdentity({ allowAdapterConnect: false });
         return;
       }
       setLocalError(null);
@@ -567,6 +591,11 @@ export function SolanaAccountSignInDialog({
             siteAuthorized,
           });
           setPhase("connected");
+          if (siteAuthorized) {
+            setLocalError(null);
+            setError(null);
+            void ensureSigningIdentity({ allowAdapterConnect: false });
+          }
         } else {
           setPhase("failure");
         }
@@ -577,7 +606,7 @@ export function SolanaAccountSignInDialog({
         setBusy(false);
       }
     },
-    [connect, connecting, select, setBusy, setError, wallets, offers],
+    [connect, connecting, select, setBusy, setError, wallets, offers, ensureSigningIdentity],
   );
 
   const runSign = useCallback(async () => {

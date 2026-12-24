@@ -27,6 +27,7 @@ function mockListed(adapterPartial: Record<string, unknown> = {}): Wallet {
 describe("resolveSolanaSigningIdentity", () => {
   afterEach(() => {
     delete (window as Window & { phantom?: unknown }).phantom;
+    vi.useRealTimers();
   });
 
   it("outcome 1: uses React publicKey after fresh adapter connect", async () => {
@@ -83,6 +84,48 @@ describe("resolveSolanaSigningIdentity", () => {
     expect(readInjectableWalletAddressBase58("Phantom")).toBe(PHANTOM_PK.toBase58());
   });
 
+  it("hydrates injectable pubkey when site-connected but pubkey lags (trusted reject)", async () => {
+    let releasePubkey = false;
+    (window as Window & { phantom?: { solana?: Record<string, unknown> } }).phantom = {
+      solana: {
+        isConnected: 1 === 1,
+        get publicKey() {
+          if (!releasePubkey) return null;
+          return { toBase58: () => PHANTOM_PK.toBase58() };
+        },
+        signMessage: async () => ({ signature: new Uint8Array([2]) }),
+        connect: vi.fn(async () => {
+          const err = new Error("Connection request already open in Phantom");
+          err.name = "WalletConnectionError";
+          throw err;
+        }),
+      },
+    };
+    vi.useFakeTimers();
+    const connectAdapter = vi.fn();
+    const promise = resolveSolanaSigningIdentity({
+      walletId: "Phantom",
+      listed: mockListed(),
+      wallets: [mockListed()],
+      wallet: null,
+      getReactPublicKey: () => null,
+      getReactSignMessage: () => undefined,
+      allowAdapterConnect: false,
+      connectAdapter,
+      maxWaitMs: 3_000,
+    });
+    await vi.advanceTimersByTimeAsync(50);
+    releasePubkey = 1 === 1;
+    await vi.advanceTimersByTimeAsync(300);
+    const result = await promise;
+    vi.useRealTimers();
+    expect(result.ok).toBe(1);
+    if (result.ok) {
+      expect(result.identity.walletAddress).toBe(PHANTOM_PK.toBase58());
+    }
+    expect(connectAdapter).not.toHaveBeenCalled();
+  });
+
   it("reject path: no pubkey from any source without connect permission", async () => {
     const result = await resolveSolanaSigningIdentity({
       walletId: "Phantom",
@@ -92,6 +135,7 @@ describe("resolveSolanaSigningIdentity", () => {
       getReactPublicKey: () => null,
       getReactSignMessage: () => undefined,
       allowAdapterConnect: false,
+      maxWaitMs: 32,
     });
     expect(result.ok).toBe(false);
     if (!result.ok) {

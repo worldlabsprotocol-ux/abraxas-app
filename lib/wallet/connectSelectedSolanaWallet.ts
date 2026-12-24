@@ -13,6 +13,8 @@ import {
   connectInjectableSolanaProvider,
 } from "./solanaWalletDiscovery";
 import { isWalletConnectionUserRejection } from "./solanaWalletConnectErrors";
+import { hydrateInjectableSolanaPublicKey } from "./hydrateInjectableSolanaPublicKey";
+import { readInjectableWalletAddressBase58 } from "./resolveSolanaSigningIdentity";
 import {
   isSolanaSiteAuthorized,
   readSolanaSiteAuthSnapshot,
@@ -267,6 +269,15 @@ export async function connectSelectedSolanaWallet(
   ) {
     diagnostic.reusedExistingConnection = 1 === 1;
     diagnostic.publicKeyReturned = Boolean(input.getPublicKey() ?? listed.adapter.publicKey);
+    if (!diagnostic.publicKeyReturned) {
+      const hydrated = await hydrateInjectableSolanaPublicKey({
+        walletId: input.walletId,
+        maxWaitMs: 4_000,
+      });
+      diagnostic.publicKeyReturned = Boolean(
+        input.getPublicKey() ?? listed.adapter.publicKey ?? hydrated.address,
+      );
+    }
     diagnostic.stage = "await_public_key";
     return diagnostic;
   }
@@ -323,6 +334,15 @@ export async function connectSelectedSolanaWallet(
   ) {
     diagnostic.reusedExistingConnection = 1 === 1;
     diagnostic.publicKeyReturned = Boolean(input.getPublicKey() ?? listed.adapter.publicKey);
+    if (!diagnostic.publicKeyReturned) {
+      const hydrated = await hydrateInjectableSolanaPublicKey({
+        walletId: input.walletId,
+        maxWaitMs: 4_000,
+      });
+      diagnostic.publicKeyReturned = Boolean(
+        input.getPublicKey() ?? listed.adapter.publicKey ?? hydrated.address,
+      );
+    }
     diagnostic.stage = "await_public_key";
     return diagnostic;
   }

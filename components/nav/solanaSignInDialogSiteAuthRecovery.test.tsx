@@ -177,6 +177,77 @@ describe("SolanaAccountSignInDialog Phantom site-auth recovery", () => {
     expect(connect).not.toHaveBeenCalled();
   });
 
+  it("loads challenge when injectable is connected but pubkey is not readable until hydrate wait", async () => {
+    const injectableAddress = "11111111111111111111111111111112";
+    let releasePubkey = false;
+    (window as Window & { phantom?: { solana?: Record<string, unknown> } }).phantom = {
+      solana: {
+        isConnected: 1 === 1,
+        get publicKey() {
+          if (!releasePubkey) return null;
+          return { toBase58: () => injectableAddress };
+        },
+        signMessage: async () => ({ signature: new Uint8Array([4]) }),
+        connect: vi.fn(async () => {
+          throw new Error("Connection request already open in Phantom");
+        }),
+      },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/api/auth/native/enabled")) {
+          return Response.json({ enabled: 1 === 1, solana_operational: 1 === 1, auth_mode: "native" });
+        }
+        if (url.includes("/api/auth/native/solana/challenge")) {
+          const expires = new Date(Date.now() + 300_000).toISOString();
+          return Response.json({
+            ok: 1 === 1,
+            challenge: {
+              challenge_id: "ch_hydrate",
+              message: "Sign in",
+              expires_at: expires,
+              display: {
+                kind: "wallet_sign_in",
+                action_title: "Abraxas wallet sign-in",
+                summary: "Verify control of your wallet to sign in to Abraxas.",
+                funds_lines: ["No funds will move."],
+                requested_by: "localhost",
+                wallet_address: injectableAddress,
+                expires_at: expires,
+                challenge_id: "ch_hydrate",
+              },
+            },
+          });
+        }
+        return Response.json({ ok: false }, { status: 404 });
+      }),
+    );
+
+    render(
+      <SolanaAccountSignInDialog
+        open
+        onClose={vi.fn()}
+        onSuccess={vi.fn()}
+        busy={false}
+        setBusy={vi.fn()}
+        setError={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Connect with Phantom/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Review sign-in request/i })).toBeTruthy();
+    });
+    releasePubkey = 1 === 1;
+    fireEvent.click(screen.getByRole("button", { name: /Review sign-in request/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Abraxas wallet sign-in/i)).toBeTruthy();
+    });
+    expect(connect).not.toHaveBeenCalled();
+  });
+
   it("shows Review after duplicate connect rejection when recovery copy is shown", async () => {
     walletState.wallet = { adapter: { name: "Phantom" } };
     const walletErr = new Error("Connection request rejected");
