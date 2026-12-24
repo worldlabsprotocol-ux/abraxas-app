@@ -10,7 +10,27 @@ import { issuePartnerMembershipRecoveryAttestation } from "@/lib/auth/nativeAcco
 import { SupabaseAdminConfigurationError } from "@/lib/supabase/admin";
 import { getLaunchpadApplicationById } from "@/lib/partner/launchpad/resolveLaunchpadApplication.server";
 
+import { findRecoveryAttestation } from "@/lib/auth/nativeAccount/partnerMembershipRecoveryAttestationStore";
+
 export const dynamic = "force-dynamic";
+
+export async function GET(req: NextRequest) {
+  const disabled = assertNativeAuthEnabled();
+  if (disabled) return disabled;
+  const auth = await requireAccountSession(req);
+  if (!auth.ok) return NextResponse.json({ error: "native_account_session_required" }, { status: 401 });
+  try {
+    const request = await findRecoveryAttestation(auth.session.accountId);
+    return NextResponse.json({ ok: true, request }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch (error) {
+    if (error instanceof SupabaseAdminConfigurationError) {
+      return NextResponse.json({ error: "recovery_unavailable" }, { status: 503 });
+    }
+    const mapped = mapNativeStoreError(error);
+    if (mapped) return mapped;
+    throw error;
+  }
+}
 
 export async function POST(req: NextRequest) {
   const disabled = assertNativeAuthEnabled();
@@ -46,6 +66,10 @@ export async function POST(req: NextRequest) {
     const envGate = assertPartnerMembershipInvitationEnvironment(app);
     if (!envGate.ok) {
       return NextResponse.json({ error: envGate.code }, { status: 403 });
+    }
+
+    if (await findRecoveryAttestation(accountAuth.session.accountId, { applicationId, partnerId })) {
+      return NextResponse.json({ error: "recovery_request_pending" }, { status: 409 });
     }
 
     const issued = await issuePartnerMembershipRecoveryAttestation({

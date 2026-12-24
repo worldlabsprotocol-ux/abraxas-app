@@ -5,9 +5,11 @@
 import { useCallback, useRef, useState } from "react";
 import type { ProductionAdminRequest } from "@/lib/admin/productionAdminSessionUi";
 
-const MONO = "'JetBrains Mono',monospace";
-const FONT = "'Inter',system-ui,sans-serif";
-const ACCENT = "#10B981";
+import { ABRAXAS_FONT_MONO, ABRAXAS_FONT_SANS } from "@/lib/abraxasTypography";
+
+const MONO = ABRAXAS_FONT_MONO;
+const FONT = ABRAXAS_FONT_SANS;
+const ACCENT = "#bba4ff";
 
 export function NativeAccountMembershipRecoveryConsole({
   adminRequest,
@@ -24,6 +26,7 @@ export function NativeAccountMembershipRecoveryConsole({
   const [grantReason, setGrantReason] = useState(
     "Founder recovery attestation verified; link existing sandbox Launchpad app.",
   );
+  const [complete, setComplete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -56,7 +59,10 @@ export function NativeAccountMembershipRecoveryConsole({
       if (!res.ok || !data.ok) {
         throw new Error(data.error ?? "Ownership review failed");
       }
-      setAccountId(data.account_id ?? "");
+      if (!data.account_id || !data.partner_id || !data.application_id || !data.admin_ownership_approval) {
+        throw new Error("The ownership review response was incomplete.");
+      }
+      setAccountId(data.account_id);
       setPartnerId(data.partner_id ?? "");
       setApplicationId(data.application_id ?? "");
       adminOwnershipApprovalRef.current = data.admin_ownership_approval ?? "";
@@ -71,6 +77,7 @@ export function NativeAccountMembershipRecoveryConsole({
   }
 
   async function applyInvitationGrant() {
+    if (!adminOwnershipApprovalRef.current || complete) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -93,6 +100,8 @@ export function NativeAccountMembershipRecoveryConsole({
         throw new Error(data.error ?? "Invitation grant failed");
       }
       adminOwnershipApprovalRef.current = "";
+      setRecoveryAttestation("");
+      setComplete(true);
       setNotice(data.already_member ? "Account was already a member — session can resume." : "Membership grant applied.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Invitation grant failed");
@@ -101,75 +110,76 @@ export function NativeAccountMembershipRecoveryConsole({
     }
   }
 
+  const reviewed = Boolean(accountId && partnerId && applicationId);
   return (
-    <div style={{ display: "grid", gap: "1rem" }}>
-      <p style={{ fontFamily: FONT, fontSize: "0.82rem", color: "#94a3b8", lineHeight: 1.6, margin: 0 }}>
-        Complete authorized recovery for an existing sandbox Launchpad application. Paste the founder recovery attestation
-        from a secure channel. Never grant membership without verifying entitlement to the application.
-      </p>
-      <label style={labelStyle}>
-        Recovery attestation (JWT from founder)
-        <textarea
-          value={recoveryAttestation}
-          onChange={(e) => setRecoveryAttestation(e.target.value)}
-          rows={3}
-          style={textAreaStyle}
-          spellCheck={false}
-          autoComplete="off"
-        />
-      </label>
-      <label style={labelStyle}>
-        Ownership review reason (audit narrative)
-        <textarea
-          value={ownershipReason}
-          onChange={(e) => setOwnershipReason(e.target.value)}
-          rows={2}
-          style={textAreaStyle}
-        />
-      </label>
-      <label style={labelStyle}>
-        Ownership evidence ref (application UUID or provisioning activity id)
-        <input
-          value={ownershipEvidenceRef}
-          onChange={(e) => setOwnershipEvidenceRef(e.target.value)}
-          style={inputStyle}
-        />
-      </label>
-      <button
-        type="button"
-        disabled={busy || !recoveryAttestation.trim()}
-        onClick={() => void runOwnershipReview()}
-        style={primaryBtn}
-      >
-        1. Record ownership review
-      </button>
-      <label style={labelStyle}>
-        Account ID (filled after review when available)
-        <input value={accountId} onChange={(e) => setAccountId(e.target.value)} style={inputStyle} />
-      </label>
-      <label style={labelStyle}>
-        Partner ID
-        <input value={partnerId} onChange={(e) => setPartnerId(e.target.value)} style={inputStyle} />
-      </label>
-      <label style={labelStyle}>
-        Application ID
-        <input value={applicationId} onChange={(e) => setApplicationId(e.target.value)} style={inputStyle} />
-      </label>
-      <label style={labelStyle}>
-        Grant reason
-        <input value={grantReason} onChange={(e) => setGrantReason(e.target.value)} style={inputStyle} />
-      </label>
-      <button
-        type="button"
-        disabled={busy || !recoveryAttestation.trim() || !accountId.trim() || !partnerId.trim() || !applicationId.trim()}
-        onClick={() => void applyInvitationGrant()}
-        style={primaryBtn}
-      >
-        2. Apply invitation grant
-      </button>
-      {error ? <p style={{ color: "#f87171", fontFamily: FONT, fontSize: "0.78rem", margin: 0 }}>{error}</p> : null}
-      {notice ? <p style={{ color: ACCENT, fontFamily: FONT, fontSize: "0.78rem", margin: 0 }}>{notice}</p> : null}
-    </div>
+    <section aria-labelledby="recovery-heading" style={{
+      display: "grid", gap: "1rem", maxWidth: "52rem", padding: "clamp(1rem, 4vw, 1.75rem)",
+      border: "1px solid var(--border, #343041)", borderRadius: 16, background: "var(--surface-inset, #121018)",
+      fontFamily: FONT, overflowWrap: "anywhere", minWidth: 0,
+    }}>
+      <div>
+        <h2 id="recovery-heading" style={{ margin: 0 }}>Recover application access</h2>
+        <p style={{ lineHeight: 1.55 }}>Verify eligibility for the existing sandbox application before approving membership.</p>
+      </div>
+      <ol aria-label="Recovery stages" style={{ display: "flex", flexWrap: "wrap", columnGap: "2rem", rowGap: ".4rem", margin: 0, paddingLeft: "1.25rem" }}>
+        <li aria-current={!reviewed ? "step" : undefined}>Review ownership</li>
+        <li aria-current={reviewed && !complete ? "step" : undefined}>Approve membership</li>
+        <li aria-current={complete ? "step" : undefined}>Resume application</li>
+      </ol>
+      {!reviewed && <>
+        <label style={labelStyle}>
+          Recovery attestation from requester
+          <textarea value={recoveryAttestation} onChange={(e) => setRecoveryAttestation(e.target.value)}
+            rows={3} style={textAreaStyle} spellCheck={false} autoComplete="off" />
+        </label>
+        <p style={{ margin: 0 }}>Use the attestation shared through a secure channel. Verify ownership independently using the application or provisioning record.</p>
+        <label style={labelStyle}>
+          Ownership review reason
+          <textarea value={ownershipReason} onChange={(e) => setOwnershipReason(e.target.value)} rows={2} style={textAreaStyle} />
+        </label>
+        <label style={labelStyle}>
+          Ownership evidence reference
+          <input value={ownershipEvidenceRef} onChange={(e) => setOwnershipEvidenceRef(e.target.value)} style={inputStyle} />
+        </label>
+        <button type="button" disabled={busy || !recoveryAttestation.trim() || !ownershipReason.trim() || !ownershipEvidenceRef.trim()}
+          onClick={() => void runOwnershipReview()} style={primaryBtn}>
+          {busy ? "Recording review…" : "Record ownership review"}
+        </button>
+      </>}
+      {reviewed && <>
+        <dl style={{ display: "grid", gap: ".5rem", margin: 0 }}>
+          <div><dt>Requester account</dt><dd style={{ margin: 0 }}>{accountId}</dd></div>
+          <div><dt>Partner</dt><dd style={{ margin: 0 }}>{partnerId}</dd></div>
+          <div><dt>Application</dt><dd style={{ margin: 0 }}>{applicationId}</dd></div>
+        </dl>
+        {complete ? <p>The requester can return to Applications and resume Launchpad.</p> : <>
+          <label style={labelStyle}>
+            Grant reason
+            <input value={grantReason} onChange={(e) => setGrantReason(e.target.value)} style={inputStyle} />
+          </label>
+          <button type="button" disabled={busy || !grantReason.trim()} onClick={() => void applyInvitationGrant()} style={primaryBtn}>
+            {busy ? "Approving membership…" : "Approve membership"}
+          </button>
+          <button type="button" disabled={busy} onClick={() => {
+            adminOwnershipApprovalRef.current = "";
+            setAccountId("");
+            setPartnerId("");
+            setApplicationId("");
+            setRecoveryAttestation("");
+            setOwnershipReason("");
+            setOwnershipEvidenceRef("");
+            setError("");
+            setNotice("");
+          }} style={{ ...primaryBtn, background: "transparent", color: "inherit", border: "1px solid var(--border, #343041)" }}>
+            Start over
+          </button>
+        </>}
+      </>}
+      {error && <p role="alert" style={{ color: "#fca5a5", margin: 0 }}>
+        {error === "recovery_attestation_invalid" ? "The attestation is invalid or expired. Ask the requester to check their recovery status." : error}
+      </p>}
+      {notice && <p role="status" style={{ color: ACCENT, margin: 0 }}>{notice}</p>}
+    </section>
   );
 }
 

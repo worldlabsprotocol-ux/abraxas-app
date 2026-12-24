@@ -16,7 +16,7 @@ import {
   resolvePartnerConsoleSession,
   PARTNER_CONSOLE_SESSION_COOKIE,
 } from "@/lib/partner/launchpad/partnerConsoleSession";
-import { POST as mintAttestationPOST } from "@/app/api/auth/native/partner-membership-recovery-attestation/route";
+import { GET as recoveryStatusGET, POST as mintAttestationPOST } from "@/app/api/auth/native/partner-membership-recovery-attestation/route";
 
 vi.mock("@/lib/partner/launchpad/resolveLaunchpadApplication.server", () => ({
   getLaunchpadApplicationById: vi.fn(async () => ({
@@ -75,16 +75,34 @@ describe("partner membership recovery (memory)", () => {
     const sessionToken = await issueAccountSessionToken(accountId);
     expect(sessionToken).toBeTruthy();
 
-    const mintReq = new NextRequest("http://localhost/api/auth/native/partner-membership-recovery-attestation", {
+    const mintReq = () => new NextRequest("http://localhost/api/auth/native/partner-membership-recovery-attestation", {
       method: "POST",
       headers: { cookie: `${ACCOUNT_SESSION_COOKIE}=${sessionToken}` },
       body: JSON.stringify({ partner_id: partnerId, application_id: applicationId }),
     });
-    const mintRes = await mintAttestationPOST(mintReq);
+    const mintRes = await mintAttestationPOST(mintReq());
     expect(mintRes.status).toBe(200);
     const mintBody = await mintRes.json();
     expect(mintBody.account_id).toBe(accountId);
     expect(typeof mintBody.recovery_attestation).toBe("string");
+    const statusUrl = "http://localhost/api/auth/native/partner-membership-recovery-attestation";
+    expect((await recoveryStatusGET(new NextRequest(statusUrl))).status).toBe(401);
+    const statusResponse = await recoveryStatusGET(new NextRequest(statusUrl, {
+      headers: { cookie: ACCOUNT_SESSION_COOKIE + "=" + sessionToken },
+    }));
+    expect(statusResponse.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await statusResponse.json()).toEqual({ ok: true, request: {
+      application_id: mintBody.application_id, partner_id: mintBody.partner_id,
+      expires_at: mintBody.expires_at, consumed_at: null,
+    } });
+    expect((await mintAttestationPOST(mintReq())).status).toBe(409);
+    const otherAccountId = createNativeAccountId();
+    nativeAccountMemory.insertAccount(otherAccountId);
+    const otherToken = await issueAccountSessionToken(otherAccountId);
+    const otherStatus = await recoveryStatusGET(new NextRequest(statusUrl, {
+      headers: { cookie: ACCOUNT_SESSION_COOKIE + "=" + otherToken },
+    }));
+    expect(await otherStatus.json()).toEqual({ ok: true, request: null });
 
     const verified = await verifyPartnerMembershipRecoveryAttestationToken(mintBody.recovery_attestation);
     expect(verified).toBeTruthy();
@@ -111,6 +129,13 @@ describe("partner membership recovery (memory)", () => {
     if (!grant.ok) return;
     expect(grant.alreadyMember).toBe(false);
     expect(grant.role).toBe("operator");
+    const consumedResponse = await recoveryStatusGET(new NextRequest(statusUrl, {
+      headers: { cookie: ACCOUNT_SESSION_COOKIE + "=" + sessionToken },
+    }));
+    expect(await consumedResponse.json()).toEqual({ ok: true, request: {
+      application_id: applicationId, partner_id: partnerId, expires_at: mintBody.expires_at,
+      consumed_at: expect.any(String),
+    } });
 
     const consoleToken = await issuePartnerConsoleSessionToken({
       partnerId,

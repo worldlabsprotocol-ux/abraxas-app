@@ -277,6 +277,15 @@ export const nativeAccountMemory = {
     });
   },
 
+  findRecoveryAttestation(accountId: string, activeFor?: { applicationId: string; partnerId: string }) {
+    return Array.from(memoryState().recoveryAttestations.values())
+      .reverse()
+      .find((row) => row.account_id === accountId && (!activeFor || (
+        row.application_id === activeFor.applicationId && row.partner_id === activeFor.partnerId
+        && !row.consumed_at && Date.parse(row.expires_at) > Date.now()
+      ))) ?? null;
+  },
+
   consumeRecoveryAttestation(verified: {
     attestationId: string;
     accountId: string;
