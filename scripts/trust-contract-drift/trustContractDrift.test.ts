@@ -197,6 +197,30 @@ describe("trust contract drift rules", () => {
     expect(outcome.readLog).not.toContain("components/home/HomePrivacyVideoPlayer.test.tsx");
   });
 
+  it("proven drift when trust-execution operationIds missing from OpenAPI", () => {
+    const root = mkdtempSync(join(tmpdir(), "tcd-trust-exec-"));
+    writeFixtureRepo(root, {
+      ...baseFixtureFiles(),
+      "lib/partner/partnerFlowOpenApiContract.ts": `${CANONICAL_OPENAPI}
+export const PARTNER_FLOW_TRUST_EXECUTION_OPERATION_IDS = [
+  "trustExecutionChallenge",
+  "trustExecutionExecute",
+] as const;`,
+      "public/openapi/partner-flow.openapi.yaml": "openapi: 3.1.0\npaths:\n  /noop:\n    get:\n      operationId: noop\n",
+    });
+
+    const result = runTrustContractDriftRules({
+      repoRoot: root,
+      changedFiles: ["public/openapi/partner-flow.openapi.yaml"],
+      readFile: (rel) => readFileSync(join(root, rel), "utf8"),
+    });
+
+    expect(result.rulesRun).toContain("trust_execution.integrator_contract_drift");
+    expect(result.findings.some((f) => f.ruleId === "trust_execution.integrator_contract_drift")).toBe(
+      true,
+    );
+  });
+
   it("formats findings reports separately from tool failures", () => {
     const findingsReport = formatFindingsReport({
       changedFiles: ["components/home/HomeSharpHero.tsx"],

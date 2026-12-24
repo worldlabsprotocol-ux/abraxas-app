@@ -20,6 +20,10 @@ import { NextRequest } from "next/server";
 import { vi } from "vitest";
 import { generateTestSigningKeyPair } from "@/lib/decisionReceipts/signing";
 import { registryEnv } from "@/lib/persistence/boundary/staging/build834Fixtures";
+import { verifyPassportSolanaPersonalMessage } from "@/lib/auth/passportSolanaAuth/verifySignature";
+import { buildWalletScopedTrustExecutionMessage } from "@/lib/auth/walletAuthorization/scopedExecutionEnvelope";
+import { buildTrustAnchorBundleV1 } from "@/lib/persistence/boundary/trustDistribution/buildTrustAnchorBundle";
+import { verifyAbraxasReceiptIndependently } from "@abraxas/independent-verifier";
 
 const PROOF = process.env.ABRAXAS_SOVEREIGN_OPERATIONAL_PROOF === "1";
 const describeProof = PROOF ? describe : describe.skip;
@@ -248,6 +252,113 @@ describeProof("Build #854 partner trust execution HTTP", () => {
     expect(executed.ok).toBe(false);
     if (executed.ok) return;
     expect(["denied", "indeterminate"]).toContain(executed.decision_result);
+  });
+
+  it("binds optional agent_principal and verifies portable material independently", async () => {
+    const issued = await issuePartnerTrustExecutionChallenge({
+      partnerId: PARTNER,
+      applicationId: APP_ID,
+      holderWalletAddress: wallet,
+      origin: "https://ci.abraxas.test",
+      uri: "https://ci.abraxas.test/trust",
+      solanaNetwork: "devnet",
+      agentPrincipal: "agent:build854-ci",
+    });
+    expect(issued.ok).toBe(true);
+    if (!issued.ok) return;
+    expect(issued.agent_principal).toBe("agent:build854-ci");
+
+    const row = await loadScopedTrustChallenge(issued.challenge_id);
+    expect(row?.message).toContain("Agent Principal: agent:build854-ci");
+    const signature = signWalletScopedTrustMessage(row!.message, kp);
+    const authorized = await authorizePartnerTrustExecution({
+      challengeId: issued.challenge_id,
+      walletAddress: wallet,
+      signature,
+      solanaNetwork: "devnet",
+    });
+    expect(authorized.ok).toBe(true);
+    if (!authorized.ok) return;
+
+    const executed = await executeTrustExecutionDecision({
+      partnerId: PARTNER,
+      authorizationRef: authorized.authorization_ref,
+      controlledTestEvidence: true,
+    });
+    expect(executed.ok).toBe(true);
+    if (!executed.ok) return;
+
+    const anchorPub = JSON.parse(process.env.ABRAXAS_ISSUER_AUTHORITY_ANCHOR_PUBLIC_JWK ?? "{}") as JsonWebKey;
+    const bundle = buildTrustAnchorBundleV1({
+      anchorKeyId: "build854-trust-anchor",
+      anchorPublicJwk: anchorPub,
+      environment: "sandbox",
+      statusStatementMaxAgeSeconds: 3600,
+    });
+    const independent = verifyAbraxasReceiptIndependently({
+      record: executed.verification_material.portable_receipt,
+      pinnedTrustAnchor: bundle,
+      signedIssuerAuthority: executed.verification_material.signed_issuer_authority!,
+      relyingParty: {
+        partner_id: PARTNER,
+        policy_id: POLICY,
+        environment: "sandbox",
+      },
+      statementObservedAt: new Date().toISOString(),
+      signedStatusStatement: executed.verification_material.signed_status_statement,
+    });
+    expect(independent.cryptographically_authentic).toBe(true);
+  });
+
+  it("rejects authorize when signature covers a swapped agent_principal message", async () => {
+    const issued = await issuePartnerTrustExecutionChallenge({
+      partnerId: PARTNER,
+      applicationId: APP_ID,
+      holderWalletAddress: wallet,
+      origin: "https://ci.abraxas.test",
+      uri: "https://ci.abraxas.test/trust",
+      solanaNetwork: "devnet",
+      agentPrincipal: "agent:expected",
+    });
+    expect(issued.ok).toBe(true);
+    if (!issued.ok) return;
+    const row = await loadScopedTrustChallenge(issued.challenge_id);
+    const swapped = buildWalletScopedTrustExecutionMessage({
+      domain: "ci.abraxas.test",
+      audience: "abraxas_wallet_trust_execution",
+      walletAddress: wallet,
+      uri: row!.uri,
+      solanaNetwork: "devnet",
+      nonce: row!.nonce,
+      issuedAt: "2026-06-01T00:00:00.000Z",
+      expiresAt: row!.expiresAt,
+      requestId: row!.challengeId,
+      origin: row!.origin,
+      partnerId: row!.partnerId,
+      applicationId: row!.applicationId,
+      action: row!.action,
+      resource: row!.resource,
+      policyId: row!.policyId,
+      agentPrincipal: "agent:evil",
+    });
+    const badSig = signWalletScopedTrustMessage(swapped, kp);
+    expect(
+      verifyPassportSolanaPersonalMessage({
+        message: row!.message,
+        signature: badSig,
+        walletAddress: wallet,
+      }),
+    ).toBe(false);
+
+    const authorized = await authorizePartnerTrustExecution({
+      challengeId: issued.challenge_id,
+      walletAddress: wallet,
+      signature: badSig,
+      solanaNetwork: "devnet",
+    });
+    expect(authorized.ok).toBe(false);
+    if (authorized.ok) return;
+    expect(authorized.code).toBe("invalid_signature");
   });
 
   it("exercises HTTP route handlers", async () => {
