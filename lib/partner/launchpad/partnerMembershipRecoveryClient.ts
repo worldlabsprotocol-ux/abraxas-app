@@ -31,9 +31,9 @@ export async function fetchPartnerMembershipRecoveryPreview(input: {
     credentials: "include",
     cache: "no-store",
   });
-  const data = (await res.json()) as PartnerMembershipRecoveryPreview & { error?: string };
-  if (!res.ok || !data.ok) {
-    return { ok: false, status: res.status, error: data.error ?? "preview_failed" };
+  const data = (await res.json().catch(() => null)) as (PartnerMembershipRecoveryPreview & { error?: string }) | null;
+  if (!res.ok || !data?.ok) {
+    return { ok: false, status: res.status, error: data?.error ?? "preview_failed" };
   }
   return data;
 }
@@ -63,9 +63,16 @@ export async function requestPartnerMembershipRecoveryAttestation(input: {
       partner_id: input.partnerId.trim(),
     }),
   });
-  const data = (await res.json()) as PartnerMembershipRecoveryAttestationResult & { error?: string };
-  if (!res.ok || !data.ok) {
-    return { ok: false, status: res.status, error: data.error ?? "attestation_failed" };
+  const data = (await res.json().catch(() => null)) as (PartnerMembershipRecoveryAttestationResult & { error?: string }) | null;
+  if (!res.ok || !data?.ok) {
+    return { ok: false, status: res.status, error: data?.error ?? "recovery_result_unknown" };
+  }
+  if (typeof data.recovery_attestation !== "string" || !data.recovery_attestation ||
+      typeof data.attestation_id !== "string" || !data.attestation_id ||
+      typeof data.account_id !== "string" || !data.account_id ||
+      data.application_id !== input.applicationId.trim() || data.partner_id !== input.partnerId.trim() ||
+      typeof data.expires_at !== "string" || !Number.isFinite(Date.parse(data.expires_at))) {
+    return { ok: false, status: res.status, error: "recovery_result_unknown" };
   }
   return data;
 }

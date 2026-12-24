@@ -17,6 +17,14 @@ import {
 const FONT = ABRAXAS_FONT_SANS;
 const MONO = ABRAXAS_FONT_MONO;
 
+function recoveryError(code: string, status: number, preview = false): string {
+  if (status === 401) return "Your session expired. Sign in again to continue.";
+  if (code === "recovery_unavailable") return "Application recovery is unavailable in this environment. Use the approved Gate B environment.";
+  if (code === "application_not_found") return "No application matched those application and partner IDs.";
+  if (!preview && code === "recovery_result_unknown") return "The recovery result could not be confirmed. Ask an administrator to check before submitting again.";
+  return preview ? "Could not check application recovery eligibility." : "The server declined the recovery request. Check the application and partner with your administrator.";
+}
+
 export function PartnerMembershipRecoveryPanel({
   nativeAccountSignedIn,
   defaultApplicationId,
@@ -33,7 +41,10 @@ export function PartnerMembershipRecoveryPanel({
   const [previewText, setPreviewText] = useState<string | null>(null);
   const [statusText, setStatusText] = useState("");
   const [error, setError] = useState("");
+  const [previewError, setPreviewError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [resultUnknown, setResultUnknown] = useState(false);
+  const submittingRef = useRef(false);
   const [attestationId, setAttestationId] = useState<string | null>(null);
   const [attestationExpires, setAttestationExpires] = useState<string | null>(null);
   const [copyNotice, setCopyNotice] = useState("");
@@ -50,10 +61,10 @@ export function PartnerMembershipRecoveryPanel({
     const partner = partnerId.trim();
     if (!app || !partner) {
       setPreviewText(null);
+      setPreviewError("");
       return;
     }
-    setBusy(true);
-    setError("");
+    setPreviewError("");
     try {
       const preview = await fetchPartnerMembershipRecoveryPreview({
         applicationId: app,
@@ -61,7 +72,7 @@ export function PartnerMembershipRecoveryPanel({
       });
       if (!preview.ok) {
         setPreviewText(null);
-        setError(preview.error);
+        setPreviewError(recoveryError(preview.error, preview.status, true));
         return;
       }
       if (preview.membership_status === "already_linked") {
@@ -85,8 +96,9 @@ export function PartnerMembershipRecoveryPanel({
       } else {
         setPreviewText("Recovery preview ready. Submit a request when you are ready.");
       }
-    } finally {
-      setBusy(false);
+    } catch {
+      setPreviewText(null);
+      setPreviewError("Could not reach the server to check recovery eligibility.");
     }
   }, [applicationId, nativeAccountSignedIn, onMembershipLinked, partnerId]);
 
@@ -95,9 +107,12 @@ export function PartnerMembershipRecoveryPanel({
   }, [runPreview]);
 
   async function submitRecoveryRequest() {
+    if (submittingRef.current || attestationId || resultUnknown) return;
+    submittingRef.current = true;
     setBusy(true);
     setError("");
     setStatusText("");
+    attestationTokenRef.current = null;
     setAttestationId(null);
     setAttestationExpires(null);
     setCopyNotice("");
@@ -107,7 +122,8 @@ export function PartnerMembershipRecoveryPanel({
         partnerId,
       });
       if (!result.ok) {
-        setError(result.error);
+        setResultUnknown(result.error === "recovery_result_unknown");
+        setError(recoveryError(result.error, result.status));
         return;
       }
       setAttestationId(result.attestation_id);
@@ -116,7 +132,11 @@ export function PartnerMembershipRecoveryPanel({
       setStatusText(
         `Recovery request recorded for account ${result.account_id}. Valid until ${new Date(result.expires_at).toLocaleString("en-US", { timeZone: "America/Los_Angeles", timeZoneName: "short" })}.`,
       );
+    } catch {
+      setResultUnknown(true);
+      setError(recoveryError("recovery_result_unknown", 0));
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   }
@@ -159,6 +179,7 @@ export function PartnerMembershipRecoveryPanel({
         <input
           value={applicationId}
           onChange={(e) => setApplicationId(e.target.value)}
+          disabled={busy || Boolean(attestationId) || resultUnknown}
           style={inputStyle}
           spellCheck={false}
           autoComplete="off"
@@ -169,6 +190,7 @@ export function PartnerMembershipRecoveryPanel({
         <input
           value={partnerId}
           onChange={(e) => setPartnerId(e.target.value)}
+          disabled={busy || Boolean(attestationId) || resultUnknown}
           style={inputStyle}
           spellCheck={false}
           autoComplete="off"
@@ -179,21 +201,21 @@ export function PartnerMembershipRecoveryPanel({
           {previewText}
         </p>
       ) : null}
-      {error ? (
+      {error || previewError ? (
         <p style={{ fontFamily: FONT, fontSize: "0.72rem", color: "#EF4444", margin: 0 }} role="alert">
-          {error}
+          {error || previewError}
         </p>
       ) : null}
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-        <Btn size="sm" disabled={busy || !applicationId.trim() || !partnerId.trim()} onClick={() => void submitRecoveryRequest()}>
-          Request authorized access
+        <Btn size="sm" disabled={busy || Boolean(attestationId) || resultUnknown || !applicationId.trim() || !partnerId.trim()} onClick={() => void submitRecoveryRequest()}>
+          {busy ? "Requesting access…" : "Request authorized access"}
         </Btn>
         <Btn size="sm" variant="secondary" disabled={busy || !attestationId} onClick={() => void copyAttestationForAdmin()}>
           Copy attestation for administrator
         </Btn>
       </div>
       {statusText ? (
-        <p style={{ fontFamily: MONO, fontSize: "0.68rem", color: "var(--text-primary)", margin: 0, lineHeight: 1.5 }}>
+        <p role="status" style={{ fontFamily: MONO, fontSize: "0.68rem", color: "var(--text-primary)", margin: 0, lineHeight: 1.5 }}>
           {statusText}
           {attestationId ? ` Attestation ID: ${attestationId}.` : ""}
         </p>

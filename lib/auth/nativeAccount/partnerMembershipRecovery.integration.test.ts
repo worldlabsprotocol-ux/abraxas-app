@@ -1,3 +1,5 @@
+import { SupabaseAdminConfigurationError } from "@/lib/supabase/admin";
+import { getLaunchpadApplicationById } from "@/lib/partner/launchpad/resolveLaunchpadApplication.server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { resetNativeAccountMemory, nativeAccountMemory } from "@/lib/auth/nativeAccount/memoryStore";
@@ -48,6 +50,23 @@ describe("partner membership recovery (memory)", () => {
     process.env.ABRAXAS_ACCOUNT_SESSION_SECRET = "01234567890123456789012345678901";
     process.env.ABRAXAS_BROWSER_SESSION_SECRET = "01234567890123456789012345678901";
     process.env.NEXT_PUBLIC_APP_URL = "https://demo.abraxasworld.xyz";
+  });
+
+  it("returns a visible-service error before issuing an attestation when the database binding is missing", async () => {
+    const accountId = createNativeAccountId();
+    nativeAccountMemory.insertAccount(accountId);
+    const token = await issueAccountSessionToken(accountId);
+    vi.mocked(getLaunchpadApplicationById).mockRejectedValueOnce(new SupabaseAdminConfigurationError());
+    const response = await mintAttestationPOST(new NextRequest(
+      "http://localhost/api/auth/native/partner-membership-recovery-attestation",
+      {
+        method: "POST",
+        headers: { cookie: `${ACCOUNT_SESSION_COOKIE}=${token}` },
+        body: JSON.stringify({ partner_id: partnerId, application_id: applicationId }),
+      },
+    ));
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toEqual({ error: "recovery_unavailable" });
   });
 
   it("mints attestation from native session and completes admin grant", async () => {
