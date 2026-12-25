@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState, type ComponentProps } from "react";
+import { useSearchParams } from "next/navigation";
 import { RedesignPage } from "@/components/redesign/RedesignPage";
 import { PageHeader, ContentCard } from "@/components/redesign/RedesignContent";
 import { Btn } from "@/components/redesign/ui";
@@ -21,6 +22,30 @@ import {
   NATIVE_ACCOUNT_SIGN_IN_SECTION_ID,
   scrollToNativeAccountSignInSection,
 } from "@/lib/account/nativeAccountSignInEntry";
+
+const APPLICATION_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const PARTNER_ID = /^[a-z0-9][a-z0-9_-]{0,127}$/i;
+
+function RecoveryAwareLaunchpadPanel(props: ComponentProps<typeof PartnerLaunchpadSessionPanel>) {
+  const search = useSearchParams();
+  const applications = search?.getAll("recover_application") ?? [];
+  const partners = search?.getAll("recover_partner") ?? [];
+  const application = applications[0]?.trim() ?? "";
+  const partner = partners[0]?.trim() ?? "";
+  const valid = applications.length === 1 && partners.length === 1
+    && APPLICATION_ID.test(application) && PARTNER_ID.test(partner);
+  const applicationId = valid ? application.toLowerCase() : undefined;
+  const partnerId = valid ? partner : undefined;
+
+  return (
+    <PartnerLaunchpadSessionPanel
+      key={applicationId && partnerId ? applicationId + ":" + partnerId : "no-recovery-link"}
+      {...props}
+      recoveryApplicationId={applicationId}
+      recoveryPartnerId={partnerId}
+    />
+  );
+}
 
 export default function AccountApplicationsPage() {
   const qc = useQueryClient();
@@ -70,14 +95,16 @@ export default function AccountApplicationsPage() {
       </ContentCard>
 
       <ContentCard title="Operator session">
-        <PartnerLaunchpadSessionPanel
-          signedIn={partnerActive}
-          partnerId={overview?.partner_console.partner_id}
-          environment={overview?.partner_console.environment}
-          onSessionChange={onSessionChange}
-          singlePageSignInFlow
-          linkedMemberships={overview?.native_account?.partner_memberships ?? []}
-        />
+        <Suspense fallback={<p role="status">Loading operator session…</p>}>
+          <RecoveryAwareLaunchpadPanel
+            signedIn={partnerActive}
+            partnerId={overview?.partner_console.partner_id}
+            environment={overview?.partner_console.environment}
+            onSessionChange={onSessionChange}
+            singlePageSignInFlow
+            linkedMemberships={overview?.native_account?.partner_memberships ?? []}
+          />
+        </Suspense>
       </ContentCard>
 
       <ContentCard title="Institutional developer journey">
