@@ -7,6 +7,7 @@ import { assertNativeAuthEnabled, mapNativeStoreError } from "@/lib/auth/nativeA
 import { assertPartnerMembershipInvitationEnvironment } from "@/lib/auth/nativeAccount/partnerMembershipInvitationEnvironment";
 import { resolveRecoveryOwnershipEntitlement } from "@/lib/auth/nativeAccount/partnerMembershipRecoveryOwnership";
 import { assertPartnerMembership } from "@/lib/auth/nativeAccount/store";
+import { SupabaseAdminConfigurationError } from "@/lib/supabase/admin";
 import { getLaunchpadApplicationById } from "@/lib/partner/launchpad/resolveLaunchpadApplication.server";
 
 export const dynamic = "force-dynamic";
@@ -68,6 +69,9 @@ export async function GET(req: NextRequest) {
       entitlement,
     });
   } catch (error) {
+    if (error instanceof SupabaseAdminConfigurationError) {
+      return NextResponse.json({ error: "recovery_unavailable" }, { status: 503 });
+    }
     const mapped = mapNativeStoreError(error);
     if (mapped) return mapped;
     throw error;

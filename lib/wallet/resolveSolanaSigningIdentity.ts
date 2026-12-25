@@ -4,7 +4,6 @@
 import type { Wallet } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
 import { coerceSolanaPublicKeyBase58 } from "./coerceSolanaPublicKeyBase58";
-import { connectInjectableSolanaProvider } from "./solanaWalletDiscovery";
 import type { PreferredSolanaWalletId } from "./solanaWalletDiscovery";
 import { isSolanaSiteAuthorized, readSolanaSiteAuthSnapshot } from "./solanaWalletSiteAuthorization";
 import { readInjectableSolanaProvider } from "./readInjectableSolanaProvider";
@@ -14,6 +13,12 @@ import {
   waitForWalletSigningContext,
   type WalletSignMessageFn,
 } from "./waitForWalletSigningContext";
+import { hydrateInjectableSolanaPublicKey } from "./hydrateInjectableSolanaPublicKey";
+import {
+  formatSiteAuthForLog,
+  logSolanaSigningIdentityBoundary,
+  sanitizeWalletError,
+} from "./solanaSigningIdentityDiagnostics";
 
 export type SolanaSigningIdentitySource =
   | "react_wallet_adapter"
@@ -151,10 +156,23 @@ export async function resolveSolanaSigningIdentity(input: {
 
   if (diagnostic.siteWalletAuthorized || snapshot.injectableConnected) {
     diagnostic.trustedConnectAttempted = Boolean(1); // pragma: allowlist secret
-    try {
-      await connectInjectableSolanaProvider(input.walletId, { onlyIfTrusted: 1 === 1 });
-    } catch {
-      /* trusted connect may reject when not yet authorized — fall through */
+    logSolanaSigningIdentityBoundary("trusted_connect", {
+      walletId: input.walletId,
+      siteWalletAuthorized: diagnostic.siteWalletAuthorized,
+      ...formatSiteAuthForLog(snapshot),
+    });
+    const hydrated = await hydrateInjectableSolanaPublicKey({
+      walletId: input.walletId,
+      maxWaitMs: Math.min(maxWaitMs, 5_000),
+    });
+    if (!hydrated.ok && hydrated.trustedConnectRejected) {
+      logSolanaSigningIdentityBoundary("identity_failed", {
+        walletId: input.walletId,
+        stage: "trusted_connect_reject_no_pubkey",
+        errorName: hydrated.errorName,
+        errorMessage: hydrated.errorMessage,
+        method: hydrated.method,
+      });
     }
     diagnostic.injectableHadPublicKey = Boolean(readInjectableWalletAddressBase58(input.walletId));
     const trustedAddress = readInjectableWalletAddressBase58(input.walletId);
@@ -203,10 +221,20 @@ export async function resolveSolanaSigningIdentity(input: {
   const allowConnect = input.allowAdapterConnect ?? !diagnostic.siteWalletAuthorized;
   if (allowConnect && input.connectAdapter) {
     diagnostic.adapterConnectAttempted = Boolean(1); // pragma: allowlist secret
+    logSolanaSigningIdentityBoundary("adapter_connect", {
+      walletId: input.walletId,
+      phase: "invoke",
+    });
     try {
       await input.connectAdapter();
-    } catch {
-      /* duplicate connect errors handled upstream */
+    } catch (error) {
+      const sanitized = sanitizeWalletError(error);
+      logSolanaSigningIdentityBoundary("adapter_connect", {
+        walletId: input.walletId,
+        phase: "rejected",
+        errorName: sanitized.errorName,
+        errorMessage: sanitized.errorMessage,
+      });
     }
     await waitForSolanaWalletPublicKey({
       getPublicKey: () => input.getReactPublicKey(),
@@ -232,8 +260,21 @@ export async function resolveSolanaSigningIdentity(input: {
   }
 
   if (!readInjectableWalletAddressBase58(input.walletId) && !adapterContext().publicKey) {
+    logSolanaSigningIdentityBoundary("identity_failed", {
+      walletId: input.walletId,
+      reason: "no_wallet_address",
+      ...formatSiteAuthForLog(snapshot),
+      trustedConnectAttempted: diagnostic.trustedConnectAttempted,
+      adapterConnectAttempted: diagnostic.adapterConnectAttempted,
+      waitedForAdapter: diagnostic.waitedForAdapter,
+    });
     return { ok: false, reason: "no_wallet_address", diagnostic };
   }
+  logSolanaSigningIdentityBoundary("identity_failed", {
+    walletId: input.walletId,
+    reason: "no_sign_message",
+    ...formatSiteAuthForLog(snapshot),
+  });
   return { ok: false, reason: "no_sign_message", diagnostic };
 }
 

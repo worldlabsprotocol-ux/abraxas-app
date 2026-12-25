@@ -9,6 +9,9 @@ import { issueAdminRecoveryOwnershipApproval } from "@/lib/auth/nativeAccount/pa
 import { assertPartnerMembershipInvitationEnvironment } from "@/lib/auth/nativeAccount/partnerMembershipInvitationEnvironment";
 import { getLaunchpadApplicationById } from "@/lib/partner/launchpad/resolveLaunchpadApplication.server";
 
+import { hasActiveRecoveryAttestation } from "@/lib/auth/nativeAccount/partnerMembershipRecoveryAttestationStore";
+import { resolveRecoveryOwnershipEntitlement } from "@/lib/auth/nativeAccount/partnerMembershipRecoveryOwnership";
+
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
@@ -34,13 +37,37 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "recovery_attestation_invalid" }, { status: 400 });
   }
 
-  const app = await getLaunchpadApplicationById(verified.applicationId);
-  if (!app || String(app.partner_id) !== verified.partnerId) {
-    return NextResponse.json({ error: "application_not_found" }, { status: 404 });
-  }
-  const envGate = assertPartnerMembershipInvitationEnvironment(app);
-  if (!envGate.ok) {
-    return NextResponse.json({ error: envGate.code }, { status: 403 });
+  try {
+    const app = await getLaunchpadApplicationById(verified.applicationId);
+    if (!app || String(app.partner_id) !== verified.partnerId) {
+      return NextResponse.json({ error: "application_not_found" }, { status: 404 });
+    }
+    const envGate = assertPartnerMembershipInvitationEnvironment(app);
+    if (!envGate.ok) {
+      return NextResponse.json({ error: envGate.code }, { status: 403 });
+    }
+
+    if (!(await hasActiveRecoveryAttestation(verified))) {
+      return NextResponse.json({ error: "recovery_attestation_already_consumed_or_expired" }, { status: 409 });
+    }
+    if (body.inspect_only === true) {
+      const entitlement = await resolveRecoveryOwnershipEntitlement(verified);
+      if (entitlement.kind === "application_not_found") {
+        return NextResponse.json({ error: "application_not_found" }, { status: 404 });
+      }
+      if (entitlement.kind === "entitlement_conflict") {
+        return NextResponse.json({ error: "application_entitlement_conflict" }, { status: 409 });
+      }
+      return NextResponse.json({
+        ok: true,
+        account_id: verified.accountId,
+        partner_id: verified.partnerId,
+        application_id: verified.applicationId,
+        entitlement: { kind: entitlement.kind },
+      }, { headers: { "Cache-Control": "private, no-store" } });
+    }
+  } catch {
+    return NextResponse.json({ error: "recovery_unavailable" }, { status: 503 });
   }
 
   const approverActorId = await resolveDesignPartnerAdminActorCategory(req);

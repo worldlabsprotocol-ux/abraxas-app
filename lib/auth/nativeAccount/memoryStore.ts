@@ -277,6 +277,22 @@ export const nativeAccountMemory = {
     });
   },
 
+  findRecoveryAttestation(accountId: string, activeFor?: { applicationId: string; partnerId: string }) {
+    return Array.from(memoryState().recoveryAttestations.values())
+      .reverse()
+      .find((row) => row.account_id === accountId && (!activeFor || (
+        row.application_id === activeFor.applicationId && row.partner_id === activeFor.partnerId
+        && !row.consumed_at && Date.parse(row.expires_at) > Date.now()
+      ))) ?? null;
+  },
+
+  hasActiveRecoveryAttestation(input: { attestationId: string; accountId: string; partnerId: string; applicationId: string }): boolean {
+    const row = memoryState().recoveryAttestations.get(input.attestationId);
+    return Boolean(row && !row.consumed_at && Date.parse(row.expires_at) > Date.now()
+      && row.account_id === input.accountId && row.partner_id === input.partnerId
+      && row.application_id === input.applicationId);
+  },
+
   consumeRecoveryAttestation(verified: {
     attestationId: string;
     accountId: string;
