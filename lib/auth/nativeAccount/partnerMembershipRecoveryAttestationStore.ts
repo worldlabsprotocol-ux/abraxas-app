@@ -85,3 +85,20 @@ export async function findRecoveryAttestation(
   }
   return data;
 }
+
+/** Confirm the exact signed request is still available without consuming it. */
+export async function hasActiveRecoveryAttestation(input: VerifiedRecoveryAttestation): Promise<boolean> {
+  if (nativeAccountUsesMemory()) return nativeAccountMemory.hasActiveRecoveryAttestation(input);
+  const { requireSupabaseAdmin } = await import("@/lib/supabase/admin");
+  const { data, error } = await requireSupabaseAdmin().from("abraxas_partner_membership_recovery_attestations")
+    .select("attestation_id")
+    .eq("attestation_id", input.attestationId)
+    .eq("account_id", input.accountId)
+    .eq("partner_id", input.partnerId)
+    .eq("application_id", input.applicationId)
+    .is("consumed_at", null)
+    .gt("expires_at", new Date().toISOString())
+    .maybeSingle();
+  if (error) throw new NativeAccountStoreUnavailableError();
+  return Boolean(data);
+}
