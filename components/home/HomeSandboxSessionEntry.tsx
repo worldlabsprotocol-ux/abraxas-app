@@ -20,6 +20,7 @@ import {
   HOMEPAGE_WORKSPACE_STUDIO_CTA,
   HOMEPAGE_WORKSPACE_UNAVAILABLE_LEAD,
 } from "@/lib/home/homepagePlainCopy";
+import { readSandboxKeyHandoff, SandboxOneTimeKeyHandoff, type SandboxKeyHandoff } from "@/components/account/SandboxOneTimeKeyHandoff";
 import { mapSandboxEnrollError } from "@/lib/home/mapSandboxEnrollError";
 import {
   SANDBOX_WORKSPACE_STEP_LEAD,
@@ -44,6 +45,8 @@ export function HomeSandboxSessionEntry() {
   const { authMode, mode, overview, walletOnlyWithoutAccount, refresh } = useHomeWorkspaceSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [keyHandoff, setKeyHandoff] = useState<SandboxKeyHandoff | null>(null);
+  const discardOneTimeKey = useCallback(() => setKeyHandoff({ kind: "missing" }), []);
   const [discoveryComplete, setDiscoveryComplete] = useState(false);
   const { loading: executionProbeLoading, ready: executionReady } = useSandboxExecutionReady();
   /** Fail closed while readiness is unknown or persistence is not ready (Jeff: no signature path when deps fail). */
@@ -103,7 +106,7 @@ export function HomeSandboxSessionEntry() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ application_name: "Sandbox application" }),
       });
-      const json = (await res.json()) as { code?: string };
+      const json = (await res.json()) as Parameters<typeof readSandboxKeyHandoff>[0] & { code?: string };
       if (!res.ok) {
         const code = json.code;
         if (code === "account_session_required") {
@@ -112,14 +115,24 @@ export function HomeSandboxSessionEntry() {
         setError(mapSandboxEnrollError(code));
         return;
       }
-      await refresh();
-      window.requestAnimationFrame(() => focusHomepageBuilderWorkspace());
+      setKeyHandoff(readSandboxKeyHandoff(json));
     } catch {
       setError(mapSandboxEnrollError(undefined));
     } finally {
       setBusy(false);
     }
   }, [sandboxExecutionBlocked, overview, refresh]);
+
+  if (keyHandoff) {
+    return (
+      <div className="abx-sandbox-entry" data-homepage-workspace="1" data-testid="home-build-with-abraxas">
+        <SandboxOneTimeKeyHandoff handoff={keyHandoff} onDiscardKey={discardOneTimeKey} onContinue={() => {
+          setKeyHandoff(null);
+          void refresh().then(() => window.requestAnimationFrame(() => focusHomepageBuilderWorkspace()));
+        }} />
+      </div>
+    );
+  }
 
   const demoLink = (
     <Link className="abx-sandbox-entry__demo-link" href="/try">

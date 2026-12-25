@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
       application: result.application,
       api_key_shown_once: result.apiKeyShownOnce ?? null,
       trust_level: 2,
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
 
     if (result.operatorSessionToken) {
       attachPartnerConsoleSessionCookie(res, result.operatorSessionToken);
