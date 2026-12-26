@@ -624,6 +624,8 @@ jobs:
           ABRAXAS_EPHEMERAL_INTEGRATION_TEST: "1"
           ABRAXAS_ACCOUNT_SESSION_SECRET: ci-ephemeral-wallet-session-secret-32
           NEXT_PUBLIC_SOLANA_NETWORK: devnet
+      - name: Launchpad runtime diagnostic authorization and output safety
+        run: npx vitest run app/api/admin/launchpad-runtime-diagnostic/route.test.ts
       - name: Passport Solana wallet lifecycle
         run: npx vitest run app/api/auth/browser-session/route.test.ts app/passport/PassportPageClient.test.tsx components/passport/PassportRequestInbox.test.tsx components/passport/PassportVerificationActivity.test.tsx components/passport/PassportSolanaWalletConnection.test.tsx components/passport/PassportSolanaSessionBoundary.test.tsx components/passport/PassportSolanaSessionRestoration.test.tsx components/passport/PassportSolanaSignInButton.lifecycle.test.tsx lib/wallet/passportSolanaAuthClient.test.ts lib/wallet/passportSolanaAuthClient.isolation.test.ts
       - name: Passport Solana holder ownership
