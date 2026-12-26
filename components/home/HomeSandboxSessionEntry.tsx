@@ -193,6 +193,15 @@ export function HomeSandboxSessionEntry() {
         <HomeInlineSandboxWorkspace />
       ) : null}
 
+      {authMode === "ephemeral_wallet" && !sandboxExecutionBlocked
+        && (mode === "needs_account" || mode === "ephemeral_sandbox_ready") ? (
+        <details className="abx-builder-technical-panel">
+          <summary className="abx-builder-technical-toggle">Set up an account-owned sandbox</summary>
+          <p>Sign in to an Abraxas account to own a sandbox and return to it later.</p>
+          <NativeAccountSolanaPanel persistentAccount hideIntro onSuccess={() => { void refresh(); }} />
+        </details>
+      ) : null}
+
       {mode === "needs_workspace" ? (
         <BuilderActiveTask
           taskKey="setup-workspace"
