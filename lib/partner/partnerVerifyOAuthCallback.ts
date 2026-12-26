@@ -2,7 +2,7 @@
 // OAuth callback completion — activate server continuation after browser session.
 
 import { ensureBrowserSessionReady } from "@/lib/auth/ensureBrowserSession";
-import { normalizeHolderContinuePath } from "@/lib/auth/holderContinuePath";
+import { normalizeAdminContinuePath, normalizeHolderContinuePath } from "@/lib/auth/holderContinuePath";
 import { completeGoogleZkLogin, resolveVerifiedLoginMode } from "@/lib/sui/zklogin/completeLogin";
 import { clearLoginInFlight, clearStaleLoginInFlight } from "@/lib/sui/zklogin/loginInFlight";
 import { parseIdTokenFromCallbackHash, loadUserSession } from "@/lib/sui/zklogin/session";
@@ -65,6 +65,9 @@ export async function completePartnerVerifyOAuthCallback(
   logPartnerVerifyAuthEvent("browser_session_ready", { correlationId });
   clearLoginInFlight();
   clearPartnerVerifyResume();
+
+  const adminPath = normalizeAdminContinuePath(holderContinuePath);
+  if (adminPath) return { redirectPath: adminPath, correlationId };
 
   const activated = await activatePartnerFlowContinuationFromServer();
   if (activated) {

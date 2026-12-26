@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 import { normalizeHolderContinuePath } from "@/lib/auth/holderContinuePath";
 
 describe("holderContinuePath", () => {
+  it("allows only safe Admin return paths and a single tab selector", () => {
+    expect(normalizeHolderContinuePath("/admin/partners?tab=account-recovery")).toBe("/admin/partners?tab=account-recovery");
+    for (const path of ["//evil.example/admin", "/admin/%2e%2e", "/admin?return=/passport", "/admin/../passport", "/administrator"]) {
+      expect(normalizeHolderContinuePath(path)).toBeNull();
+    }
+  });
+
   it("allows Cielo verified-rate paths only", () => {
     expect(normalizeHolderContinuePath("/cielo/verified-rate")).toBe("/cielo/verified-rate");
     expect(normalizeHolderContinuePath("/cielo/verified-rate/confirmation")).toBe(

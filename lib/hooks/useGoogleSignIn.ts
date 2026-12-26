@@ -7,6 +7,7 @@ import { clearStaleLoginInFlight } from "@/lib/sui/zklogin/startLogin";
 
 export function useGoogleSignIn() {
   const auth = useSuiAuthOptional();
+  const signInWithGoogle = auth?.signInWithGoogle;
   const [busy, setBusy] = useState(false);
   const [legacyBusy, setLegacyBusy] = useState(false);
   const inFlightRef = useRef(false);
@@ -36,8 +37,13 @@ export function useGoogleSignIn() {
   }, []);
 
   const signIn = useCallback(
-    () => runSignIn(auth?.signInWithGoogle, setBusy),
-    [auth?.signInWithGoogle, runSignIn],
+    (options?: { continuePath?: string }) => {
+      return runSignIn(
+        signInWithGoogle ? () => signInWithGoogle(options) : undefined,
+        setBusy,
+      );
+    },
+    [signInWithGoogle, runSignIn],
   );
 
   const signInExistingAccount = useCallback(

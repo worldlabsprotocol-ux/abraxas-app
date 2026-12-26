@@ -75,6 +75,15 @@ describe("completePartnerVerifyOAuthCallback", () => {
     expect(mockClearLogin).toHaveBeenCalled();
   });
 
+  it("returns to signed Admin destination without activating a partner continuation", async () => {
+    mockResolveVerified.mockResolvedValue({ mode: "canonical", continue_path: "/admin/partners?tab=account-recovery" });
+    global.fetch = vi.fn() as typeof fetch;
+    const result = await completePartnerVerifyOAuthCallback("#id_token=test");
+    expect(mockEnsureReady).toHaveBeenCalledWith("0xabc");
+    expect(result.redirectPath).toBe("/admin/partners?tab=account-recovery");
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   it("does not activate when browser session is not ready", async () => {
     mockEnsureReady.mockResolvedValue({ ok: false, error: "failed" });
     global.fetch = vi.fn() as typeof fetch;
