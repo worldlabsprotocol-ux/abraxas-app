@@ -60,7 +60,7 @@ describe("temporary Launchpad runtime diagnostic", () => {
     const row = { database: "institutional", role: "reader", name: "partner_launchpad_usage_events", connection: "private-dsn" };
     const read = vi.fn().mockResolvedValue({ rows: [row] });
     const write = vi.fn().mockResolvedValueOnce({ rows: [{ ...row, role: "writer" }] })
-      .mockResolvedValueOnce({ rows: [{ readable: true, writable: true, challenge_rpc: true, account_id: "private-account" }] });
+      .mockResolvedValueOnce({ rows: [{ tables_present: true, readable: true, writable: true, challenge_rpc: true, account_id: "private-account" }] });
     mocks.readiness.mockReturnValue({ query: read });
     mocks.writer.mockReturnValue({ query: write });
     const response = await GET(request());
@@ -69,7 +69,7 @@ describe("temporary Launchpad runtime diagnostic", () => {
     expect(result.readiness.relations[0].role).toBe("reader");
     expect(result.writer.relations[0].role).toBe("writer");
     expect(result.native_storage).toEqual({
-      status: "checked", backend: "postgres", tables_readable: true,
+      status: "checked", backend: "postgres", tables_present: true, tables_readable: true,
       tables_insertable: true, challenge_rpc_executable: true,
     });
     expect(JSON.stringify(result)).not.toMatch(/private-dsn|private-account/);
@@ -84,7 +84,7 @@ describe("temporary Launchpad runtime diagnostic", () => {
     mocks.readiness.mockImplementation(() => { throw new Error("private-dsn"); });
     mocks.writer.mockReturnValue({
       query: vi.fn().mockRejectedValueOnce(new Error("private-query"))
-        .mockResolvedValueOnce({ rows: [{ readable: true, writable: false, challenge_rpc: false }] }),
+        .mockResolvedValueOnce({ rows: [{ tables_present: true, readable: true, writable: false, challenge_rpc: false }] }),
     });
     const response = await GET(request());
     const result = await response.json();
@@ -92,6 +92,17 @@ describe("temporary Launchpad runtime diagnostic", () => {
     expect(result.writer).toEqual({ status: "query_failed" });
     expect(result.native_storage.tables_insertable).toBe(false);
     expect(JSON.stringify(result)).not.toMatch(/private-dsn|private-query/);
+  });
+
+  it("reports native table privileges as unavailable if a required table is missing", async () => {
+    mocks.writer.mockReturnValue({
+      query: vi.fn().mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [{ tables_present: false, readable: true, writable: true, challenge_rpc: true }] }),
+    });
+    const response = await GET(request());
+    expect((await response.json()).native_storage).toMatchObject({
+      tables_present: false, tables_readable: false, tables_insertable: false,
+    });
   });
 
   it("uses zero-row HEAD reads for PostgREST and reports the verification limit", async () => {

@@ -91,8 +91,9 @@ async function inspectNativeStorage() {
     if (isNativeAccountDirectPostgresEnabled()) {
       const pool = getAbraxasPgPool();
       if (!pool) return { status: "unconfigured", backend: "postgres" };
-      const { rows } = await pool.query<{ readable: boolean; writable: boolean; challenge_rpc: boolean }>(
-        `SELECT bool_and(COALESCE(has_table_privilege(current_user, relation, 'SELECT'), false)) AS readable,
+      const { rows } = await pool.query<{ tables_present: boolean; readable: boolean; writable: boolean; challenge_rpc: boolean }>(
+        `SELECT count(relation) = cardinality($1::text[]) AS tables_present,
+                bool_and(COALESCE(has_table_privilege(current_user, relation, 'SELECT'), false)) AS readable,
                 bool_and(COALESCE(has_table_privilege(current_user, relation, 'INSERT'), false)) AS writable,
                 EXISTS (SELECT 1 FROM pg_catalog.pg_proc p
                   WHERE p.pronamespace = 'public'::regnamespace
@@ -101,10 +102,12 @@ async function inspectNativeStorage() {
            FROM (SELECT to_regclass('public.' || name) AS relation FROM unnest($1::text[]) AS t(name)) objects`,
         [nativeTables],
       );
+      const tablesPresent = rows[0]?.tables_present === true;
       return {
         status: "checked", backend: "postgres",
-        tables_readable: rows[0]?.readable === true,
-        tables_insertable: rows[0]?.writable === true,
+        tables_present: tablesPresent,
+        tables_readable: tablesPresent && rows[0]?.readable === true,
+        tables_insertable: tablesPresent && rows[0]?.writable === true,
         challenge_rpc_executable: rows[0]?.challenge_rpc === true,
       };
     }
