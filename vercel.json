@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "codex/production-launchpad-diagnostic": false,
       "codex/sandbox-key-handoff": false,
       "codex/frontend-product-handoffs": false,
       "feature/token-trust-check": false,
