@@ -81,6 +81,7 @@ describe("completePartnerVerifyOAuthCallback", () => {
     const result = await completePartnerVerifyOAuthCallback("#id_token=test");
     expect(mockEnsureReady).toHaveBeenCalledWith("0xabc");
     expect(result.redirectPath).toBe("/admin/partners?tab=account-recovery");
+    expect(mockClearResume).not.toHaveBeenCalled();
     expect(global.fetch).not.toHaveBeenCalled();
   });
 

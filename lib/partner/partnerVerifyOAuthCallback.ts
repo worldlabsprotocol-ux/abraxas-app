@@ -64,11 +64,10 @@ export async function completePartnerVerifyOAuthCallback(
   }
   logPartnerVerifyAuthEvent("browser_session_ready", { correlationId });
   clearLoginInFlight();
-  clearPartnerVerifyResume();
-
   const adminPath = normalizeAdminContinuePath(holderContinuePath);
   if (adminPath) return { redirectPath: adminPath, correlationId };
 
+  clearPartnerVerifyResume();
   const activated = await activatePartnerFlowContinuationFromServer();
   if (activated) {
     logPartnerVerifyAuthEvent("partner_resume_restored", { correlationId });
