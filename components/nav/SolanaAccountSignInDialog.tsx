@@ -101,6 +101,7 @@ export function SolanaAccountSignInDialog({
   busy,
   setBusy,
   setError,
+  persistentAccount = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -108,6 +109,7 @@ export function SolanaAccountSignInDialog({
   busy: boolean;
   setBusy: (v: boolean) => void;
   setError: (v: string | null) => void;
+  persistentAccount?: boolean;
 }) {
   const { publicKey, signMessage, connected, connecting, connect, select, wallet, wallets, disconnect } =
     useWallet();
@@ -369,15 +371,12 @@ export function SolanaAccountSignInDialog({
       identitySource: identityResult.identity.source,
     });
     try {
-      const enabledRes = await fetch("/api/auth/native/enabled", { credentials: "same-origin" });
-      const enabledJson = (await enabledRes.json()) as {
-        auth_mode?: string;
-        enabled?: boolean;
-        solana_operational?: boolean;
-      };
-      const ephemeral = usesEphemeralWalletSignIn(enabledJson);
-      const nativeSolana =
-        !ephemeral && Boolean(enabledJson.enabled && enabledJson.solana_operational);
+      const enabledJson = persistentAccount ? null : (await (
+        await fetch("/api/auth/native/enabled", { credentials: "same-origin" })
+      ).json()) as { auth_mode?: string; enabled?: boolean; solana_operational?: boolean };
+      const ephemeral = enabledJson !== null && usesEphemeralWalletSignIn(enabledJson);
+      // An explicit persistent action uses the existing native challenge route, which enforces runtime readiness.
+      const nativeSolana = persistentAccount || (!ephemeral && Boolean(enabledJson?.enabled && enabledJson.solana_operational));
       if (!ephemeral && !nativeSolana) {
         const msg = "Account sign-in is not available in this environment right now.";
         setLocalError(msg);
@@ -422,6 +421,7 @@ export function SolanaAccountSignInDialog({
     siteWalletAuthorized,
     connecting,
     phase,
+    persistentAccount,
   ]);
 
   const connectWallet = useCallback(
@@ -637,13 +637,13 @@ export function SolanaAccountSignInDialog({
     setPhase("signing");
 
     try {
-      const useEphemeral =
+      const useEphemeral = !persistentAccount && (
         signInUsesEphemeralFlow
         ?? usesEphemeralWalletSignIn(
           (await (
             await fetch("/api/auth/native/enabled", { credentials: "same-origin" })
           ).json()) as { auth_mode?: string },
-        );
+        ));
 
       setPhase("signing");
       const result = useEphemeral
@@ -753,6 +753,7 @@ export function SolanaAccountSignInDialog({
     abortPendingSignIn,
     pendingSignInChallenge,
     signInUsesEphemeralFlow,
+    persistentAccount,
     ensureSigningIdentity,
   ]);
 

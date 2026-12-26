@@ -85,6 +85,34 @@ describe("SolanaAccountSignInDialog Phantom site-auth recovery", () => {
     );
   });
 
+  it.each([
+    [true, "/api/auth/native/solana/challenge"],
+    [false, "/api/auth/wallet/solana/challenge"],
+  ])("keeps the selected persistent-account intent (%s) separate from ephemeral wallet auth", async (persistentAccount, challengeUrl) => {
+    (window as Window & { phantom?: unknown }).phantom = {
+      solana: {
+        isConnected: true,
+        publicKey: { toBase58: () => "11111111111111111111111111111112" },
+        signMessage: vi.fn(),
+      },
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === "/api/auth/native/enabled") {
+        return Response.json({ enabled: true, solana_operational: true, auth_mode: "ephemeral_wallet" });
+      }
+      return Response.json({ ok: false, code: "native_account_auth_disabled" }, { status: 503 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<SolanaAccountSignInDialog open persistentAccount={persistentAccount} onClose={vi.fn()}
+      onSuccess={vi.fn()} busy={false} setBusy={vi.fn()} setError={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: /Connect with Phantom/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /Review sign-in request/i }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url === challengeUrl)).toBe(true));
+    const calls = fetchMock.mock.calls.map(([url]) => url);
+    expect(calls.filter((url) => String(url).endsWith("/challenge"))).toEqual([challengeUrl]);
+    expect(calls.includes("/api/auth/native/enabled")).toBe(!persistentAccount);
+  });
+
   it("skips connect when injectable Phantom is already site-authorized", async () => {
     (window as Window & { phantom?: { solana?: { isConnected: boolean; publicKey: { toBase58: () => string } } } }).phantom =
       {

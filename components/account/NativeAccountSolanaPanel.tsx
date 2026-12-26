@@ -28,12 +28,15 @@ export function NativeAccountSolanaPanel({
   onSuccess,
   hideIntro = false,
   applicationsHub = false,
+  persistentAccount = false,
 }: {
   onSuccess?: () => void;
   hideIntro?: boolean;
   applicationsHub?: boolean;
+  persistentAccount?: boolean;
 }) {
   const { publicKey } = useWallet();
+  const requirePersistentAccount = applicationsHub || persistentAccount;
   const [session, setSession] = useState<SessionState>({ loading: true });
   const [signInOpen, setSignInOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -41,11 +44,11 @@ export function NativeAccountSolanaPanel({
 
   const refresh = useCallback(async () => {
     try {
-      const enabledRes = await fetch("/api/auth/native/enabled", { credentials: "same-origin" });
-      const enabledJson = (await enabledRes.json()) as { auth_mode?: string };
-      const ephemeral = enabledJson.auth_mode === "ephemeral_wallet";
-      const sessionUrl =
-        applicationsHub || !ephemeral ? "/api/auth/native/session" : "/api/auth/wallet/session";
+      const enabledJson = requirePersistentAccount ? null : (await (
+        await fetch("/api/auth/native/enabled", { credentials: "same-origin" })
+      ).json()) as { auth_mode?: string };
+      const ephemeral = enabledJson?.auth_mode === "ephemeral_wallet";
+      const sessionUrl = ephemeral ? "/api/auth/wallet/session" : "/api/auth/native/session";
       const res = await fetch(sessionUrl, { credentials: "same-origin" });
       const body = (await res.json()) as {
         authenticated?: boolean;
@@ -59,11 +62,11 @@ export function NativeAccountSolanaPanel({
         setSession({
           loading: false,
           authenticated: false,
-          authMode: ephemeral && !applicationsHub ? "ephemeral_wallet" : "native",
+          authMode: ephemeral ? "ephemeral_wallet" : "native",
         });
         return;
       }
-      const nativeSession = Boolean(body.account_id) || applicationsHub || !ephemeral;
+      const nativeSession = Boolean(body.account_id) || !ephemeral;
       setSession({
         loading: false,
         authenticated: true,
@@ -76,7 +79,7 @@ export function NativeAccountSolanaPanel({
     } catch {
       setSession({ loading: false, authenticated: false, authMode: null });
     }
-  }, [applicationsHub]);
+  }, [requirePersistentAccount]);
 
   useEffect(() => {
     void refresh();
@@ -130,7 +133,7 @@ export function NativeAccountSolanaPanel({
             {ACCOUNT_OPERATOR_NATIVE_SIGN_IN_JOURNEY_BODY}
           </p>
         ) : null}
-        {!hideIntro && !applicationsHub ? (
+        {!hideIntro && !requirePersistentAccount ? (
           <p style={{ margin: "0 0 0.75rem", fontSize: "0.82rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
             Authorize with your Solana wallet to continue building. This temporary session does not create a
             permanent personal account.
@@ -143,11 +146,12 @@ export function NativeAccountSolanaPanel({
           </p>
         ) : null}
         <Btn size="sm" onClick={openSignIn}>
-          {applicationsHub ? ACCOUNT_OPERATOR_NATIVE_SIGN_IN_CTA : "Continue with wallet"}
+          {requirePersistentAccount ? ACCOUNT_OPERATOR_NATIVE_SIGN_IN_CTA : "Continue with wallet"}
         </Btn>
         {error ? <p style={{ color: "#E0524F", fontSize: "0.72rem" }}>{error}</p> : null}
         <SolanaAccountSignInDialog
           open={signInOpen}
+          persistentAccount={requirePersistentAccount}
           onClose={() => setSignInOpen(false)}
           onSuccess={() => {
             void refresh();
