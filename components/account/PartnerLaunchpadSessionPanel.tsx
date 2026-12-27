@@ -31,6 +31,7 @@ export function PartnerLaunchpadSessionPanel({
   signedIn,
   partnerId,
   environment,
+  membershipRole,
   applicationId,
   onSessionChange,
   showInstitutionalShortcuts = true,
@@ -42,6 +43,7 @@ export function PartnerLaunchpadSessionPanel({
   signedIn: boolean;
   partnerId?: string | null;
   environment?: "sandbox" | "production" | null;
+  membershipRole?: "owner" | "admin" | "operator" | null;
   applicationId?: string | null;
   onSessionChange: (authenticated: boolean) => void;
   showInstitutionalShortcuts?: boolean;
@@ -169,6 +171,7 @@ export function PartnerLaunchpadSessionPanel({
           <span style={{ fontFamily: MONO, fontSize: "0.68rem", color: "var(--text-primary)" }}>
             Operator session active
             {partnerId ? ` · ${partnerId}` : ""}
+            {membershipRole ? ` · Role: ${membershipRole}` : ""}
             {environment ? ` · ${environment}` : ""}
           </span>
           <Btn href={launchpadResumeHref(applicationId ?? undefined)} size="sm">

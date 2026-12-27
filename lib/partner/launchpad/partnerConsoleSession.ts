@@ -112,10 +112,12 @@ export async function resolvePartnerConsoleSession(
     if (authKind === "api_key" && !apiKeyId) return null;
     if (authKind === "account" && !accountId) return null;
 
+    let membershipRole: PartnerConsoleSession["membershipRole"];
     if (authKind === "account" && accountId) {
       const { assertPartnerMembership } = await import("@/lib/auth/nativeAccount/store");
       const membership = await assertPartnerMembership(accountId, partnerId);
       if (!membership.ok) return null;
+      membershipRole = membership.role;
     }
 
     return {
@@ -124,12 +126,7 @@ export async function resolvePartnerConsoleSession(
       authKind,
       apiKeyId,
       accountId,
-      membershipRole:
-        payload.membership_role === "admin" || payload.membership_role === "operator"
-          ? payload.membership_role
-          : accountId
-            ? "owner"
-            : undefined,
+      membershipRole,
     };
   } catch {
     return null;

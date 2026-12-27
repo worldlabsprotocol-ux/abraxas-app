@@ -100,6 +100,7 @@ export default function AccountApplicationsPage() {
             signedIn={partnerActive}
             partnerId={overview?.partner_console.partner_id}
             environment={overview?.partner_console.environment}
+            membershipRole={overview?.partner_console.membership_role}
             onSessionChange={onSessionChange}
             singlePageSignInFlow
             linkedMemberships={overview?.native_account?.partner_memberships ?? []}
