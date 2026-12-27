@@ -44,7 +44,7 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     }
     if (result.code === "receipt_unavailable") {
       return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.receipt_persistence_unavailable, 503,
-        "Sandbox receipt persistence is temporarily unavailable");
+        "The sandbox could not save a receipt. Retry, or ask your organization administrator to check the application setup if the problem continues.");
     }
     if (result.code === "signing_unavailable") {
       return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.signing_unavailable, 503,
