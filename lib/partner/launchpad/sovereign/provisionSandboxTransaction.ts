@@ -4,7 +4,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import type { ProvisionSandboxInput } from "@/lib/partner/launchpad/provisionSandbox";
 import type { ProvisionSandboxResult } from "@/lib/partner/launchpad/types";
-import { withAbraxasPgTransaction } from "@/lib/persistence/pgPool";
+import { withLaunchpadWriterPgTransaction } from "@/lib/partner/launchpad/launchpadWriterPg";
 import { SITE_URL } from "@/lib/siteUrl";
 
 type ProvisionRow = {
@@ -179,7 +179,7 @@ export async function provisionSovereignLaunchpadSandbox(input: {
   | { ok: false; code: "provision_failed" | "conflict" }
 > {
   try {
-    const row = await withAbraxasPgTransaction((client) =>
+    const row = await withLaunchpadWriterPgTransaction((client) =>
       provisionInTransaction(client, {
         ...input.provisionInput,
         partnerId: input.partnerId,

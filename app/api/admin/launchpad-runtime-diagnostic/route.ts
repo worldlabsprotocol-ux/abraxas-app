@@ -4,6 +4,7 @@ import { resolveStrictProductionAdminAccess } from "@/lib/adminAuth";
 import { assertNativeAuthEnabled } from "@/lib/auth/nativeAccount/apiGate";
 import { nativeAccountMemoryStoreEnabled } from "@/lib/auth/nativeAccount/featureFlag";
 import { getSovereignStagingPgPool } from "@/lib/persistence/boundary/sovereignStagingPg.runtime";
+import { getLaunchpadWriterPgPool } from "@/lib/partner/launchpad/launchpadWriterPg";
 import { getAbraxasPgPool } from "@/lib/persistence/pgPool";
 import { isNativeAccountDirectPostgresEnabled } from "@/lib/persistence/nativeAccountPg";
 import { requirePersistenceAdmin } from "@/lib/persistence/admin";
@@ -142,7 +143,9 @@ export async function GET(req: NextRequest) {
   }
   const [readiness, writer, nativeStorage] = await Promise.all([
     inspectPool(getSovereignStagingPgPool),
-    inspectPool(getAbraxasPgPool),
+    // Launchpad harness writes use the institutional transactional pool when bound —
+    // not the global Abraxas direct pool alone.
+    inspectPool(getLaunchpadWriterPgPool),
     inspectNativeStorage(),
   ]);
   return respond({ readiness, writer, native_storage: nativeStorage });

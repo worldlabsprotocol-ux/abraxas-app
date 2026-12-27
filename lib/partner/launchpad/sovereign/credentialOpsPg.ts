@@ -1,7 +1,7 @@
 // FILE: lib/partner/launchpad/sovereign/credentialOpsPg.ts
 import "server-only";
 
-import { withAbraxasPgTransaction } from "@/lib/persistence/pgPool";
+import { withLaunchpadWriterPgTransaction } from "@/lib/partner/launchpad/launchpadWriterPg";
 import { generatePartnerKey } from "@/lib/partner/partnerAuth";
 import type { CredentialOpResult } from "@/lib/partner/launchpad/credentialOps";
 import { pgGetLaunchpadApplicationForPartner } from "@/lib/partner/launchpad/sovereign/launchpadPgStore";
@@ -17,7 +17,7 @@ export async function pgRotateLaunchpadCredential(
   const { raw, prefix, hash } = generatePartnerKey("test");
 
   try {
-    const newKeyId = await withAbraxasPgTransaction(async (client) => {
+    const newKeyId = await withLaunchpadWriterPgTransaction(async (client) => {
       const insert = await client.query<{ id: string }>(
         `insert into public.partner_api_keys (partner_id, display_name, key_prefix, key_hash, scopes)
          values ($1, $2, $3, $4, $5::text[])
@@ -74,7 +74,7 @@ export async function pgRevokeLaunchpadCredential(
   if (!app?.api_key_id) return { ok: false, code: "not_found" };
 
   try {
-    await withAbraxasPgTransaction(async (client) => {
+    await withLaunchpadWriterPgTransaction(async (client) => {
       const revoked = await client.query(
         `update public.partner_api_keys set revoked_at = now()
          where id = $1::uuid and partner_id = $2 and revoked_at is null`,

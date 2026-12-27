@@ -1,7 +1,7 @@
 // FILE: lib/partner/launchpad/sovereign/verificationExecution.ts
 import "server-only";
 
-import { withAbraxasPgTransaction } from "@/lib/persistence/pgPool";
+import { withLaunchpadWriterPgTransaction } from "@/lib/partner/launchpad/launchpadWriterPg";
 import type { PartnerHarnessCaseResult } from "@/lib/partner/launchpad/partnerTestHarness";
 import type { LaunchpadApplicationRow } from "@/lib/partner/launchpad/types";
 import { pgInsertLaunchpadActivity } from "@/lib/partner/launchpad/sovereign/launchpadPgStore";
@@ -15,7 +15,7 @@ export async function recordSovereignVerificationRun(input: {
 }): Promise<{ verificationRequestId: string; receiptId: string | null }> {
   const persistence = input.harness.persistence;
 
-  const verificationRequestId = await withAbraxasPgTransaction(async (client) => {
+  const verificationRequestId = await withLaunchpadWriterPgTransaction(async (client) => {
     const req = await client.query<{ id: string }>(
       `insert into public.partner_launchpad_verification_requests
         (application_id, partner_id, policy_id, policy_version, scenario_id, idempotency_key, status)

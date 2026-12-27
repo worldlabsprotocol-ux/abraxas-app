@@ -136,8 +136,8 @@ export async function provisionLaunchpadSandbox(
 
   if (launchpadUsesDirectPostgres()) {
     try {
-      const { queryAbraxasPg } = await import("@/lib/persistence/pgPool");
-      const { rows } = await queryAbraxasPg<{ result: ProvisionRow }>(
+      const { queryLaunchpadWriterPg } = await import("@/lib/partner/launchpad/launchpadWriterPg");
+      const { rows } = await queryLaunchpadWriterPg<{ result: ProvisionRow }>(
         `select partner_launchpad_provision_sandbox_atomic(
           $1::text, $2::text, $3::text, $4::text, $5::text, $6::text, $7::jsonb,
           $8::text, $9::text, $10::text, $11::text

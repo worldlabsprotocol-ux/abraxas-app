@@ -4,8 +4,8 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 const queryMock = vi.hoisted(() => vi.fn());
 
-vi.mock("@/lib/persistence/pgPool", () => ({
-  queryAbraxasPg: (...args: unknown[]) => queryMock(...args),
+vi.mock("@/lib/partner/launchpad/launchpadWriterPg", () => ({
+  queryLaunchpadWriterPg: (...args: unknown[]) => queryMock(...args),
 }));
 
 import { pgResolvePartnerApiKeyForAuditorCredential } from "./launchpadPgStore";
