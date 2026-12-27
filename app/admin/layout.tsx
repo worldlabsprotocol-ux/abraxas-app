@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { adminCallbackMessage } from "@/lib/admin/adminOAuthCallbackFailure";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { useSuiAuthOptional } from "@/components/sui/SuiAuthProvider";
 import { shouldUseProductionBrowserSessionAdminUi, resolveRuntimeBrowserOrigin } from "@/lib/admin/productionAdminSessionUi";
@@ -53,8 +54,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (url.searchParams.get("admin_sign_in") === "retry") {
-      setActionError("Google sign-in did not complete. Try again.");
+    if (url.searchParams.has("admin_sign_in")) {
+      const message = adminCallbackMessage(url.searchParams.get("admin_sign_in"));
+      if (message) setActionError(message);
       url.searchParams.delete("admin_sign_in");
       window.history.replaceState(window.history.state, "", url.pathname + url.search);
     }

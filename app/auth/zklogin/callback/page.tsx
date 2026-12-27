@@ -16,6 +16,7 @@ import {
 } from "@/lib/partner/partnerVerifyOAuthCallback";
 import { ADMIN_SIGN_IN_ATTEMPT_KEY, normalizeAdminContinuePath } from "@/lib/auth/holderContinuePath";
 import { parseIdTokenFromCallbackHash } from "@/lib/sui/zklogin/session";
+import { adminProviderFailure, type AdminCallbackFailure } from "@/lib/admin/adminOAuthCallbackFailure";
 import { AuthStatusPanel } from "@/components/auth/AuthStatusPanel";
 
 export default function ZkLoginCallbackPage() {
@@ -34,17 +35,23 @@ export default function ZkLoginCallbackPage() {
         adminRetryPath = normalizeAdminContinuePath(sessionStorage.getItem(ADMIN_SIGN_IN_ATTEMPT_KEY));
         sessionStorage.removeItem(ADMIN_SIGN_IN_ATTEMPT_KEY);
       } catch { /* Tab storage is only used for retry navigation. */ }
+      let failure: AdminCallbackFailure = "retry";
       try {
-        if (adminRetryPath && !parseIdTokenFromCallbackHash(window.location.hash)) {
-          throw new Error("Admin sign-in did not return an identity token");
+        const { hash, search } = window.location;
+        if (adminRetryPath) {
+          const providerFailure = adminProviderFailure(hash, search, Boolean(parseIdTokenFromCallbackHash(hash)));
+          if (providerFailure) {
+            failure = providerFailure;
+            throw new Error("Admin OAuth response was incomplete");
+          }
         }
-        const { redirectPath } = await completePartnerVerifyOAuthCallback(window.location.hash);
+        const { redirectPath } = await completePartnerVerifyOAuthCallback(hash, (stage) => { failure = stage; });
         router.replace(redirectPath);
       } catch (err) {
         clearLoginInFlight();
         if (adminRetryPath) {
           const separator = adminRetryPath.includes("?") ? "&" : "?";
-          router.replace(adminRetryPath + separator + "admin_sign_in=retry");
+          router.replace(adminRetryPath + separator + "admin_sign_in=" + failure);
           return;
         }
         if (err instanceof ZkLoginSignInRecoveryError) {
