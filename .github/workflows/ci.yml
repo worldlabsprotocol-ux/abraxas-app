@@ -624,6 +624,8 @@ jobs:
           ABRAXAS_EPHEMERAL_INTEGRATION_TEST: "1"
           ABRAXAS_ACCOUNT_SESSION_SECRET: ci-ephemeral-wallet-session-secret-32
           NEXT_PUBLIC_SOLANA_NETWORK: devnet
+      - name: Launchpad runtime diagnostic authorization and output safety
+        run: npx vitest run app/api/admin/launchpad-runtime-diagnostic/route.test.ts
       - name: Admin Google entrance and OAuth return
         run: npx vitest run lib/admin/adminOAuthCallbackFailure.test.ts components/admin/AdminEntrance.test.tsx app/api/admin/access/route.test.ts lib/auth/holderContinuePath.test.ts lib/partner/partnerVerifyOAuthCallback.test.ts lib/sui/zklogin/oauthLoginState.test.ts
       - name: Passport Solana wallet lifecycle
