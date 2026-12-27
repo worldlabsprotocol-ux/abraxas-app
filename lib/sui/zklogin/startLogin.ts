@@ -19,7 +19,7 @@ import { ZKLOGIN_SIGN_IN_COPY } from "./signInCopy";
 export async function startGoogleZkLogin(
   options?: { mode?: ZkLoginLoginMode; continuePath?: string | null },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const { normalizeHolderContinuePath, holderContinuePathFromWindowLocation } = await import(
+  const { normalizeAdminContinuePath, normalizeHolderContinuePath, holderContinuePathFromWindowLocation } = await import(
     "@/lib/auth/holderContinuePath"
   );
   const continuePath =
@@ -103,7 +103,9 @@ export async function startGoogleZkLogin(
     }
 
     logAuthEvent("oauth_redirect");
-    window.location.assign(url);
+    const destination = new URL(url);
+    if (normalizeAdminContinuePath(continuePath)) destination.searchParams.set("prompt", "select_account");
+    window.location.assign(destination.toString());
     return { ok: true };
   } catch (e) {
     clearLoginInFlight();

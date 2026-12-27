@@ -75,6 +75,26 @@ describe("completePartnerVerifyOAuthCallback", () => {
     expect(mockClearLogin).toHaveBeenCalled();
   });
 
+  it("returns to signed Admin destination without activating a partner continuation", async () => {
+    mockResolveVerified.mockResolvedValue({ mode: "canonical", continue_path: "/admin/partners?tab=account-recovery" });
+    global.fetch = vi.fn() as typeof fetch;
+    const result = await completePartnerVerifyOAuthCallback("#id_token=test");
+    expect(mockEnsureReady).toHaveBeenCalledWith("0xabc");
+    expect(result.redirectPath).toBe("/admin/partners?tab=account-recovery");
+    expect(mockClearResume).not.toHaveBeenCalled();
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it.each(["oauth_state", "identity", "browser_session"] as const)("preserves the failed %s boundary", async (stage) => {
+    const observe = vi.fn();
+    if (stage === "oauth_state") mockResolveVerified.mockRejectedValueOnce(new Error("state"));
+    if (stage === "identity") mockComplete.mockRejectedValueOnce(new Error("identity"));
+    if (stage === "browser_session") mockEnsureReady.mockResolvedValueOnce({ ok: false });
+
+    await expect(completePartnerVerifyOAuthCallback("#id_token=test", observe)).rejects.toThrow();
+    expect(observe).toHaveBeenLastCalledWith(stage);
+  });
+
   it("does not activate when browser session is not ready", async () => {
     mockEnsureReady.mockResolvedValue({ ok: false, error: "failed" });
     global.fetch = vi.fn() as typeof fetch;
