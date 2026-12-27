@@ -1,6 +1,7 @@
 // FILE: lib/partner/partnerVerifyOAuthCallback.ts
 // OAuth callback completion — activate server continuation after browser session.
 
+import type { OAuthCallbackStage } from "@/lib/admin/adminOAuthCallbackFailure";
 import { ensureBrowserSessionReady } from "@/lib/auth/ensureBrowserSession";
 import { normalizeAdminContinuePath, normalizeHolderContinuePath } from "@/lib/auth/holderContinuePath";
 import { completeGoogleZkLogin, resolveVerifiedLoginMode } from "@/lib/sui/zklogin/completeLogin";
@@ -25,6 +26,7 @@ export class PartnerVerifyOAuthCallbackError extends Error {
 
 export async function completePartnerVerifyOAuthCallback(
   callbackHash: string,
+  onStage?: (stage: OAuthCallbackStage) => void,
 ): Promise<{ redirectPath: string; correlationId: string }> {
   const correlationId = createPartnerVerifyCorrelationId();
   logPartnerVerifyAuthEvent("oauth_callback_received", { correlationId });
@@ -35,8 +37,10 @@ export async function completePartnerVerifyOAuthCallback(
   let holderContinuePath: string | null = null;
 
   if (idToken) {
+    onStage?.("oauth_state");
     const verified = await resolveVerifiedLoginMode(callbackHash);
     holderContinuePath = normalizeHolderContinuePath(verified.continue_path);
+    onStage?.("identity");
     session = await completeGoogleZkLogin(idToken, {
       callbackHash,
       verifiedMode: verified.mode,
@@ -54,6 +58,7 @@ export async function completePartnerVerifyOAuthCallback(
     clearLoginInFlight();
   }
 
+  onStage?.("browser_session");
   const browserReady = await ensureBrowserSessionReady(session.suiAddress);
   if (!browserReady.ok) {
     clearLoginInFlight();
