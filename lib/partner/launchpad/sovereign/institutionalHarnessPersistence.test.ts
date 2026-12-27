@@ -25,6 +25,8 @@ const app = {
   policy_id: "fixture-policy",
   policy_version: 2,
   environment: "sandbox",
+  status: "active",
+  updated_at: "2026-12-04T12:00:00.000Z",
 } as LaunchpadApplicationRow;
 const input = {
   app, partnerId: app.partner_id, scenarioId: "approved", idempotencyKey: "fixture-attempt",
@@ -53,7 +55,9 @@ describe("Launchpad institutional harness binding", () => {
     expect(await recordSovereignVerificationRun(input)).toEqual({
       verificationRequestId: "request-id", receiptId: "fixture-receipt",
     });
-    expect(query.mock.calls[0][1]).toEqual([app.id, app.partner_id, app.policy_id, 2, "sandbox"]);
+    expect(query.mock.calls[0][1]).toEqual([app.id, app.partner_id, app.policy_id, 2, "sandbox", "active", app.updated_at]);
+    expect(query.mock.calls[0][0]).toContain("status = $6");
+    expect(query.mock.calls[0][0]).toContain("authority_source_revision = $7::timestamptz");
     expect(query.mock.calls[1][0]).toContain("on conflict (idempotency_key)");
     expect(query.mock.calls[2][0]).toContain("partner_launchpad_harness_receipts");
     expect(query.mock.calls[3][0]).toContain("partner_launchpad_usage_events");
@@ -79,6 +83,17 @@ describe("Launchpad institutional harness binding", () => {
     expect(mocks.activity).not.toHaveBeenCalled();
     expect(mocks.legacyTransaction).not.toHaveBeenCalled();
   });
+
+  it.each([{ status: "suspended" }, { updated_at: "invalid" }])(
+    "rejects invalid source authority %j before opening a transaction",
+    async (override) => {
+      institutional();
+      await expect(recordSovereignVerificationRun({ ...input, app: { ...app, ...override } }))
+        .rejects.toThrow("harness_persistence_unavailable");
+      expect(mocks.institutionalTransaction).not.toHaveBeenCalled();
+      expect(mocks.activity).not.toHaveBeenCalled();
+    },
+  );
 
   it("preserves configured Passport persistence and fails closed when the institutional read fails", async () => {
     institutional();
