@@ -36,4 +36,16 @@ describe("launchpadPersistence", () => {
       }),
     ).toBe(!0);
   });
+
+  it("does not flip global Abraxas direct PG enablement for institutional Launchpad binding", async () => {
+    const { isAbraxasDirectPostgresEnabled } = await import("@/lib/persistence/pgPool");
+    expect(
+      isAbraxasDirectPostgresEnabled({
+        ABRAXAS_PERSISTENCE_BACKEND: "supabase_postgrest",
+        ABRAXAS_SOVEREIGN_ENV_CLASS: "institutional",
+        ABRAXAS_SOVEREIGN_DATABASE_ID: "abraxas_production",
+        ABRAXAS_DATABASE_URL: "postgresql://postgres:pw@db.example.supabase.co:5432/postgres",
+      }),
+    ).toBe(false);
+  });
 });

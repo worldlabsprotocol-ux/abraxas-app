@@ -1,7 +1,7 @@
 // FILE: lib/partner/launchpad/sovereign/launchpadPgStore.ts
 import "server-only";
 
-import { queryAbraxasPg } from "@/lib/persistence/pgPool";
+import { queryLaunchpadWriterPg } from "@/lib/partner/launchpad/launchpadWriterPg";
 import type { LaunchpadApplicationRow } from "@/lib/partner/launchpad/types";
 
 function mapApplicationRow(row: Record<string, unknown>): LaunchpadApplicationRow {
@@ -29,7 +29,7 @@ function mapApplicationRow(row: Record<string, unknown>): LaunchpadApplicationRo
 export async function pgGetLaunchpadApplicationById(
   applicationId: string,
 ): Promise<LaunchpadApplicationRow | null> {
-  const { rows } = await queryAbraxasPg(
+  const { rows } = await queryLaunchpadWriterPg(
     `select * from public.partner_launchpad_applications where id = $1::uuid limit 1`,
     [applicationId],
   );
@@ -39,7 +39,7 @@ export async function pgGetLaunchpadApplicationById(
 export async function pgGetLaunchpadApplicationBySlug(
   publicSlug: string,
 ): Promise<LaunchpadApplicationRow | null> {
-  const { rows } = await queryAbraxasPg(
+  const { rows } = await queryLaunchpadWriterPg(
     `select * from public.partner_launchpad_applications where public_slug = $1 limit 1`,
     [publicSlug],
   );
@@ -50,7 +50,7 @@ export async function pgGetLaunchpadApplicationForPartner(
   applicationId: string,
   partnerId: string,
 ): Promise<LaunchpadApplicationRow | null> {
-  const { rows } = await queryAbraxasPg(
+  const { rows } = await queryLaunchpadWriterPg(
     `select * from public.partner_launchpad_applications
       where id = $1::uuid and partner_id = $2 limit 1`,
     [applicationId, partnerId],
@@ -61,7 +61,7 @@ export async function pgGetLaunchpadApplicationForPartner(
 export async function pgListLaunchpadApplicationsForPartner(
   partnerId: string,
 ): Promise<LaunchpadApplicationRow[]> {
-  const { rows } = await queryAbraxasPg(
+  const { rows } = await queryLaunchpadWriterPg(
     `select * from public.partner_launchpad_applications
       where partner_id = $1
       order by created_at desc`,
@@ -74,7 +74,7 @@ export async function pgGetPartnerCompany(partnerId: string): Promise<{
   company: string;
   allowed_environments: string[];
 } | null> {
-  const { rows } = await queryAbraxasPg<{ company: string; allowed_environments: string[] }>(
+  const { rows } = await queryLaunchpadWriterPg<{ company: string; allowed_environments: string[] }>(
     `select company, allowed_environments from public.partners where partner_id = $1`,
     [partnerId],
   );
@@ -86,7 +86,7 @@ export async function pgGetApiKeyPrefixes(
 ): Promise<Map<string, string>> {
   const map = new Map<string, string>();
   if (keyIds.length === 0) return map;
-  const { rows } = await queryAbraxasPg<{ id: string; key_prefix: string; revoked_at: string | null }>(
+  const { rows } = await queryLaunchpadWriterPg<{ id: string; key_prefix: string; revoked_at: string | null }>(
     `select id, key_prefix, revoked_at from public.partner_api_keys where id = any($1::uuid[])`,
     [keyIds],
   );
@@ -103,7 +103,7 @@ export async function pgInsertLaunchpadActivity(input: {
   publicCode?: string;
   metadata?: Record<string, unknown>;
 }): Promise<void> {
-  await queryAbraxasPg(
+  await queryLaunchpadWriterPg(
     `insert into public.partner_launchpad_activity
       (application_id, partner_id, event_type, public_code, metadata)
      values ($1::uuid, $2, $3, $4, $5::jsonb)`,
@@ -130,7 +130,7 @@ export async function pgListLaunchpadActivity(
     created_at: string;
   }>
 > {
-  const { rows } = await queryAbraxasPg<{
+  const { rows } = await queryLaunchpadWriterPg<{
     id: string;
     event_type: string;
     public_code: string | null;
@@ -152,13 +152,13 @@ export async function pgUpdateApplicationReturnUrls(
   partnerId: string,
   allowedReturnUrls: string[],
 ): Promise<void> {
-  await queryAbraxasPg(
+  await queryLaunchpadWriterPg(
     `update public.partner_launchpad_applications
         set allowed_return_urls = $3, updated_at = now()
       where id = $1::uuid and partner_id = $2`,
     [applicationId, partnerId, allowedReturnUrls],
   );
-  await queryAbraxasPg(
+  await queryLaunchpadWriterPg(
     `update public.partners set allowed_return_urls = $2, updated_at = now() where partner_id = $1`,
     [partnerId, allowedReturnUrls],
   );
@@ -174,7 +174,7 @@ export async function pgUpdateApplicationDetails(
   if (!displayName && !applicationName) {
     return pgGetLaunchpadApplicationForPartner(applicationId, partnerId);
   }
-  const { rows } = await queryAbraxasPg(
+  const { rows } = await queryLaunchpadWriterPg(
     `update public.partner_launchpad_applications
         set display_name = coalesce($3, display_name),
             application_name = coalesce($4, application_name),
@@ -202,7 +202,7 @@ export async function pgGetSignedReceiptForApplication(input: {
   request_status: string | null;
   idempotency_key: string | null;
 } | null> {
-  const { rows } = await queryAbraxasPg<{
+  const { rows } = await queryLaunchpadWriterPg<{
     receipt_id: string;
     policy_id: string;
     policy_version: number;
@@ -234,7 +234,7 @@ export async function pgLookupPartnerApiKeyByHash(keyHash: string): Promise<{
   revoked_at: string | null;
   launchpad_application_id: string | null;
 } | null> {
-  const { rows } = await queryAbraxasPg<{
+  const { rows } = await queryLaunchpadWriterPg<{
     id: string;
     partner_id: string;
     display_name: string;
@@ -251,14 +251,14 @@ export async function pgLookupPartnerApiKeyByHash(keyHash: string): Promise<{
 }
 
 export async function pgTouchPartnerApiKeyLastUsed(keyId: string): Promise<void> {
-  await queryAbraxasPg(
+  await queryLaunchpadWriterPg(
     `update public.partner_api_keys set last_used_at = now() where id = $1::uuid`,
     [keyId],
   );
 }
 
 export async function pgGetApiKeyRevoked(keyId: string): Promise<boolean> {
-  const { rows } = await queryAbraxasPg<{ revoked_at: string | null }>(
+  const { rows } = await queryLaunchpadWriterPg<{ revoked_at: string | null }>(
     `select revoked_at from public.partner_api_keys where id = $1::uuid limit 1`,
     [keyId],
   );
@@ -281,7 +281,7 @@ export async function pgResolvePartnerApiKeyForAuditorCredential(input: {
   expectedPartnerId: string;
 }): Promise<{ ok: true; disposition: "active" } | { ok: false; disposition: Exclude<PartnerApiKeyAuditorCredentialDisposition, "active"> }> {
   try {
-    const { rows } = await queryAbraxasPg<{
+    const { rows } = await queryLaunchpadWriterPg<{
       partner_id: string;
       revoked_at: string | null;
     }>(
@@ -310,7 +310,7 @@ export async function pgInsertSandboxAuditEvent(input: {
   eventType: string;
   metadata?: Record<string, unknown>;
 }): Promise<void> {
-  await queryAbraxasPg(
+  await queryLaunchpadWriterPg(
     `insert into public.abraxas_sandbox_audit_events (account_id, partner_id, event_type, metadata)
      values ($1, $2, $3, $4::jsonb)`,
     [input.accountId, input.partnerId, input.eventType, JSON.stringify(input.metadata ?? {})],

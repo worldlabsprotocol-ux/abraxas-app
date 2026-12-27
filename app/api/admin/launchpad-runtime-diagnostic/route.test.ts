@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/adminAuth", () => ({ resolveStrictProductionAdminAccess: mocks.admin }));
 vi.mock("@/lib/persistence/boundary/sovereignStagingPg.runtime", () => ({ getSovereignStagingPgPool: mocks.readiness }));
+vi.mock("@/lib/partner/launchpad/launchpadWriterPg", () => ({ getLaunchpadWriterPgPool: mocks.writer }));
 vi.mock("@/lib/persistence/pgPool", () => ({ getAbraxasPgPool: mocks.writer }));
 vi.mock("@/lib/auth/nativeAccount/apiGate", () => ({ assertNativeAuthEnabled: mocks.authGate }));
 vi.mock("@/lib/auth/nativeAccount/featureFlag", () => ({ nativeAccountMemoryStoreEnabled: mocks.memory }));
