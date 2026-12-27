@@ -1,6 +1,10 @@
 // FILE: lib/partner/launchpad/sovereign/verificationExecution.ts
 import "server-only";
 
+import type { PoolClient } from "pg";
+import { withSovereignStagingPgTransaction } from "@/lib/persistence/boundary/sovereignStagingPg.runtime";
+import { launchpadUsesInstitutionalHarnessPostgres } from "@/lib/partner/launchpad/launchpadPersistence";
+import { recordLaunchpadActivityEvent } from "@/lib/partner/launchpad/launchpadActivityRecording";
 import { withAbraxasPgTransaction } from "@/lib/persistence/pgPool";
 import type { PartnerHarnessCaseResult } from "@/lib/partner/launchpad/partnerTestHarness";
 import type { LaunchpadApplicationRow } from "@/lib/partner/launchpad/types";
@@ -15,7 +19,17 @@ export async function recordSovereignVerificationRun(input: {
 }): Promise<{ verificationRequestId: string; receiptId: string | null }> {
   const persistence = input.harness.persistence;
 
-  const verificationRequestId = await withAbraxasPgTransaction(async (client) => {
+  const institutional = launchpadUsesInstitutionalHarnessPostgres();
+  const write = async (client: PoolClient) => {
+    if (institutional) {
+      const application = await client.query(
+        `select 1 from public.partner_launchpad_applications
+          where id = $1::uuid and partner_id = $2 and policy_id = $3
+            and policy_version = $4 and environment = $5`,
+        [input.app.id, input.partnerId, input.app.policy_id, input.app.policy_version, input.app.environment],
+      );
+      if (!application.rowCount) throw new Error("harness_application_binding_unavailable");
+    }
     const req = await client.query<{ id: string }>(
       `insert into public.partner_launchpad_verification_requests
         (application_id, partner_id, policy_id, policy_version, scenario_id, idempotency_key, status)
@@ -66,9 +80,19 @@ export async function recordSovereignVerificationRun(input: {
     );
 
     return requestId;
-  });
+  };
 
-  await pgInsertLaunchpadActivity({
+  let verificationRequestId: string;
+  if (institutional) {
+    const result = await withSovereignStagingPgTransaction(write);
+    if (!result.ok) throw new Error("harness_persistence_unavailable");
+    verificationRequestId = result.value;
+  } else {
+    verificationRequestId = await withAbraxasPgTransaction(write);
+  }
+
+  const recordActivity = institutional ? recordLaunchpadActivityEvent : pgInsertLaunchpadActivity;
+  await recordActivity({
     applicationId: input.app.id,
     partnerId: input.partnerId,
     eventType: input.harness.passed ? "receipt_verified" : "verification_failed",
