@@ -2,6 +2,7 @@
 import "server-only";
 
 import type { PoolClient } from "pg";
+import { institutionalAuthorityFromLaunchpad } from "@/lib/partner/trustExecution/institutionalAuthorityBinding";
 import { withSovereignStagingPgTransaction } from "@/lib/persistence/boundary/sovereignStagingPg.runtime";
 import { launchpadUsesInstitutionalHarnessPostgres } from "@/lib/partner/launchpad/launchpadPersistence";
 import { recordLaunchpadActivityEvent } from "@/lib/partner/launchpad/launchpadActivityRecording";
@@ -20,13 +21,19 @@ export async function recordSovereignVerificationRun(input: {
   const persistence = input.harness.persistence;
 
   const institutional = launchpadUsesInstitutionalHarnessPostgres();
+  const authority = institutional ? institutionalAuthorityFromLaunchpad(input.app) : null;
+  if (institutional && (!authority || authority.status !== "active" || authority.partnerId !== input.partnerId)) {
+    throw new Error("harness_persistence_unavailable");
+  }
   const write = async (client: PoolClient) => {
-    if (institutional) {
+    if (authority) {
       const application = await client.query(
         `select 1 from public.partner_launchpad_applications
           where id = $1::uuid and partner_id = $2 and policy_id = $3
-            and policy_version = $4 and environment = $5`,
-        [input.app.id, input.partnerId, input.app.policy_id, input.app.policy_version, input.app.environment],
+            and policy_version = $4 and environment = $5 and status = $6
+            and authority_source_revision = $7::timestamptz`,
+        [authority.applicationId, authority.partnerId, authority.policyId, authority.policyVersion,
+          authority.environment, authority.status, authority.sourceRevision],
       );
       if (!application.rowCount) throw new Error("harness_application_binding_unavailable");
     }

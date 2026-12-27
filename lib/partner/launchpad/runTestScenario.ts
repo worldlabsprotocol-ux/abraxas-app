@@ -73,13 +73,17 @@ export async function runLaunchpadTestScenario(input: {
   const { recordSovereignVerificationRun } = await import(
     "@/lib/partner/launchpad/sovereign/verificationExecution"
   );
-  await recordSovereignVerificationRun({
-    app,
-    partnerId: input.partnerId,
-    scenarioId: scenario.id,
-    harness: result,
-    idempotencyKey: `harness:${app.id}:${scenario.id}:${result.callback_params.receipt_id}`,
-  });
+  try {
+    await recordSovereignVerificationRun({
+      app,
+      partnerId: input.partnerId,
+      scenarioId: scenario.id,
+      harness: result,
+      idempotencyKey: `harness:${app.id}:${scenario.id}:${result.callback_params.receipt_id}`,
+    });
+  } catch {
+    return { ok: false, code: "receipt_unavailable" };
+  }
 
   return {
     ok: true,
