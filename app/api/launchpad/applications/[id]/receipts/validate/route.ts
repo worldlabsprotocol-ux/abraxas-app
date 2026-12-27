@@ -9,7 +9,7 @@ import {
 } from "@/lib/partner/launchpad/apiHelpers";
 import { getLaunchpadApplicationForPartner } from "@/lib/partner/launchpad/resolveLaunchpadApplication.server";
 import { LAUNCHPAD_PUBLIC_ERRORS } from "@/lib/partner/launchpad/publicErrors";
-import { launchpadUsesSovereignPostgres } from "@/lib/partner/launchpad/launchpadPersistence";
+import { launchpadUsesInstitutionalHarnessPostgres, launchpadUsesSovereignPostgres } from "@/lib/partner/launchpad/launchpadPersistence";
 import { evaluatePublicReceiptTrust } from "@/lib/decisionReceipts/trustEvaluation";
 import { validatePartnerFlowPublicReceipt } from "@/lib/partner/verifyPartnerFlowReceipt";
 import type { PartnerFlowPublicReceipt } from "@/lib/partner/verifyPartnerFlowReceipt";
@@ -27,7 +27,7 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
   if (!receiptId) {
     return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.invalid_input, 400, "receipt_id required");
   }
-  if (!launchpadUsesSovereignPostgres()) {
+  if (!launchpadUsesSovereignPostgres() && !launchpadUsesInstitutionalHarnessPostgres()) {
     return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.not_configured, 503,
       "Sovereign receipt storage is unavailable");
   }
@@ -40,9 +40,14 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
   const { pgGetSignedReceiptForApplication } = await import(
     "@/lib/partner/launchpad/sovereign/launchpadPgStore"
   );
-  const stored = await pgGetSignedReceiptForApplication({
-    applicationId: params.id, partnerId: auth.session.partnerId, receiptId,
-  });
+  let stored: Awaited<ReturnType<typeof pgGetSignedReceiptForApplication>>;
+  try {
+    stored = await pgGetSignedReceiptForApplication({
+      applicationId: params.id, partnerId: auth.session.partnerId, receiptId,
+    });
+  } catch {
+    return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.not_configured, 503, "Sovereign receipt storage is unavailable");
+  }
   if (!stored) {
     return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.invalid_input, 404, "Receipt not found for application");
   }
