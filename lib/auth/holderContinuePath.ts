@@ -15,6 +15,13 @@ const PREFIX_PATHS = [
   "/passport/",
 ];
 
+export const ADMIN_SIGN_IN_ATTEMPT_KEY = "abraxas_admin_sign_in_return";
+
+export function normalizeAdminContinuePath(path: string | null | undefined): string | null {
+  if (!path || path.trim() !== path || !/^\/admin(?:\/[a-z0-9_-]+)*\/?(?:\?tab=[a-z0-9_-]+)?$/i.test(path)) return null;
+  return path;
+}
+
 const PASSPORT_VERIFY_REQUEST_ONLY = /^\/passport\?verify_request=[^&#]+$/;
 
 export function normalizeHolderContinuePath(input: string | null | undefined): string | null {
@@ -25,6 +32,8 @@ export function normalizeHolderContinuePath(input: string | null | undefined): s
   if (trimmed.includes("..") || trimmed.includes("#")) return null;
   if (!trimmed.startsWith("/")) return null;
 
+  const adminPath = normalizeAdminContinuePath(trimmed);
+  if (adminPath) return adminPath;
   if (isRestorablePartnerContinuePath(trimmed)) return trimmed;
 
   const pathOnly = trimmed.split("?")[0] ?? trimmed;

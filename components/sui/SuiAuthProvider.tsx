@@ -50,7 +50,7 @@ interface SuiAuthContextValue {
   signInWithGoogle: (options?: { continuePath?: string }) => Promise<boolean>;
   signInWithExistingAccount: () => Promise<boolean>;
   establishWalletPassportSession: (suiAddress: string) => void;
-  signOut: () => void;
+  signOut: () => Promise<boolean>;
   refreshSession: () => void;
 }
 
@@ -216,12 +216,17 @@ export function SuiAuthProvider({ children }: { children: ReactNode }) {
     window.dispatchEvent(new Event("abraxas:zklogin-session"));
   }, []);
 
-  const signOut = useCallback(() => {
+  const signOut = useCallback(async () => {
     clearUserSession();
     setSession(null);
     setCanSignTransactions(false);
     logAuthEvent("session_cleared");
-    void fetch("/api/auth/browser-session", { method: "DELETE", credentials: "include" }).catch(() => {});
+    try {
+      const response = await fetch("/api/auth/browser-session", { method: "DELETE", credentials: "include" });
+      return response.ok;
+    } catch {
+      return false;
+    }
   }, []);
 
   const value = useMemo<SuiAuthContextValue>(() => ({
