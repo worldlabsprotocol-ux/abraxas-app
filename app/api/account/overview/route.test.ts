@@ -49,10 +49,12 @@ describe("GET /api/account/overview", () => {
       accountId: "abx_ac_test",
       authMethod: "solana_wallet",
     });
+    partnerMock.mockResolvedValueOnce({ partnerId: "partner_a", membershipRole: "operator", environment: "sandbox" });
     membershipsMock.mockResolvedValueOnce([{ partner_id: "partner_a", role: "operator" }]);
     const res = await GET(new NextRequest("http://localhost/api/account/overview"));
     const body = await res.json();
     expect(body.native_account.partner_membership_count).toBe(1);
+    expect(body.partner_console.membership_role).toBe("operator");
     expect(body.native_account.partner_memberships).toEqual([{ partner_id: "partner_a", role: "operator" }]);
   });
 
@@ -70,5 +72,6 @@ describe("GET /api/account/overview", () => {
     const body = await res.json();
     expect(body.holder.subject_id).toMatch(/^0x/);
     expect(body.partner_console.partner_id).toBe("sandbox_partner");
+    expect(body.partner_console.membership_role).toBeNull();
   });
 });

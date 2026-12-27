@@ -33,6 +33,7 @@ export type AccountOverviewPayload = {
     authenticated: boolean;
     partner_id: string | null;
     environment: "sandbox" | "production" | null;
+    membership_role: NonNullable<PartnerConsoleSession["membershipRole"]> | null;
   };
   sessions_are_independent: true;
   notice: string;
@@ -73,6 +74,7 @@ export function buildAccountOverview(input: {
       authenticated: Boolean(input.partnerSession),
       partner_id: input.partnerSession?.partnerId ?? null,
       environment: input.partnerSession?.environment ?? null,
+      membership_role: input.partnerSession?.membershipRole ?? null,
     },
     sessions_are_independent: true,
     notice: ACCOUNT_SESSIONS_INDEPENDENT_NOTICE,
