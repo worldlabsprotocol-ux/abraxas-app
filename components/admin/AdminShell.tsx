@@ -8,9 +8,10 @@ import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 interface AdminShellProps {
   children: ReactNode;
+  workforceOnly?: boolean;
 }
 
-export function AdminShell({ children }: AdminShellProps) {
+export function AdminShell({ children, workforceOnly }: AdminShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
@@ -24,6 +25,7 @@ export function AdminShell({ children }: AdminShellProps) {
     >
       <AdminSidebar
         mobileOpen={mobileOpen}
+        workforceOnly={workforceOnly}
         onClose={() => setMobileOpen(false)}
       />
 

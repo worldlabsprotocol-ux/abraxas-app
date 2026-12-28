@@ -29,6 +29,7 @@ export interface BrowserSession {
   suiAddress?: string;
   authMethod?: BrowserSessionAuthMethod;
   walletCaip10?: string;
+  googleWorkforceId?: string;
 }
 
 function finalizeBrowserSession(
@@ -49,6 +50,7 @@ export type IssueBrowserSessionInput = {
   holderSubjectId?: string;
   legacySuiAddress?: string;
   walletCaip10?: string;
+  googleWorkforceId?: string;
 };
 
 export async function issueBrowserSessionFromInput(input: IssueBrowserSessionInput): Promise<string | null> {
@@ -71,6 +73,7 @@ export async function issueBrowserSessionFromInput(input: IssueBrowserSessionInp
     ...(holderSubjectId ? { hs: holderSubjectId } : {}),
     ...(legacySui ? { sui: normalizeSuiAddress(legacySui) } : {}),
     ...(input.walletCaip10 ? { wcaip: input.walletCaip10 } : {}),
+    ...(input.authMethod === "oauth" && input.googleWorkforceId ? { gw: input.googleWorkforceId } : {}),
     am: input.authMethod,
   })
     .setProtectedHeader({ alg: "HS256" })
@@ -157,7 +160,8 @@ export async function resolveBrowserSession(req: NextRequest): Promise<BrowserSe
       if (!data) return null;
     }
 
-    return finalizeBrowserSession({ suiAddress: normalized, authMethod, walletCaip10 });
+    const googleWorkforceId = authMethod === "oauth" && typeof payload.gw === "string" ? payload.gw : undefined;
+    return finalizeBrowserSession({ suiAddress: normalized, authMethod, walletCaip10, googleWorkforceId });
   } catch {
     return null;
   }

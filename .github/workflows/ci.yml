@@ -142,7 +142,7 @@ jobs:
         run: npm run check:homepage
 
       - name: Sandbox result continuity tests
-        run: npx vitest run components/developers/IntegrationStudioRequestWorkbench.test.tsx components/developers/IntegrationStudioBeginnerFlow.test.tsx lib/partner/integrationStudio/unifiedTrustExecution.test.ts lib/partner/trustExecution/holderUrl.test.ts lib/partner/launchpad/formatHarnessResultForBuilder.test.ts lib/partner/launchpad/verifyStoredHarnessReceipt.test.ts lib/partner/launchpad/runTestScenario.sovereignOnly.test.ts
+        run: npx vitest run components/developers/IntegrationStudioRequestWorkbench.test.tsx components/developers/IntegrationStudioBeginnerFlow.test.tsx lib/partner/integrationStudio/unifiedTrustExecution.test.ts lib/partner/trustExecution/holderUrl.test.ts lib/partner/launchpad/formatHarnessResultForBuilder.test.ts lib/partner/launchpad/verifyStoredHarnessReceipt.test.ts lib/partner/launchpad/sovereign/institutionalHarnessPersistence.test.ts lib/partner/launchpad/runTestScenario.sovereignOnly.test.ts
 
       - name: Sovereign cutover preflight requires explicit target
         run: |
@@ -522,6 +522,10 @@ jobs:
         run: npm ci
       - name: Independent verifier (Build #818, no app backend)
         run: npx vitest run packages/abraxas-independent-verifier/src/independentVerifier.adversarial.test.ts packages/abraxas-independent-verifier/src/signedStatus.adversarial.test.ts lib/persistence/boundary/independentVerifierHarness.test.ts examples/integration-first-relying-party/integration-first.test.ts lib/partner/portableIndependentVerification/partnerFlowPortableVerification.test.ts
+      - name: Launchpad migration 159 slice on disposable PostgreSQL
+        run: npx vitest run lib/partner/launchpad/sovereign/institutionalHarnessSql.integration.test.ts
+        env:
+          ABRAXAS_LAUNCHPAD_SQL_FIXTURE: "1"
       - name: Fresh sandbox trust-execution schema proof
         run: npx vitest run --no-file-parallelism lib/partner/trustExecution/sandboxTrustExecutionSchema.integration.test.ts lib/partner/trustExecution/pendingReceiptRecovery.integration.test.ts lib/persistence/boundary/issuerAuthority/registryContinuity.test.ts lib/institutional/signing/recordedWorkflow.integration.test.ts
         env:

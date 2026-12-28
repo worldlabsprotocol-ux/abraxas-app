@@ -13,6 +13,8 @@ import {
 describe("adminNav protocol sidebar", () => {
   it("lists operator routes including production review and design partners", () => {
     expect(adminNavItemIds()).toEqual([
+      "workforce",
+      "dashboard",
       "identity",
       "partners",
       "partner-flow",
@@ -28,7 +30,7 @@ describe("adminNav protocol sidebar", () => {
       "support",
       "connect",
     ]);
-    expect(getAdminProtocolNavItems()[0]?.href).toBe("/admin/identity");
+    expect(getAdminProtocolNavItems()[0]?.href).toBe("/admin/workforce");
   });
 
   it("does not include legacy verification center in the protocol sidebar", () => {

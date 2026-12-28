@@ -11,7 +11,7 @@ const mockVerify = vi.fn();
 vi.mock("@/lib/auth/browserSession", () => ({
   BROWSER_SESSION_COOKIE: "abraxas_browser_session",
   resolveBrowserSession: (...args: unknown[]) => mockResolve(...args),
-  issueBrowserSessionToken: (...args: unknown[]) => mockIssue(...args),
+  issueBrowserSessionFromInput: (...args: unknown[]) => mockIssue(...args),
   attachBrowserSessionCookie: (...args: unknown[]) => mockAttach(...args),
 }));
 
@@ -118,5 +118,22 @@ describe("POST /api/auth/browser-session mint contract", () => {
     expect(json).toEqual({ ok: true });
     expect(JSON.stringify(json)).not.toMatch(/0x|sui_address/i);
     expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+  it("adds the workforce identity only to Google cookies bound to a registered identity", async () => {
+    const request = () => new NextRequest("http://localhost/api/auth/browser-session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id_token: "token",
+        sui_address: "0x0000000000000000000000000000000000000000000000000000000000000001",
+      }),
+    });
+    expect((await POST(request())).status).toBe(200);
+    expect(mockIssue).toHaveBeenLastCalledWith(expect.objectContaining({
+      authMethod: "oauth", googleWorkforceId: expect.stringMatching(/^staff_[0-9a-f]{64}$/),
+    }));
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    expect((await POST(request())).status).toBe(200);
+    expect(mockIssue.mock.lastCall?.[0]).not.toHaveProperty("googleWorkforceId");
   });
 });
