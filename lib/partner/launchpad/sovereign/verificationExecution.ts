@@ -22,20 +22,17 @@ export async function recordSovereignVerificationRun(input: {
 
   const institutional = launchpadUsesInstitutionalHarnessPostgres();
   const authority = institutional ? institutionalAuthorityFromLaunchpad(input.app) : null;
-  if (institutional && (!authority || authority.status !== "active" || authority.partnerId !== input.partnerId)) {
+  if (institutional && (!authority || authority.status !== "active" || authority.partnerId !== input.partnerId || !persistence || !input.idempotencyKey)) {
     throw new Error("harness_persistence_unavailable");
   }
   const write = async (client: PoolClient) => {
     if (authority) {
-      const application = await client.query(
-        `select 1 from public.partner_launchpad_applications
-          where id = $1::uuid and partner_id = $2 and policy_id = $3
-            and policy_version = $4 and environment = $5 and status = $6
-            and authority_source_revision = $7::timestamptz`,
+      const application = await client.query<{ authorized: boolean }>(
+        `select public.abraxas_lock_launchpad_harness_authority($1::uuid,$2,$3,$4,$5::timestamptz) as authorized`,
         [authority.applicationId, authority.partnerId, authority.policyId, authority.policyVersion,
-          authority.environment, authority.status, authority.sourceRevision],
+          authority.sourceRevision],
       );
-      if (!application.rowCount) throw new Error("harness_application_binding_unavailable");
+      if (application.rows[0]?.authorized !== true) throw new Error("harness_application_binding_unavailable");
     }
     const req = await client.query<{ id: string }>(
       `insert into public.partner_launchpad_verification_requests
@@ -56,7 +53,7 @@ export async function recordSovereignVerificationRun(input: {
     if (!requestId) throw new Error("verification_request_failed");
 
     if (persistence) {
-      await client.query(
+      const receipt = await client.query(
         `insert into public.partner_launchpad_harness_receipts
           (verification_request_id, receipt_id, application_id, partner_id, policy_id, policy_version,
            public_payload, signature, expires_at)
@@ -74,6 +71,18 @@ export async function recordSovereignVerificationRun(input: {
           persistence.expires_at,
         ],
       );
+      if (institutional && receipt.rowCount === 0) {
+        const existing = await client.query(
+          `select receipt_id from public.partner_launchpad_harness_receipts
+            where receipt_id = $1 and verification_request_id = $2::uuid and application_id = $3::uuid
+              and partner_id = $4 and policy_id = $5 and policy_version = $6 and public_payload = $7::jsonb
+              and signature = $8 and revoked_at is null`,
+          [persistence.receipt_id, requestId, input.app.id, input.partnerId, input.app.policy_id,
+            input.app.policy_version, JSON.stringify(persistence.public_payload), persistence.signature],
+        );
+        if (existing.rowCount !== 1) throw new Error("harness_receipt_binding_unavailable");
+        return { verificationRequestId: requestId, recorded: false };
+      }
     }
 
     await client.query(
@@ -86,18 +95,19 @@ export async function recordSovereignVerificationRun(input: {
       ],
     );
 
-    return requestId;
+    return { verificationRequestId: requestId, recorded: true };
   };
 
-  let verificationRequestId: string;
+  let outcome: { verificationRequestId: string; recorded: boolean };
   if (institutional) {
     const result = await withSovereignStagingPgTransaction(write);
     if (!result.ok) throw new Error("harness_persistence_unavailable");
-    verificationRequestId = result.value;
+    outcome = result.value;
   } else {
-    verificationRequestId = await withAbraxasPgTransaction(write);
+    outcome = await withAbraxasPgTransaction(write);
   }
 
+  if (!outcome.recorded) return { verificationRequestId: outcome.verificationRequestId, receiptId: persistence?.receipt_id ?? null };
   const recordActivity = institutional ? recordLaunchpadActivityEvent : pgInsertLaunchpadActivity;
   await recordActivity({
     applicationId: input.app.id,
@@ -116,7 +126,7 @@ export async function recordSovereignVerificationRun(input: {
   });
 
   return {
-    verificationRequestId,
+    verificationRequestId: outcome.verificationRequestId,
     receiptId: persistence?.receipt_id ?? null,
   };
 }

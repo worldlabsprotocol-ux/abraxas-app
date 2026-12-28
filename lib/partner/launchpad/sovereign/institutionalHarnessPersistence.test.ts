@@ -48,16 +48,15 @@ function institutional() {
 describe("Launchpad institutional harness binding", () => {
   it("writes through the institutional transaction and reads back using the same binding and tenant predicates", async () => {
     institutional();
-    const query = vi.fn().mockResolvedValueOnce({ rowCount: 1 }).mockResolvedValueOnce({ rows: [{ id: "request-id" }] });
+    const query = vi.fn().mockResolvedValueOnce({ rows: [{ authorized: true }] }).mockResolvedValueOnce({ rows: [{ id: "request-id" }] }).mockResolvedValueOnce({ rowCount: 1 });
     mocks.institutionalTransaction.mockImplementation(async (write) => ({ ok: true, value: await write({ query }) }));
     mocks.institutionalQuery.mockResolvedValue({ rows: [{ receipt_id: "fixture-receipt" }] });
 
     expect(await recordSovereignVerificationRun(input)).toEqual({
       verificationRequestId: "request-id", receiptId: "fixture-receipt",
     });
-    expect(query.mock.calls[0][1]).toEqual([app.id, app.partner_id, app.policy_id, 2, "sandbox", "active", app.updated_at]);
-    expect(query.mock.calls[0][0]).toContain("status = $6");
-    expect(query.mock.calls[0][0]).toContain("authority_source_revision = $7::timestamptz");
+    expect(query.mock.calls[0][1]).toEqual([app.id, app.partner_id, app.policy_id, 2, app.updated_at]);
+    expect(query.mock.calls[0][0]).toContain("abraxas_lock_launchpad_harness_authority");
     expect(query.mock.calls[1][0]).toContain("on conflict (idempotency_key)");
     expect(query.mock.calls[2][0]).toContain("partner_launchpad_harness_receipts");
     expect(query.mock.calls[3][0]).toContain("partner_launchpad_usage_events");
@@ -73,7 +72,7 @@ describe("Launchpad institutional harness binding", () => {
 
   it("rejects a missing tenant/policy binding before any writes and never falls back", async () => {
     institutional();
-    const query = vi.fn().mockResolvedValue({ rowCount: 0 });
+    const query = vi.fn().mockResolvedValue({ rows: [{ authorized: false }] });
     mocks.institutionalTransaction.mockImplementation(async (write) => {
       try { return { ok: true, value: await write({ query }) }; }
       catch { return { ok: false, error: "fixture binding failure" }; }
@@ -94,6 +93,29 @@ describe("Launchpad institutional harness binding", () => {
       expect(mocks.activity).not.toHaveBeenCalled();
     },
   );
+
+  it.each([1, 0])("records no usage or activity when a receipt conflicts (matching rows: %s)", async (matchingRows) => {
+    institutional();
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{ authorized: true }] })
+      .mockResolvedValueOnce({ rows: [{ id: "request-id" }] })
+      .mockResolvedValueOnce({ rowCount: 0 })
+      .mockResolvedValueOnce({ rowCount: matchingRows });
+    mocks.institutionalTransaction.mockImplementation(async (write) => {
+      try { return { ok: true, value: await write({ query }) }; }
+      catch { return { ok: false, error: "fixture receipt mismatch" }; }
+    });
+    if (matchingRows) {
+      await expect(recordSovereignVerificationRun(input)).resolves.toEqual({
+        verificationRequestId: "request-id", receiptId: "fixture-receipt",
+      });
+    } else {
+      await expect(recordSovereignVerificationRun(input)).rejects.toThrow("harness_persistence_unavailable");
+    }
+    expect(query).toHaveBeenCalledTimes(4);
+    expect(query.mock.calls[3][0]).toContain("verification_request_id = $2::uuid");
+    expect(mocks.activity).not.toHaveBeenCalled();
+  });
 
   it("preserves configured Passport persistence and fails closed when the institutional read fails", async () => {
     institutional();

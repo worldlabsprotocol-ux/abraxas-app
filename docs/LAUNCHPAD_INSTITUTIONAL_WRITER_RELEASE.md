@@ -38,3 +38,11 @@ Source is [the existing migration 159 Launchpad supplement](../scripts/operation
 ## Separate native-account acceptance
 
 The PostgREST HEAD reads did not establish challenge insert or atomic consumption, wallet/account persistence, session insert or validation, or a refresh surviving the same session. Confirm the existing privileged service path can execute the native challenge and session RPCs and that the cookie validates after refresh/new server handling, with no memory fallback. Repeat sign-in only under a separate authorized acceptance. Keep the ephemeral wallet path and PR #1044 independent.
+
+### Transactional authority and retry supplement
+
+The integration branch requires the separately reviewed institutional [authority-lock SQL](../scripts/operations/launchpad-harness-authority-lock.sql) after the mirror and three-table supplement. The row-lock function holds a shared lock on the matching active sandbox mirror through the receipt transaction. It blocks concurrent updates to the checked row and rejects a mirror already suspended or at a different revision. This establishes ordering in the institutional database. An unpropagated change in the authoritative provisioning store still requires an explicit continuity contract.
+
+Verify the definer and fixed search path, confirm the institutional runtime has only the specifically approved EXECUTE right on the helper, and verify PUBLIC and client roles cannot call it. The SQL artifact does not grant access to a writer. Do not substitute a broader role, table UPDATE grant, or an unlocked query if this prerequisite is unavailable.
+
+A retry of the same request and receipt writes neither a second usage event nor a second activity event. The writer accepts the persisted receipt only if its request, tenant, policy, payload, and signature agree. Rehearse authorization changes racing with persistence and concurrent receipt retry before any release approval.
