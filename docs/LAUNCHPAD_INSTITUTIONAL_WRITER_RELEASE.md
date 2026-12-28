@@ -8,6 +8,20 @@ The correction uses the same validated institutional pool as readiness for the t
 
 ## Preflight before any apply approval
 
+### GitHub Actions operator entry point
+
+After the workflow is separately approved and present on protected `main`, configure [the repository's Environments settings](https://github.com/worldlabsprotocol-ux/abraxas-app/settings/environments):
+
+1. Create `production-institutional-readonly`. Require an independent named reviewer or reviewer team, enable **Prevent self-review**, disable administrator bypass, and allow only the `main` branch. Verify the repository plan supports enforced reviewers. Keep the code and workflow on review-protected `main`. Until these controls are proven, leave the environment disabled and empty of secrets.
+2. Set the repository variable `ABRAXAS_MAIN_PREFLIGHT_OPERATOR_IDS` to a JSON array of authorized GitHub numeric account IDs represented as strings, for example `["12345","67890"]`. GitHub records the dispatch actor and the separate environment approval. Use a new dispatch for retries.
+3. Set the environment variables `ABRAXAS_PREFLIGHT_EXPECTED_DATABASE`, `ABRAXAS_PREFLIGHT_EXPECTED_ROLE`, `ABRAXAS_PREFLIGHT_APPLICATION_ID`, `ABRAXAS_PREFLIGHT_PARTNER_ID`, `ABRAXAS_SOVEREIGN_DATABASE_ID`, `ABRAXAS_MAIN_PREFLIGHT_PG_ENDPOINT` (exact DNS host and port), `ABRAXAS_POSTGREST_URL` (approved HTTPS origin), and `ABRAXAS_MAIN_PREFLIGHT_PROVISIONING_ROLE` from independent Production configuration and the approved sandbox inventory. Operators cannot override them at dispatch.
+4. With separate approval, supply environment-only secrets `ABRAXAS_MAIN_PREFLIGHT_WRITER_URL` and `ABRAXAS_MAIN_PREFLIGHT_PROVISIONING_READ_KEY` through the approved secret-management process. The URL must connect to the exact runtime writer login and role with TLS hostname verification and no URL parameters. Use a scoped, signed provisioning reader JWT accepted by the existing PostgREST adapter and independently verify its application/tenant read scope. A general service-role key, migration administrator, or issuer credential is ineligible. If such a provisioning reader is unavailable, keep the workflow disabled. Vercel settings are not injected automatically.
+5. Confirm the existing institutional PostgreSQL TLS endpoint and provisioning HTTPS origin are reachable from the selected GitHub-hosted runner through approved ingress. If Production is private or requires fixed egress that this runner cannot satisfy, stop and obtain separate approval to use an existing authorized runner with the required network path. Do not broaden database ingress. Set `ABRAXAS_MAIN_PREFLIGHT_ENABLED=true` in the protected environment only after all prerequisites pass.
+
+An allowlisted operator then selects **MAIN institutional writer preflight → Run workflow → main** in Actions, followed by independent environment approval. No command or database input is accepted. A single concurrency group prevents overlapping runs. The only application output is a fixed result code. Raw preflight output and process errors stay out of Actions logs and artifacts. `migration_159_relations_absent` is a blocked result for a separate reviewed apply decision. Remove the enable variable to disable subsequent runs.
+
+### Existing operator command
+
 Run the existing readiness CLI from an approved operator runner with the deployed institutional configuration injected directly into the process by the existing secret store. Use the reviewed candidate checkout and its lockfile-installed dependencies:
 
 ```sh

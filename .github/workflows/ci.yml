@@ -1,5 +1,5 @@
 # FILE: .github/workflows/ci.yml
-# Runs on push to main and on pull requests only.
+# Runs on push to main and on pull requests to main or the foundation integration branch.
 # NO scheduled triggers — avoids conflicts with Vercel auto-deploy.
 name: CI
 
@@ -7,7 +7,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, codex/foundation-connected-journeys]
 
 env:
   # Match vercel.json installCommand; GPU tarball 404 breaks naked npm ci on Actions.
@@ -476,6 +476,13 @@ jobs:
         run: node scripts/sovereign/apply-native-account-migrations.mjs
         env:
           ABRAXAS_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/abraxas_sovereign
+      - name: Institutional operator workflow and disposable writer checks
+        env:
+          MAIN_PREFLIGHT_TEST_PG_URL: postgresql://postgres:postgres@127.0.0.1:5432/main_preflight_fixture
+        run: |
+          node --input-type=module -e 'import pg from "pg"; const client = new pg.Client("postgresql://postgres:postgres@127.0.0.1:5432/postgres"); await client.connect(); try { await client.query("create database main_preflight_fixture"); } finally { await client.end(); }'
+          node --test scripts/operations/run-main-institutional-preflight.test.mjs
+          npx vitest run scripts/operations/sovereign-authority-writer-preflight.test.ts scripts/operations/sovereign-authority-writer-postgres.test.ts
       - name: Sovereign native account integration (no Supabase credentials)
         run: |
           npx vitest run --no-file-parallelism \
