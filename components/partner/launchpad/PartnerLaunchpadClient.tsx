@@ -182,6 +182,7 @@ export function PartnerLaunchpadClient({
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
   const [revealedProductionKey, setRevealedProductionKey] = useState<string | null>(null);
   const [activeAppId, setActiveAppId] = useState<string | null>(null);
+  const [workspaceAttempt, setWorkspaceAttempt] = useState(0);
   const [docs, setDocs] = useState<LaunchpadIntegrationDocs | null>(null);
   const [activity, setActivity] = useState<ActivityEvent[]>([]);
   const [testResult, setTestResult] = useState<Record<string, unknown> | null>(null);
@@ -213,7 +214,7 @@ export function PartnerLaunchpadClient({
   const [customReceiptHours, setCustomReceiptHours] = useState("24");
 
   const activeApp = useMemo(
-    () => workspace?.applications.find((app) => app.id === activeAppId) ?? workspace?.applications[0] ?? null,
+    () => workspace?.applications.find((app) => app.id === activeAppId) ?? null,
     [workspace, activeAppId],
   );
   const productionCallbackReady = activeApp
@@ -355,10 +356,12 @@ export function PartnerLaunchpadClient({
       const search = typeof window !== "undefined" ? window.location.search : "";
       const requested = parseLaunchpadApplicationIdFromSearch(search);
       const resumeId = selectLaunchpadResumeAppId(data.workspace.applications, requested);
-      if (resumeId && (!activeAppId || requested === resumeId)) {
-        setActiveAppId(resumeId);
-      } else if (!activeAppId && data.workspace.applications[0]) {
-        setActiveAppId(data.workspace.applications[0].id);
+      const applications = data.workspace.applications as ApplicationSummary[];
+      setActiveAppId((current) => applications.some((app) => app.id === current)
+        ? current
+        : requested && requested !== resumeId ? null : resumeId);
+      if (requested && requested !== resumeId) {
+        setError("This application is unavailable in your current workspace. Choose an application you can access.");
       }
       setAuthenticated(true);
       if (!initialStepResolved.current) {
@@ -369,45 +372,57 @@ export function PartnerLaunchpadClient({
           merchantJourneyStepSynced.current = true;
         }
       }
+    } else {
+      setWorkspace(null);
+      setAuthenticated(false);
+      setError("Could not load your authorized applications. Retry opening your workspace.");
     }
-  }, [activeAppId]);
+  }, []);
 
   useEffect(() => {
     void (async () => {
       setLoading(true);
-      const [sessionRes, policiesRes] = await Promise.all([
-        fetch("/api/launchpad/auth/session", { credentials: "include" }),
-        fetch("/api/launchpad/policies"),
-      ]);
-      const sessionData = await sessionRes.json();
-      const policiesData = await policiesRes.json();
-      if (policiesData.policies) setPolicies(policiesData.policies);
-      if (typeof window !== "undefined" && policiesData.policies?.length) {
-        const requestedTemplate = new URLSearchParams(window.location.search).get("template")
-          ?? new URLSearchParams(window.location.search).get("pack");
-        if (requestedTemplate && policiesData.policies.some((policy: PolicyTemplate) => policy.id === requestedTemplate)) {
-          setPolicyTemplateId(requestedTemplate);
-        }
-      }
-      if (sessionData.authenticated) {
-        await refreshWorkspace();
-      } else if (typeof window !== "undefined") {
-        const nativeRes = await fetch("/api/auth/native/session", { credentials: "include" });
-        const nativeData = (await nativeRes.json()) as { authenticated?: boolean };
-        setNativeAccountSignedIn(Boolean(nativeData.authenticated));
-        if (nativeData.authenticated) {
-          const appId = parseLaunchpadApplicationIdFromSearch(window.location.search);
-          const resumed = await establishLaunchpadSessionWithAccount({ applicationId: appId });
-          if (resumed.ok) {
-            await refreshWorkspace();
-          } else if (resumed.status === 403 && appId) {
-            setShowOneTimeClaim(true);
+      setError("");
+      try {
+        const [sessionRes, policiesRes] = await Promise.all([
+          fetch("/api/launchpad/auth/session", { credentials: "include" }),
+          fetch("/api/launchpad/policies"),
+        ]);
+        const sessionData = await sessionRes.json();
+        const policiesData = await policiesRes.json();
+        if (policiesData.policies) setPolicies(policiesData.policies);
+        if (typeof window !== "undefined" && policiesData.policies?.length) {
+          const requestedTemplate = new URLSearchParams(window.location.search).get("template")
+            ?? new URLSearchParams(window.location.search).get("pack");
+          if (requestedTemplate && policiesData.policies.some((policy: PolicyTemplate) => policy.id === requestedTemplate)) {
+            setPolicyTemplateId(requestedTemplate);
           }
         }
+        if (sessionData.authenticated) {
+          await refreshWorkspace();
+        } else if (typeof window !== "undefined") {
+          const nativeRes = await fetch("/api/auth/native/session", { credentials: "include" });
+          const nativeData = (await nativeRes.json()) as { authenticated?: boolean };
+          setNativeAccountSignedIn(Boolean(nativeData.authenticated));
+          if (nativeData.authenticated) {
+            const appId = parseLaunchpadApplicationIdFromSearch(window.location.search);
+            const resumed = await establishLaunchpadSessionWithAccount({ applicationId: appId });
+            if (resumed.ok) {
+              await refreshWorkspace();
+            } else if (resumed.status === 403 && appId) {
+              setShowOneTimeClaim(true);
+            }
+          }
+        }
+      } catch {
+        setWorkspace(null);
+        setAuthenticated(false);
+        setError("Launchpad could not load your workspace. Retry to continue.");
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     })();
-  }, [refreshWorkspace]);
+  }, [refreshWorkspace, workspaceAttempt]);
 
   useEffect(() => {
     if (!activeApp) return;
@@ -953,6 +968,9 @@ export function PartnerLaunchpadClient({
       )}
 
       {error && <p role="alert" style={{ color: "#ef4444", fontFamily: FONT, fontSize: "0.72rem" }}>{error}</p>}
+      {error && !workspace && (
+        <Btn size="sm" onClick={() => setWorkspaceAttempt((attempt) => attempt + 1)}>Retry workspace</Btn>
+      )}
       {copyFeedback && !error && (
         <p role="status" style={{ color: "var(--accent)", fontFamily: FONT, fontSize: "0.72rem", marginBottom: "0.65rem" }}>
           {copyFeedback}

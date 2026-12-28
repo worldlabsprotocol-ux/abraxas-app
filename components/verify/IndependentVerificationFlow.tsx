@@ -134,6 +134,7 @@ type Step = "choose" | "paste" | "result";
 
 export function IndependentVerificationFlow({ receiptId }: { receiptId?: string } = {}) {
   const advancedId = useId();
+  const [hydrated, setHydrated] = useState(false);
   const [demoReady, setDemoReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
@@ -150,6 +151,8 @@ export function IndependentVerificationFlow({ receiptId }: { receiptId?: string 
   const [tradeEdgeSignal, setTradeEdgeSignal] = useState(false);
 
   useEffect(() => {
+    setHydrated(true);
+    if (receiptId) return;
     let cancelled = false;
     (async () => {
       try {
@@ -164,7 +167,7 @@ export function IndependentVerificationFlow({ receiptId }: { receiptId?: string 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [receiptId]);
 
   const applyPayload = useCallback((json: VerifyPayload, teaching: boolean) => {
     setResult({
@@ -358,7 +361,7 @@ export function IndependentVerificationFlow({ receiptId }: { receiptId?: string 
       {receiptId && step === "choose" && (
         <div style={{ overflowWrap: "anywhere" }}>
           <p>Saved receipt <code>{receiptId}</code></p>
-          <Btn size="md" disabled={running} onClick={() => void loadSavedReceipt()}>
+          <Btn size="md" disabled={!hydrated || running} onClick={() => void loadSavedReceipt()}>
             {running ? "Loading receipt…" : "Load saved receipt"}
           </Btn>
         </div>
