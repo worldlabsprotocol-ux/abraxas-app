@@ -63,6 +63,7 @@ function PassportSessionRouter() {
             : "Public token checks do not create a Passport session. Connect your Solana wallet only for wallet-specific actions. Connection alone is not authentication."}
         </p>
 
+        <div><Btn href="/account/applications" variant="secondary" size="sm">Manage organization access</Btn></div>
         {sessionLoading ? (
           <p role="status" style={{ margin: 0, color: "var(--text-muted)", fontSize: "0.82rem" }}>
             Checking for an existing Passport session…

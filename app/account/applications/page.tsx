@@ -8,6 +8,7 @@ import { Btn } from "@/components/redesign/ui";
 import { PartnerLaunchpadSessionPanel } from "@/components/account/PartnerLaunchpadSessionPanel";
 import { NativeAccountSolanaPanel } from "@/components/account/NativeAccountSolanaPanel";
 import { OrganizationTeamPanel } from "@/components/account/OrganizationTeamPanel";
+import { RecoveryReviewPanel } from "@/components/account/RecoveryReviewPanel";
 import { AccountSessionsNotice } from "@/components/account/AccountSessionsNotice";
 import {
   ACCOUNT_APPLICATIONS_SUBHEAD,
@@ -118,6 +119,8 @@ export default function AccountApplicationsPage() {
           onMembershipChange={() => void refetch()}
         />
       )}
+
+      {overview?.native_account.account_id && <RecoveryReviewPanel key={overview.native_account.account_id} />}
 
       <ContentCard title="Institutional developer journey">
         <p style={{ fontSize: "0.78rem", color: "var(--text-secondary)", lineHeight: 1.6, marginTop: 0 }}>

@@ -22,7 +22,7 @@ function failure(code: string, status: number) {
 
 async function execute(req: NextRequest, action: string, partner: string | null,
   target: string | null = null, role: string | null = null, invitation: string | null = null) {
-  if (action !== "inbox" && (!partner || !partnerPattern.test(partner))) return failure("invalid_input", 400);
+  if (action !== "inbox" && !action.startsWith("review_") && (!partner || !partnerPattern.test(partner))) return failure("invalid_input", 400);
 
   try {
     const disabled = assertNativeAuthEnabled();
@@ -30,6 +30,24 @@ async function execute(req: NextRequest, action: string, partner: string | null,
     const auth = await requireAccountSession(req);
     if (!auth.ok) return failure("sign_in_required", 401);
 
+    if (action.startsWith("review_")) {
+      const args = { p_scope: "customer", p_actor: auth.session.accountId,
+        p_action: action.slice("review_".length), p_id: invitation };
+      let outcome: { ok: boolean; code?: string } | null;
+      if (isNativeAccountDirectPostgresEnabled()) {
+        const { rows } = await queryAbraxasPg<{ result: typeof outcome }>(
+          "select public.abraxas_recovery_review($1,$2,$3,$4::uuid) as result",
+          [args.p_scope, args.p_actor, args.p_action, args.p_id],
+        );
+        outcome = rows[0]?.result ?? null;
+      } else {
+        const { data, error } = await requirePersistenceAdmin().rpc("abraxas_recovery_review", args);
+        if (error) return failure("team_unavailable", 503);
+        outcome = data;
+      }
+      if (!outcome) return failure("team_unavailable", 503);
+      return respond(outcome, outcome.ok ? 200 : outcome.code === "denied" ? 403 : 409);
+    }
     if (action.startsWith("recovery_")) {
       const args = { p_scope: "customer", p_tenant: partner, p_actor: auth.session.accountId,
         p_action: action.slice("recovery_".length), p_ref: target, p_id: invitation };
@@ -93,6 +111,7 @@ async function execute(req: NextRequest, action: string, partner: string | null,
 export function GET(req: NextRequest) {
   const partner = req.nextUrl.searchParams.get("partner");
   const view = req.nextUrl.searchParams.get("view");
+  if (view === "recovery_review") return execute(req, "review_list", null);
   const action = view === "recovery" ? "recovery_list" : view === "ownership" ? "ownership_list" : partner === null ? "inbox" : "list";
   return execute(req, action, partner);
 }
@@ -106,6 +125,10 @@ export async function POST(req: NextRequest) {
   const body: unknown = await req.json().catch(() => null);
   if (!body || typeof body !== "object") return failure("invalid_input", 400);
   const { action, partner, target, role, invitation } = body as Record<string, unknown>;
+  if (action === "review_approve" || action === "review_reject") {
+    if (typeof invitation !== "string" || !invitationPattern.test(invitation)) return failure("invalid_input", 400);
+    return execute(req, action, null, null, null, invitation);
+  }
   if (typeof partner !== "string") return failure("invalid_input", 400);
   if (action === "recovery_submit") {
     if (typeof target !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$/.test(target)) return failure("invalid_input", 400);

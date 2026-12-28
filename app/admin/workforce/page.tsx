@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { RecoveryReviewPanel } from "@/components/account/RecoveryReviewPanel";
 import { OwnerRecoveryIntake } from "@/components/account/OwnerRecoveryIntake";
 import { OrganizationOwnershipPanel } from "@/components/account/OrganizationOwnershipPanel";
 import { Btn } from "@/components/redesign/ui";
@@ -257,6 +258,7 @@ export default function WorkforcePage() {
           </ContentCard>}
         {(overview.role === "administrator" || overview.role === "security") &&
           <ContentCard title="Recovery"><OwnerRecoveryIntake /></ContentCard>}
+        <RecoveryReviewPanel workforce key={overview.identity.id} />
         {canAudit && <ContentCard title="Workforce audit">
           <Btn size="sm" variant="secondary" disabled={controlsDisabled} onClick={() => void inspectAudit()}>Load audit history</Btn>
           {events && (events.length === 0 ? <p>No workforce changes recorded.</p> : <ol>{events.map((event, index) => (
