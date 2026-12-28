@@ -122,6 +122,7 @@ interface ApplicationSummary {
 }
 
 interface Workspace {
+  can_create_application?: boolean;
   partner_id: string;
   display_name: string;
   environment: string;
