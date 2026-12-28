@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Btn } from "@/components/redesign/ui";
+import { OwnerRecoveryIntake } from "./OwnerRecoveryIntake";
 import { OrganizationOwnershipPanel } from "./OrganizationOwnershipPanel";
 import { ContentCard } from "@/components/redesign/RedesignContent";
 
@@ -197,6 +198,7 @@ export function OrganizationTeamPanel({ accountId, memberships, activePartner, o
             administrators={team.members.filter((member) => member.role === "admin" && member.status === "active")
               .map((member) => member.account_id)}
             onChange={() => { onMembershipChange(); retry(); }} />
+          {team.role === "admin" && <OwnerRecoveryIntake key={partner} partner={partner} />}
           <h3>Pending team invitations</h3>
           {invitationList(team.invitations, false)}
         </>}

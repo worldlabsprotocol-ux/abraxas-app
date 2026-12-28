@@ -15,19 +15,22 @@ type Handover = {
   invalidated_at?: string | null;
 };
 
-const endpoint = "/api/account/organization-team";
+
 const messages: Record<string, string> = {
   denied: "Your current organization role does not allow this action.",
   handover_pending: "You already have a pending handover. Cancel it before starting another.",
   handover_unavailable: "This handover is no longer available. Check the participants’ access or start again.",
 };
 
-export function OrganizationOwnershipPanel({ partner, accountId, administrators, onChange }: {
-  partner: string;
+export function OrganizationOwnershipPanel({ partner, accountId, administrators, onChange, workforce = false }: {
+  partner?: string;
+  workforce?: boolean;
   accountId: string;
   administrators: string[];
   onChange: () => void;
 }) {
+  const endpoint = workforce ? "/api/admin/workforce" : "/api/account/organization-team";
+  const title = workforce ? "Company ownership" : "Organization ownership";
   const [state, setState] = useState<{ handover_role: string; handovers: Handover[] } | null>(null);
   const [successor, setSuccessor] = useState("");
   const [version, setVersion] = useState(0);
@@ -39,7 +42,7 @@ export function OrganizationOwnershipPanel({ partner, accountId, administrators,
     const controller = new AbortController();
     setState(null);
     setError("");
-    void fetch(endpoint + "?view=ownership&partner=" + encodeURIComponent(partner), {
+    void fetch(endpoint + "?view=ownership&partner=" + encodeURIComponent(partner ?? ""), {
       credentials: "same-origin", cache: "no-store", signal: controller.signal,
     }).then(async (response) => {
       if (!response.ok) throw Error("Ownership handover is unavailable.");
@@ -50,7 +53,7 @@ export function OrganizationOwnershipPanel({ partner, accountId, administrators,
       if (!controller.signal.aborted) setError("Ownership handover is unavailable. Try again.");
     });
     return () => controller.abort();
-  }, [partner, version]);
+  }, [endpoint, partner, version]);
 
   async function update(action: string, fields: object, confirmation: string) {
     if (!window.confirm(confirmation)) return;
@@ -75,9 +78,9 @@ export function OrganizationOwnershipPanel({ partner, accountId, administrators,
     }
   }
 
-  return <section style={{ overflowWrap: "anywhere" }} aria-label="Organization ownership">
-    <h3>Organization ownership</h3>
-    <p>Transfer ownership to an active administrator. Another owner or administrator must approve, and the successor must accept.</p>
+  return <section style={{ overflowWrap: "anywhere" }} aria-label={title}>
+    <h3>{title}</h3>
+    <p>Transfer ownership to an active administrator. {workforce ? "A separate owner or Security reviewer must approve." : "Another owner or administrator must approve."} The successor must accept.</p>
     <p>If the owner is unavailable, use the independently reviewed recovery process. This screen requires an active owner to start a transfer.</p>
     {error && <p role="alert">{error}{" "}<Btn size="sm" variant="secondary" onClick={() => setVersion((n) => n + 1)}>Refresh status</Btn></p>}
     {message && <p role="status">{message}</p>}
@@ -100,7 +103,7 @@ export function OrganizationOwnershipPanel({ partner, accountId, administrators,
         <div>{item.completed_at ? "Completed" : item.canceled_at ? "Canceled" : item.invalidated_at ? "Invalidated by a membership change" : expired ? "Expired" :
           item.approved_at ? "Approved. Waiting for successor acceptance." : "Waiting for independent approval"}</div>
         {open && <p>Expires {new Date(item.expires_at).toLocaleString()}</p>}
-        {open && !participant && !item.approved_at &&
+        {open && !participant && !item.approved_at && (!workforce || ["owner","security"].includes(state.handover_role)) &&
           <Btn size="sm" disabled={busy} onClick={() => void update("approve", { invitation: item.id }, "Approve this ownership handover?")}>Approve handover</Btn>}
         {open && accountId === item.successor_id && item.approved_at &&
           <Btn size="sm" disabled={busy} onClick={() => void update("complete", { invitation: item.id }, "Accept ownership? The current owner will become an administrator.")}>Accept ownership</Btn>}

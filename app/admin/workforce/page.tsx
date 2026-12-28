@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { OwnerRecoveryIntake } from "@/components/account/OwnerRecoveryIntake";
+import { OrganizationOwnershipPanel } from "@/components/account/OrganizationOwnershipPanel";
 import { Btn } from "@/components/redesign/ui";
 import { ContentCard } from "@/components/redesign/RedesignContent";
 
@@ -246,6 +248,15 @@ export default function WorkforcePage() {
               </div>
           )}
         </ContentCard>}
+        {overview.role && ["owner","administrator","security"].includes(overview.role) &&
+          <ContentCard title="Succession">
+            <OrganizationOwnershipPanel workforce accountId={overview.identity.id}
+              administrators={overview.members.filter(member => member.role === "administrator" && member.status === "active")
+                .map(member => member.identity_id)}
+              onChange={() => void reload()} />
+          </ContentCard>}
+        {(overview.role === "administrator" || overview.role === "security") &&
+          <ContentCard title="Recovery"><OwnerRecoveryIntake /></ContentCard>}
         {canAudit && <ContentCard title="Workforce audit">
           <Btn size="sm" variant="secondary" disabled={controlsDisabled} onClick={() => void inspectAudit()}>Load audit history</Btn>
           {events && (events.length === 0 ? <p>No workforce changes recorded.</p> : <ol>{events.map((event, index) => (
