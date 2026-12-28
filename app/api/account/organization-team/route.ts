@@ -30,6 +30,25 @@ async function execute(req: NextRequest, action: string, partner: string | null,
     const auth = await requireAccountSession(req);
     if (!auth.ok) return failure("sign_in_required", 401);
 
+    if (action.startsWith("ownership_")) {
+      const operation = action.slice("ownership_".length);
+      const args = { p_actor: auth.session.accountId, p_action: operation, p_partner: partner,
+        p_target: target, p_id: invitation };
+      let outcome: { ok: boolean; code?: string } | null;
+      if (isNativeAccountDirectPostgresEnabled()) {
+        const { rows } = await queryAbraxasPg<{ result: typeof outcome }>(
+          "select public.abraxas_organization_handover($1,$2,$3,$4,$5::uuid) as result",
+          [args.p_actor, operation, partner, target, invitation],
+        );
+        outcome = rows[0]?.result ?? null;
+      } else {
+        const { data, error } = await requirePersistenceAdmin().rpc("abraxas_organization_handover", args);
+        if (error) return failure("team_unavailable", 503);
+        outcome = data;
+      }
+      if (!outcome) return failure("team_unavailable", 503);
+      return respond(outcome, outcome.ok ? 200 : outcome.code === "denied" ? 403 : 409);
+    }
     const args = {
       p_actor: auth.session.accountId, p_action: action, p_partner: partner,
       p_target: target, p_role: role, p_invite: invitation,
@@ -55,7 +74,8 @@ async function execute(req: NextRequest, action: string, partner: string | null,
 
 export function GET(req: NextRequest) {
   const partner = req.nextUrl.searchParams.get("partner");
-  return execute(req, partner === null ? "inbox" : "list", partner);
+  const action = req.nextUrl.searchParams.get("view") === "ownership" ? "ownership_list" : partner === null ? "inbox" : "list";
+  return execute(req, action, partner);
 }
 
 export async function POST(req: NextRequest) {
@@ -68,6 +88,14 @@ export async function POST(req: NextRequest) {
   if (!body || typeof body !== "object") return failure("invalid_input", 400);
   const { action, partner, target, role, invitation } = body as Record<string, unknown>;
   if (typeof partner !== "string") return failure("invalid_input", 400);
+  if (action === "ownership_propose") {
+    if (typeof target !== "string" || !accountPattern.test(target)) return failure("invalid_input", 400);
+    return execute(req, action, partner, target);
+  }
+  if (action === "ownership_approve" || action === "ownership_complete" || action === "ownership_cancel") {
+    if (typeof invitation !== "string" || !invitationPattern.test(invitation)) return failure("invalid_input", 400);
+    return execute(req, action, partner, null, null, invitation);
+  }
   if (action === "accept" || action === "cancel") {
     if (typeof invitation !== "string" || !invitationPattern.test(invitation)) return failure("invalid_input", 400);
     return execute(req, action, partner, null, null, invitation);
