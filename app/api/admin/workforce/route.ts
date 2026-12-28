@@ -1,0 +1,61 @@
+import { NextRequest, NextResponse } from "next/server";
+import { resolveWorkforceIdentity } from "@/lib/admin/workforceIdentity";
+import { requirePersistenceAdmin } from "@/lib/persistence/admin";
+
+export const dynamic = "force-dynamic";
+
+const identityPattern = /^staff_[0-9a-f]{64}$/;
+const invitationPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+function respond(body: unknown, status = 200) {
+  return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
+}
+
+function failure(code: string, status: number) {
+  return respond({ ok: false, code }, status);
+}
+
+async function execute(req: NextRequest, action: string, target: string | null = null,
+  role: string | null = null, invitation: string | null = null) {
+  try {
+    const actor = await resolveWorkforceIdentity(req);
+    if (action === "access") {
+      return respond({ authorized: Boolean(actor), method: actor ? "email" : null, strict: true,
+        reason: actor ? "authorized" : "no_session" });
+    }
+    if (!actor) return failure("sign_in_required", 401);
+    const { data, error } = await requirePersistenceAdmin().rpc("abraxas_workforce", {
+      p_actor: actor.id, p_action: action, p_target: target, p_role: role, p_invite: invitation,
+    });
+    if (error || !data) return failure("workforce_unavailable", 503);
+    if (!data.ok) return failure(data.code, data.code === "denied" ? 403 : 409);
+    return respond(action === "overview" ? { ...data, identity: actor } : data);
+  } catch {
+    return failure("workforce_unavailable", 503);
+  }
+}
+
+export function GET(req: NextRequest) {
+  const view = req.nextUrl.searchParams.get("view");
+  return execute(req, view === "access" ? "access" : view === "audit" ? "audit" : "overview");
+}
+
+export async function POST(req: NextRequest) {
+  if (req.headers.get("origin") !== req.nextUrl.origin ||
+      req.headers.get("content-type")?.split(";")[0] !== "application/json") return failure("denied", 403);
+
+  const body: unknown = await req.json().catch(() => null);
+  if (!body || typeof body !== "object") return failure("invalid_input", 400);
+  const { action, target, role, invitation, confirmed } = body as Record<string, unknown>;
+  if (action === "accept" || action === "cancel") {
+    if (typeof invitation !== "string" || !invitationPattern.test(invitation)) return failure("invalid_input", 400);
+    return execute(req, action, null, null, invitation);
+  }
+  if (action !== "invite" && action !== "change_role" && action !== "revoke") return failure("invalid_input", 400);
+  if (typeof target !== "string" || !identityPattern.test(target) || confirmed !== true) return failure("invalid_input", 400);
+  if (action === "revoke") return execute(req, action, target);
+  if (role !== "administrator" && role !== "security" && role !== "operations" && role !== "auditor") {
+    return failure("invalid_input", 400);
+  }
+  return execute(req, action, target, role);
+}

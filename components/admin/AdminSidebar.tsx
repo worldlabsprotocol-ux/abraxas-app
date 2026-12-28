@@ -16,12 +16,13 @@ const SIDEBAR_WIDTH = 248;
 
 interface AdminSidebarProps {
   mobileOpen: boolean;
+  workforceOnly?: boolean;
   onClose: () => void;
 }
 
-export function AdminSidebar({ mobileOpen, onClose }: AdminSidebarProps) {
+export function AdminSidebar({ mobileOpen, onClose, workforceOnly }: AdminSidebarProps) {
   const pathname = usePathname() ?? "";
-  const items = getAdminProtocolNavItems();
+  const items = getAdminProtocolNavItems().filter(item => !workforceOnly || item.id === "workforce");
 
   const navContent = (
     <>
