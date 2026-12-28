@@ -39,4 +39,10 @@ describe("fetchBuilderPortableExport", () => {
       expect(result.gaps).toContain("receipt_registry_unavailable");
     }
   });
+  it("rejects a mismatched receipt and returns recoverable state on network failure", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ ok: true, bundle: { decision_receipt: { id: "different" } } }));
+    expect(await fetchBuilderPortableExport("dr_test")).toMatchObject({ ok: false, error: "portable_receipt_binding_mismatch" });
+    vi.mocked(fetch).mockRejectedValueOnce(new Error("offline"));
+    expect(await fetchBuilderPortableExport("dr_test")).toMatchObject({ ok: false, httpStatus: 0 });
+  });
 });

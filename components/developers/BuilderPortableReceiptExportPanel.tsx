@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Btn } from "@/components/redesign/ui";
 import {
   fetchBuilderPortableExport,
@@ -10,17 +10,17 @@ import {
 import { partnerSafeNextActions } from "@/lib/partner/integrationKit/trustContinuity/partnerSafeNextActions";
 
 export function BuilderPortableReceiptExportPanel({ receiptId }: { receiptId: string }) {
-  const [result, setResult] = useState<BuilderPortableExportResult | "loading">("loading");
-
-  const load = useCallback(async () => {
-    setResult("loading");
-    setResult(await fetchBuilderPortableExport(receiptId));
-  }, [receiptId]);
+  const [version, setVersion] = useState(0);
+  const [attempt, setAttempt] = useState<{ receiptId: string; version: number; result: BuilderPortableExportResult }>();
+  const result = attempt?.receiptId === receiptId && attempt.version === version ? attempt.result : "loading";
 
   useEffect(() => {
-    void load();
-  }, [load]);
-
+    const controller = new AbortController();
+    void fetchBuilderPortableExport(receiptId, controller.signal).then(outcome => {
+      if (!controller.signal.aborted) setAttempt({ receiptId, version, result: outcome });
+    });
+    return () => controller.abort();
+  }, [receiptId, version]);
   if (result === "loading") {
     return (
       <p className="abx-builder-portable-export" data-testid="builder-portable-export">
@@ -82,7 +82,7 @@ export function BuilderPortableReceiptExportPanel({ receiptId }: { receiptId: st
         <Link href="/verify">synthetic teaching sample on /verify</Link> (labeled{" "}
         <code>synthetic_sandbox_only</code> — not this live receipt).
       </p>
-      <Btn size="sm" variant="secondary" onClick={() => void load()}>
+      <Btn size="sm" variant="secondary" onClick={() => setVersion(current => current + 1)}>
         Retry portable export
       </Btn>
     </div>

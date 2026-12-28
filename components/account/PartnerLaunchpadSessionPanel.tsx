@@ -22,6 +22,7 @@ import {
   establishLaunchpadSessionWithAccount,
   establishLaunchpadSessionWithApiKey,
 } from "@/lib/partner/launchpad/launchpadSessionClient";
+import { AccountLaunchpadApplications } from "./AccountLaunchpadApplications";
 import { PartnerMembershipRecoveryPanel } from "@/components/account/PartnerMembershipRecoveryPanel";
 
 const FONT = ABRAXAS_FONT_SANS;
@@ -62,9 +63,13 @@ export function PartnerLaunchpadSessionPanel({
   const deferSignInToAccountCard = singlePageSignInFlow && onApplicationsPage;
 
   const refreshNativeSession = useCallback(async () => {
-    const res = await fetch("/api/auth/native/session", { credentials: "include" });
-    const data = (await res.json()) as { authenticated?: boolean };
-    setNativeAccountSignedIn(Boolean(data.authenticated));
+    try {
+      const res = await fetch("/api/auth/native/session", { credentials: "include", cache: "no-store" });
+      const data = (await res.json()) as { authenticated?: boolean; account_id?: string };
+      setNativeAccountSignedIn(res.ok && Boolean(data.authenticated && data.account_id));
+    } catch {
+      setNativeAccountSignedIn(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -100,7 +105,7 @@ export function PartnerLaunchpadSessionPanel({
       setError("");
       try {
         const result = await establishLaunchpadSessionWithAccount({
-          applicationId: input?.applicationId ?? applicationId,
+          applicationId: input ? input.applicationId : applicationId,
           partnerId: input?.partnerId ?? partnerId,
         });
         if (!result.ok) {
@@ -148,8 +153,11 @@ export function PartnerLaunchpadSessionPanel({
     setBusy(true);
     setError("");
     try {
-      await fetch("/api/launchpad/auth/session", { method: "DELETE", credentials: "include" });
+      const response = await fetch("/api/launchpad/auth/session", { method: "DELETE", credentials: "include" });
+      if (!response.ok) throw Error("session_end_failed");
       onSessionChange(false);
+    } catch {
+      setError("Could not end the operator session. Try again.");
     } finally {
       setBusy(false);
     }
@@ -167,6 +175,7 @@ export function PartnerLaunchpadSessionPanel({
       </div>
 
       {signedIn ? (
+        <>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "center" }}>
           <span style={{ fontFamily: MONO, fontSize: "0.68rem", color: "var(--text-primary)" }}>
             Operator session active
@@ -181,6 +190,21 @@ export function PartnerLaunchpadSessionPanel({
             End operator session
           </Btn>
         </div>
+        {onApplicationsPage && partnerId && !busy && (
+          <AccountLaunchpadApplications key={partnerId} partnerId={partnerId}
+            canProvision={membershipRole === "owner" || membershipRole === "admin"} />
+        )}
+        {onApplicationsPage && nativeAccountSignedIn && linkedMemberships.some(m => m.partner_id !== partnerId) && (
+          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }} aria-label="Switch organization">
+            {linkedMemberships.filter(m => m.partner_id !== partnerId).map(m => (
+              <Btn key={m.partner_id} size="sm" variant="secondary" disabled={busy}
+                onClick={() => void signInWithAccount({ partnerId: m.partner_id })}>
+                Switch to {m.partner_id}
+              </Btn>
+            ))}
+          </div>
+        )}
+        </>
       ) : (
         <>
           {nativeAccountSignedIn && linkedMemberships.length > 0 ? (
@@ -196,7 +220,10 @@ export function PartnerLaunchpadSessionPanel({
                   <Btn
                     size="sm"
                     disabled={busy}
-                    onClick={() => void signInWithAccount({ partnerId: m.partner_id, applicationId: recoveryApplicationId })}
+                    onClick={() => void signInWithAccount({
+                      partnerId: m.partner_id,
+                      applicationId: recoveryPartnerId === m.partner_id ? recoveryApplicationId : undefined,
+                    })}
                   >
                     Resume Launchpad
                   </Btn>

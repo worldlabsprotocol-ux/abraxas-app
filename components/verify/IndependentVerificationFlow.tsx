@@ -3,6 +3,7 @@
 // Default /verify experience — plain language, two choices, no tab maze.
 
 import Link from "next/link";
+import { fetchBuilderPortableExport } from "@/lib/developers/builderPortableReceiptExport";
 import styles from "./IndependentVerificationFlow.module.css";
 import { useCallback, useEffect, useId, useState } from "react";
 import { Btn } from "@/components/redesign/ui";
@@ -131,7 +132,7 @@ function SummaryBlock({ label, value }: { label: string; value: string }) {
 
 type Step = "choose" | "paste" | "result";
 
-export function IndependentVerificationFlow() {
+export function IndependentVerificationFlow({ receiptId }: { receiptId?: string } = {}) {
   const advancedId = useId();
   const [demoReady, setDemoReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -241,6 +242,26 @@ export function IndependentVerificationFlow() {
     }
   }, [running]);
 
+  const loadSavedReceipt = async () => {
+    if (!receiptId || running) return;
+    setRunning(true);
+    setErr(null);
+    setPasteHint(null);
+    try {
+      const outcome = await fetchBuilderPortableExport(receiptId);
+      if (!outcome.ok) {
+        setErr("This receipt’s portable bundle could not be loaded. Retry or paste an exported copy.");
+        return;
+      }
+      setTradeEdgeSignal(false);
+      setPasteRaw(JSON.stringify(outcome.bundle, null, 2));
+      setPasteHint("Receipt loaded. Run the verification checks to see its current status.");
+      setStep("paste");
+    } finally {
+      setRunning(false);
+    }
+  };
+
   const runPaste = useCallback(async () => {
     setTradeEdgeSignal(false);
     if (running) return;
@@ -332,6 +353,15 @@ export function IndependentVerificationFlow() {
             {INDEPENDENT_VERIFY_ENTRY_COPY.subline}
           </p>
         </header>
+      )}
+
+      {receiptId && step === "choose" && (
+        <div style={{ overflowWrap: "anywhere" }}>
+          <p>Saved receipt <code>{receiptId}</code></p>
+          <Btn size="md" disabled={running} onClick={() => void loadSavedReceipt()}>
+            {running ? "Loading receipt…" : "Load saved receipt"}
+          </Btn>
+        </div>
       )}
 
       {loadError && step === "choose" && (

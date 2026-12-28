@@ -14,7 +14,7 @@ import { VerifyClient } from "./VerifyClient";
 import { resolveRegistryAsset } from "@/lib/data/registryAssets";
 
 interface PageProps {
-  searchParams?: { q?: string; mode?: string };
+  searchParams?: { q?: string; mode?: string; receipt_id?: string };
 }
 
 const DEVELOPER_MODES = new Set(["developer", "receipt", "registry", "credential", "policy"]);
@@ -34,13 +34,16 @@ export default function VerifyPage({ searchParams }: PageProps) {
     }
   }
 
-  const developer = isDeveloperWorkbench(searchParams?.mode);
+  const requestedReceipt = searchParams?.receipt_id;
+  const receiptId = searchParams?.mode === "receipt" && typeof requestedReceipt === "string" &&
+    /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(requestedReceipt) ? requestedReceipt : undefined;
+  const developer = !receiptId && isDeveloperWorkbench(searchParams?.mode);
 
   if (!developer) {
     return (
       <AbxPageShell accent="verify" maxWidth={720}>
         <div style={{ padding: "clamp(1.25rem, 4vw, 2rem) clamp(1rem, 3vw, 1.5rem) clamp(2rem, 6vw, 3rem)" }}>
-          <IndependentVerificationFlow />
+          <IndependentVerificationFlow receiptId={receiptId} key={receiptId ?? "default"} />
         </div>
       </AbxPageShell>
     );

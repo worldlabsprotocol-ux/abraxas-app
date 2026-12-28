@@ -123,7 +123,9 @@ export default function WorkforcePage() {
       const outcome = await request<{ events: AuditEvent[] }>(route + "?view=audit");
       setEvents(outcome.events);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Audit history is unavailable.");
+      const message = failure instanceof Error ? failure.message : "Audit history is unavailable.";
+      await reload();
+      setError(message);
     } finally {
       setBusy(false);
     }
@@ -136,7 +138,9 @@ export default function WorkforcePage() {
     try {
       setOperations(await request<OperationsSummary>(route + "?view=operations"));
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Partner Flow health is unavailable.");
+      const message = failure instanceof Error ? failure.message : "Partner Flow health is unavailable.";
+      await reload();
+      setError(message);
     } finally {
       setBusy(false);
     }

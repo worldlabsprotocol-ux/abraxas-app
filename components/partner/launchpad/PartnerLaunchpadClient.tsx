@@ -9,7 +9,6 @@ import { PageHeader, ContentCard } from "@/components/redesign/RedesignContent";
 import { Btn } from "@/components/redesign/ui";
 import { LAUNCHPAD_TEST_SCENARIOS } from "@/lib/partner/launchpad/testScenarios";
 import type { LaunchpadIntegrationDocs } from "@/lib/partner/launchpad/integrationDocs";
-import { slugifyLaunchpadApplication } from "@/lib/partner/launchpad/slug";
 import { hasProductionLaunchpadCallback, isProductionLaunchpadCallback } from "@/lib/partner/launchpad/productionCallbackReadiness";
 import { CUSTOM_LAUNCHPAD_CLAIMS, CUSTOM_LAUNCHPAD_POLICY_TEMPLATE_ID } from "@/lib/partner/launchpad/customPolicy";
 import { SANDBOX_INSTITUTIONAL_PROTOCOL_ACCESS_SEQUENCE } from "@/lib/partner/sandboxInstitutionalProtocolAccess";
@@ -203,7 +202,6 @@ export function PartnerLaunchpadClient({
 
   const [applicationName, setApplicationName] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [partnerId, setPartnerId] = useState("");
   const [policyTemplateId, setPolicyTemplateId] = useState("age_21_retail");
   const [returnUrl, setReturnUrl] = useState("http://localhost:3000/callback");
   const [newReturnUrl, setNewReturnUrl] = useState("");
@@ -483,11 +481,6 @@ export function PartnerLaunchpadClient({
     setStep(merchantJourney.currentStage as WizardStep);
   }, [merchantJourney]);
 
-  useEffect(() => {
-    if (applicationName && !partnerId) {
-      setPartnerId(slugifyLaunchpadApplication(applicationName));
-    }
-  }, [applicationName, partnerId]);
 
   useEffect(() => {
     const firstReturnUrl = activeApp?.allowed_return_urls[0];
@@ -565,6 +558,11 @@ export function PartnerLaunchpadClient({
   }
 
   async function provisionApplication() {
+    const partnerId = workspace?.partner_id;
+    if (!workspace?.can_create_application || !partnerId) {
+      setError("An authorized organization session is required to create an application.");
+      return;
+    }
     setError("");
     const res = await fetch("/api/launchpad/applications", {
       method: "POST",
@@ -946,7 +944,7 @@ export function PartnerLaunchpadClient({
       ) : (
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem", flexWrap: "wrap", gap: "0.5rem" }}>
           <div style={{ fontFamily: FONT, fontSize: "0.78rem", color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            {workspace?.display_name ?? partnerId}
+            {workspace?.display_name ?? "Organization"}
             <EnvironmentBadge environment={workspace?.environment ?? "sandbox"} />
           </div>
           <Btn variant="ghost" size="sm" onClick={() => void signOut()}>Sign out</Btn>
@@ -1039,7 +1037,7 @@ export function PartnerLaunchpadClient({
                   void provisionApplication();
                 }}
                 continueLabel={activeApp ? "Continue" : "Create test app"}
-                continueDisabled={!activeApp && !applicationName.trim()}
+                continueDisabled={!activeApp && (!workspace?.can_create_application || !applicationName.trim())}
               />
               {!activeApp && (
                 <div style={{ marginTop: "0.85rem", display: "grid", gap: "0.65rem" }}>
@@ -1142,14 +1140,9 @@ export function PartnerLaunchpadClient({
                 Where should customers return after verification?
                 <input value={returnUrl} onChange={(e) => setReturnUrl(e.target.value)} placeholder="https://your-site.example.com/verification-result" style={inputStyle} />
               </label>
-              <details style={{ marginBottom: "0.75rem" }}>
-                <summary style={{ fontFamily: FONT, fontSize: "0.72rem", fontWeight: 700, cursor: "pointer" }}>Advanced options</summary>
-                <label style={{ ...labelStyle, marginTop: "0.65rem" }}>
-                  Partner identifier
-                  <input value={partnerId} onChange={(e) => setPartnerId(e.target.value)} style={inputStyle} />
-                </label>
-              </details>
-              <Btn size="sm" onClick={() => void provisionApplication()}>Create test app</Btn>
+              {workspace?.can_create_application ? (
+                <Btn size="sm" onClick={() => void provisionApplication()}>Create test app</Btn>
+              ) : <p role="status">Ask an organization owner or administrator to create the application.</p>}
             </>
           )}
           {activeApp && (
