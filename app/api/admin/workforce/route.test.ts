@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { GET, POST } from "./route";
 
-const mocks = vi.hoisted(() => ({ identity: vi.fn(), rpc: vi.fn() }));
+const mocks = vi.hoisted(() => ({ identity: vi.fn(), rpc: vi.fn(), health: vi.fn() }));
 vi.mock("@/lib/admin/workforceIdentity", () => ({ resolveWorkforceIdentity: mocks.identity }));
 vi.mock("@/lib/persistence/admin", () => ({ requirePersistenceAdmin: () => ({ rpc: mocks.rpc }) }));
+vi.mock("@/lib/partner/partnerFlowHealth", () => ({ buildPartnerFlowHealthReport: mocks.health }));
 const actor = "staff_" + "a".repeat(64);
 const target = "staff_" + "b".repeat(64);
 const origin = "https://example.test";
@@ -49,5 +50,28 @@ describe("scoped workforce route", () => {
     expect(mocks.rpc).toHaveBeenCalledWith("abraxas_workforce", {
       p_actor: actor, p_action: "invite", p_target: target, p_role: "administrator", p_invite: null,
     });
+  });
+  it("permits aggregate operations monitoring and denies it after the live role is removed", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: { ok: true, role: "operations" }, error: null });
+    mocks.health.mockResolvedValueOnce({
+      window_hours: 24, generated_at: "2026-12-04T12:00:00Z",
+      sources: { partner_api_usage: true },
+      rate_limit: { backend: "internal" },
+      telemetry: { total_requests: 9, error_total: 2, rate_limited_total: 1, audit_persistence_failures: 0,
+        by_endpoint: [{ partner_ids: ["sensitive-tenant"], policy_ids: ["sensitive-policy"] }] },
+    });
+    const result = await GET(request("?view=operations"));
+    expect(result.status).toBe(200);
+    expect(await result.json()).toEqual({
+      ok: true, window_hours: 24, generated_at: "2026-12-04T12:00:00Z", observed_usage: "durable_sample",
+      requests: 9, errors: 2, rate_limited: 1, audit_persistence_failures: 0,
+    });
+    expect(mocks.rpc).toHaveBeenCalledWith("abraxas_workforce", expect.objectContaining({ p_actor: actor, p_action: "overview" }));
+
+    for (const role of [null, "security", "auditor"]) {
+      mocks.rpc.mockResolvedValueOnce({ data: { ok: true, role }, error: null });
+      expect((await GET(request("?view=operations"))).status).toBe(403);
+    }
+    expect(mocks.health).toHaveBeenCalledTimes(1);
   });
 });

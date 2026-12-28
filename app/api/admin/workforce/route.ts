@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveWorkforceIdentity } from "@/lib/admin/workforceIdentity";
+import { buildPartnerFlowHealthReport } from "@/lib/partner/partnerFlowHealth";
 import { requirePersistenceAdmin } from "@/lib/persistence/admin";
 
 export const dynamic = "force-dynamic";
@@ -25,10 +26,28 @@ async function execute(req: NextRequest, action: string, target: string | null =
     }
     if (!actor) return failure("sign_in_required", 401);
     const { data, error } = await requirePersistenceAdmin().rpc("abraxas_workforce", {
-      p_actor: actor.id, p_action: action, p_target: target, p_role: role, p_invite: invitation,
+      p_actor: actor.id, p_action: action === "operations" ? "overview" : action,
+      p_target: target, p_role: role, p_invite: invitation,
     });
     if (error || !data) return failure("workforce_unavailable", 503);
     if (!data.ok) return failure(data.code, data.code === "denied" ? 403 : 409);
+    if (action === "operations") {
+      if (data.role !== "owner" && data.role !== "administrator" && data.role !== "operations") {
+        return failure("denied", 403);
+      }
+      const report = await buildPartnerFlowHealthReport(24);
+      return respond({
+        ok: true,
+        window_hours: report.window_hours,
+        generated_at: report.generated_at,
+        observed_usage: report.sources.partner_api_usage ? "durable_sample"
+          : report.sources.in_memory_telemetry ? "runtime_sample" : "unavailable",
+        requests: report.telemetry.total_requests,
+        errors: report.telemetry.error_total,
+        rate_limited: report.telemetry.rate_limited_total,
+        audit_persistence_failures: report.telemetry.audit_persistence_failures,
+      });
+    }
     return respond(action === "overview" ? { ...data, identity: actor } : data);
   } catch {
     return failure("workforce_unavailable", 503);
@@ -37,7 +56,7 @@ async function execute(req: NextRequest, action: string, target: string | null =
 
 export function GET(req: NextRequest) {
   const view = req.nextUrl.searchParams.get("view");
-  return execute(req, view === "access" ? "access" : view === "audit" ? "audit" : "overview");
+  return execute(req, view === "access" || view === "audit" || view === "operations" ? view : "overview");
 }
 
 export async function POST(req: NextRequest) {

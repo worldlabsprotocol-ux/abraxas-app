@@ -9,6 +9,15 @@ type Role = "owner" | DelegatedRole;
 type Member = { identity_id: string; role: Role; status: string; expires_at: string | null };
 type Invitation = { id: string; role: DelegatedRole; expires_at: string; target_id?: string };
 type AuditEvent = { actor_id: string; target_id: string; action: string; previous_role: Role | null; role: Role | null; created_at: string };
+type OperationsSummary = {
+  window_hours: number;
+  generated_at: string;
+  observed_usage: "durable_sample" | "runtime_sample" | "unavailable";
+  requests: number;
+  errors: number;
+  rate_limited: number;
+  audit_persistence_failures: number;
+};
 type Overview = {
   identity: { id: string; email: string | null };
   role: Role | null;
@@ -21,9 +30,9 @@ const route = "/api/admin/workforce";
 const roles: DelegatedRole[] = ["administrator", "operations", "security", "auditor"];
 const scopedRoles: DelegatedRole[] = ["operations", "auditor"];
 const permissions: Record<Role, string> = {
-  owner: "Manage company grants and review the workforce audit.",
-  administrator: "Manage operations and auditor grants.",
-  operations: "View the company workforce roster.",
+  owner: "Manage company grants, review the workforce audit, and monitor Partner Flow.",
+  administrator: "Manage operations and auditor grants and monitor Partner Flow.",
+  operations: "View the company workforce roster and monitor Partner Flow.",
   security: "Review workforce access and audit history.",
   auditor: "Read workforce audit history.",
 };
@@ -50,6 +59,7 @@ function expired(value: string) { return new Date(value).getTime() <= Date.now()
 
 export default function WorkforcePage() {
   const [overview, setOverview] = useState<Overview | null>(null);
+  const [operations, setOperations] = useState<OperationsSummary | null>(null);
   const [events, setEvents] = useState<AuditEvent[] | null>(null);
   const [target, setTarget] = useState("");
   const [role, setRole] = useState<DelegatedRole>("operations");
@@ -61,6 +71,7 @@ export default function WorkforcePage() {
 
   const reload = useCallback(async () => {
     setLoading(true);
+    setOperations(null);
     setEvents(null);
     setError("");
     try {
@@ -77,6 +88,7 @@ export default function WorkforcePage() {
 
   const canManage = overview?.role === "owner" || overview?.role === "administrator";
   const canAudit = overview?.role === "owner" || overview?.role === "security" || overview?.role === "auditor";
+  const canMonitor = canManage || overview?.role === "operations";
   const availableRoles = overview?.role === "owner" ? roles : scopedRoles;
   const controlsDisabled = busy || loading;
   const invitationRole = availableRoles.includes(role) ? role : "operations";
@@ -109,6 +121,19 @@ export default function WorkforcePage() {
       setEvents(outcome.events);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Audit history is unavailable.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function monitorOperations() {
+    setBusy(true);
+    setError("");
+    setOperations(null);
+    try {
+      setOperations(await request<OperationsSummary>(route + "?view=operations"));
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Partner Flow health is unavailable.");
     } finally {
       setBusy(false);
     }
@@ -205,6 +230,21 @@ export default function WorkforcePage() {
           </form>
           <h3>Pending invitations</h3>
           {invitations(overview.pending, false)}
+        </ContentCard>}
+        {canMonitor && <ContentCard title="Partner Flow operations">
+          <Btn size="sm" variant="secondary" disabled={controlsDisabled} onClick={() => void monitorOperations()}>Check Partner Flow activity</Btn>
+          {operations && (
+            operations.observed_usage === "unavailable" ? <p role="status">No usage sample was available. Operational health is unknown.</p> :
+              <div role="status">
+                <p>{operations.observed_usage === "durable_sample" ? "Database usage sample" : "Current runtime sample"} · {operations.window_hours} hours · {date(operations.generated_at)}</p>
+                <dl>
+                  <dt>Requests observed</dt><dd>{operations.requests}</dd>
+                  <dt>Errors observed</dt><dd>{operations.errors}</dd>
+                  <dt>Rate-limited requests</dt><dd>{operations.rate_limited}</dd>
+                  <dt>Audit storage failures</dt><dd>{operations.audit_persistence_failures}</dd>
+                </dl>
+              </div>
+          )}
         </ContentCard>}
         {canAudit && <ContentCard title="Workforce audit">
           <Btn size="sm" variant="secondary" disabled={controlsDisabled} onClick={() => void inspectAudit()}>Load audit history</Btn>
