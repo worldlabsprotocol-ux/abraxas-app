@@ -24,9 +24,10 @@ for (const width of [1440, 390]) {
 
 test("Launchpad exits loading and retries after initialization fails", async ({ page }) => {
   let attempts = 0;
+  let available = false;
   await page.route("**/api/launchpad/auth/session", async (route) => {
     attempts++;
-    if (attempts === 1) await route.abort();
+    if (!available) await route.abort();
     else await route.fulfill({ json: { authenticated: false } });
   });
   await page.route("**/api/launchpad/policies", (route) => route.fulfill({ json: { policies: [] } }));
@@ -34,8 +35,11 @@ test("Launchpad exits loading and retries after initialization fails", async ({ 
   await page.goto("/developers/launchpad?app=fixture-app", { waitUntil: "domcontentloaded" });
   const retry = page.getByRole("button", { name: "Retry workspace" });
   await expect(retry).toBeVisible({ timeout: 60_000 });
+  const initialAttempts = attempts;
+  available = true;
   await retry.click();
   await expect(retry).toHaveCount(0);
   await expect(page.getByText("Loading workspace…")).toHaveCount(0);
-  expect(attempts).toBe(2);
+  await expect(page.getByRole("heading", { name: "Continue your workspace" })).toBeVisible();
+  expect(attempts).toBeGreaterThan(initialAttempts);
 });

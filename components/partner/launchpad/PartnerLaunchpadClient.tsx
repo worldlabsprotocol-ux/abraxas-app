@@ -380,16 +380,18 @@ export function PartnerLaunchpadClient({
   }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
     void (async () => {
       setLoading(true);
       setError("");
       try {
         const [sessionRes, policiesRes] = await Promise.all([
-          fetch("/api/launchpad/auth/session", { credentials: "include" }),
-          fetch("/api/launchpad/policies"),
+          fetch("/api/launchpad/auth/session", { credentials: "include", signal: controller.signal }),
+          fetch("/api/launchpad/policies", { signal: controller.signal }),
         ]);
         const sessionData = await sessionRes.json();
         const policiesData = await policiesRes.json();
+        if (controller.signal.aborted) return;
         if (policiesData.policies) setPolicies(policiesData.policies);
         if (typeof window !== "undefined" && policiesData.policies?.length) {
           const requestedTemplate = new URLSearchParams(window.location.search).get("template")
@@ -401,8 +403,9 @@ export function PartnerLaunchpadClient({
         if (sessionData.authenticated) {
           await refreshWorkspace();
         } else if (typeof window !== "undefined") {
-          const nativeRes = await fetch("/api/auth/native/session", { credentials: "include" });
+          const nativeRes = await fetch("/api/auth/native/session", { credentials: "include", signal: controller.signal });
           const nativeData = (await nativeRes.json()) as { authenticated?: boolean };
+          if (controller.signal.aborted) return;
           setNativeAccountSignedIn(Boolean(nativeData.authenticated));
           if (nativeData.authenticated) {
             const appId = parseLaunchpadApplicationIdFromSearch(window.location.search);
@@ -415,13 +418,15 @@ export function PartnerLaunchpadClient({
           }
         }
       } catch {
+        if (controller.signal.aborted) return;
         setWorkspace(null);
         setAuthenticated(false);
         setError("Launchpad could not load your workspace. Retry to continue.");
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     })();
+    return () => controller.abort();
   }, [refreshWorkspace, workspaceAttempt]);
 
   useEffect(() => {
