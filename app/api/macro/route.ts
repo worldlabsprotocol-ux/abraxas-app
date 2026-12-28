@@ -3,6 +3,9 @@
 
 import { NextResponse } from "next/server";
 
+// External market data must load on request, outside the static build.
+export const revalidate = 0;
+
 const DEFILLAMA_TVL_URL = "https://api.llama.fi/v2/chains";
 const DEFILLAMA_STABLE_URL = "https://stablecoins.llama.fi/stablecoins?includePrices=true";
 
