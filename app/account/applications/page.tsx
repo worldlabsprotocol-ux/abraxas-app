@@ -7,6 +7,7 @@ import { PageHeader, ContentCard } from "@/components/redesign/RedesignContent";
 import { Btn } from "@/components/redesign/ui";
 import { PartnerLaunchpadSessionPanel } from "@/components/account/PartnerLaunchpadSessionPanel";
 import { NativeAccountSolanaPanel } from "@/components/account/NativeAccountSolanaPanel";
+import { OrganizationTeamPanel } from "@/components/account/OrganizationTeamPanel";
 import { AccountSessionsNotice } from "@/components/account/AccountSessionsNotice";
 import {
   ACCOUNT_APPLICATIONS_SUBHEAD,
@@ -107,6 +108,16 @@ export default function AccountApplicationsPage() {
           />
         </Suspense>
       </ContentCard>
+
+      {overview?.native_account.account_id && (
+        <OrganizationTeamPanel
+          key={overview.native_account.account_id}
+          accountId={overview.native_account.account_id}
+          memberships={overview.native_account.partner_memberships}
+          activePartner={overview.partner_console.partner_id}
+          onMembershipChange={() => void refetch()}
+        />
+      )}
 
       <ContentCard title="Institutional developer journey">
         <p style={{ fontSize: "0.78rem", color: "var(--text-secondary)", lineHeight: 1.6, marginTop: 0 }}>
