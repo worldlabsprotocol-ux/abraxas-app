@@ -25,6 +25,21 @@ async function execute(req: NextRequest, action: string, target: string | null =
         reason: actor ? "authorized" : "no_session" });
     }
     if (!actor) return failure("sign_in_required", 401);
+    if (action.startsWith("recovery_")) {
+      const { data, error } = await requirePersistenceAdmin().rpc("abraxas_owner_recovery_intake", {
+        p_scope: "company", p_tenant: "company", p_actor: actor.id,
+        p_action: action.slice("recovery_".length), p_ref: target, p_id: invitation,
+      });
+      if (error || !data) return failure("workforce_unavailable", 503);
+      return respond(data, data.ok ? 200 : data.code === "denied" ? 403 : 409);
+    }
+    if (action.startsWith("ownership_")) {
+      const { data, error } = await requirePersistenceAdmin().rpc("abraxas_workforce_handover", {
+        p_actor: actor.id, p_action: action.slice("ownership_".length), p_target: target, p_id: invitation,
+      });
+      if (error || !data) return failure("workforce_unavailable", 503);
+      return respond(data, data.ok ? 200 : data.code === "denied" ? 403 : 409);
+    }
     const { data, error } = await requirePersistenceAdmin().rpc("abraxas_workforce", {
       p_actor: actor.id, p_action: action === "operations" ? "overview" : action,
       p_target: target, p_role: role, p_invite: invitation,
@@ -56,6 +71,8 @@ async function execute(req: NextRequest, action: string, target: string | null =
 
 export function GET(req: NextRequest) {
   const view = req.nextUrl.searchParams.get("view");
+  if (view === "recovery") return execute(req, "recovery_list");
+  if (view === "ownership") return execute(req, "ownership_list");
   return execute(req, view === "access" || view === "audit" || view === "operations" ? view : "overview");
 }
 
@@ -66,6 +83,22 @@ export async function POST(req: NextRequest) {
   const body: unknown = await req.json().catch(() => null);
   if (!body || typeof body !== "object") return failure("invalid_input", 400);
   const { action, target, role, invitation, confirmed } = body as Record<string, unknown>;
+  if (action === "recovery_submit") {
+    if (typeof target !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$/.test(target)) return failure("invalid_input", 400);
+    return execute(req, action, target);
+  }
+  if (action === "recovery_cancel") {
+    if (typeof invitation !== "string" || !invitationPattern.test(invitation)) return failure("invalid_input", 400);
+    return execute(req, action, null, null, invitation);
+  }
+  if (action === "ownership_propose") {
+    if (typeof target !== "string" || !identityPattern.test(target)) return failure("invalid_input", 400);
+    return execute(req, action, target);
+  }
+  if (action === "ownership_approve" || action === "ownership_complete" || action === "ownership_cancel") {
+    if (typeof invitation !== "string" || !invitationPattern.test(invitation)) return failure("invalid_input", 400);
+    return execute(req, action, null, null, invitation);
+  }
   if (action === "accept" || action === "cancel") {
     if (typeof invitation !== "string" || !invitationPattern.test(invitation)) return failure("invalid_input", 400);
     return execute(req, action, null, null, invitation);

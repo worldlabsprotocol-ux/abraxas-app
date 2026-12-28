@@ -74,4 +74,20 @@ describe("scoped workforce route", () => {
     }
     expect(mocks.health).toHaveBeenCalledTimes(1);
   });
+  it("binds succession to the authenticated workforce actor and rejects unknown recovery mutations", async () => {
+    const id = "a1fb4988-d84c-4657-a199-6883f54981b3";
+    expect((await POST(request("", { action: "ownership_complete", invitation: id, actor: target }))).status).toBe(200);
+    expect(mocks.rpc).toHaveBeenLastCalledWith("abraxas_workforce_handover", {
+      p_actor: actor, p_action: "complete", p_target: null, p_id: id,
+    });
+    expect((await POST(request("", { action: "recovery_complete", invitation: id }))).status).toBe(400);
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends evidence references only into company recovery intake", async () => {
+    expect((await POST(request("", { action: "recovery_submit", target: "CASE-123", scope: "customer" }))).status).toBe(200);
+    expect(mocks.rpc).toHaveBeenLastCalledWith("abraxas_owner_recovery_intake", {
+      p_actor: actor, p_scope: "company", p_tenant: "company", p_action: "submit", p_ref: "CASE-123", p_id: null,
+    });
+  });
 });
