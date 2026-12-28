@@ -8,6 +8,16 @@ The correction uses the same validated institutional pool as readiness for the t
 
 ## Preflight before any apply approval
 
+Run the existing readiness CLI from an approved operator runner with the deployed institutional configuration injected directly into the process by the existing secret store. Use the reviewed candidate checkout and its lockfile-installed dependencies:
+
+```sh
+node --conditions=react-server --import tsx scripts/operations/verify-sovereign-authority-store-readiness.ts
+```
+
+The runner must supply `ABRAXAS_PREFLIGHT_EXPECTED_DATABASE` and `ABRAXAS_PREFLIGHT_EXPECTED_ROLE` from the approved Production binding inventory, plus `ABRAXAS_PREFLIGHT_APPLICATION_ID` and `ABRAXAS_PREFLIGHT_PARTNER_ID` for the independently authorized sandbox. Confirm the runner injection is bound to the actual Production configuration, since database and role names alone do not uniquely identify a server. The CLI refuses to proceed if the institutional harness writer is not selected. It performs parameterized reads and catalog checks in a read-only transaction and rolls it back. Keep its database and role identifiers in restricted operator records. It never invokes the locking RPC, executes a write to test RLS, or exports a receipt.
+
+An exit status of 2 reports an incomplete or blocked preflight, including `migration_159_relations_absent` when authority agrees and the three harness relations are missing. Use that result with the reviewed operator preflight to bind the three-table supplement and the separate lock grant to the verified target. `ready` establishes the checked writer catalog and authority agreement only. A runtime with applicable write RLS needs separately authorized policy validation. Neither result authorizes migration application, execution, or release.
+
 - Connect only to the institutional database used by `getSovereignStagingPgPool`. Record the effective writer role, database identity, TLS policy, migration operator, current backups, and live deployment rollback target through existing authorized tooling. Database labels alone are insufficient. Keep the connection string private.
 - Verify `public.partners(partner_id text)` and `public.partner_launchpad_applications(id uuid)` exist with unique referenced keys. Verify the runtime role can query the latter by `id, partner_id, policy_id, policy_version, environment, status, authority_source_revision`. Verify `gen_random_uuid()` is available. Confirm the existing authorized provisioning path creates the same tenant-bound application and partner on this target. The #1045 diagnostic did not check parent tables or their rows. Missing or divergent parent identity is a release blocker.
 - Verify all three target relations are absent, or that all three match the reviewed definitions on a repeat execution. Stop on a partial or incompatible definition, different owner, orphan dependency, or apply race. Confirm CREATE and REFERENCES for the operator, expected schema USAGE for the runtime role, and RLS behavior under the runtime role. An RLS-bound runtime role with no approved applicable policy is a blocker. Preserve RLS and do not add BYPASSRLS or broaden role membership.
