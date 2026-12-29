@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import pg from "pg";
 import { Keypair } from "@solana/web3.js";
 import { NextRequest } from "next/server";
+import { authorityCheckpointFromStatement } from "@abraxas/independent-verifier";
 import { applySovereignSliceSchema } from "@/lib/persistence/boundary/sovereignSlice/bootstrap";
 import { resetSovereignStagingPgPoolForTests } from "@/lib/persistence/boundary/sovereignStagingPg";
 import { signWalletScopedTrustMessage } from "@/lib/protocolExecution/walletSovereignTrustPath";
@@ -21,6 +22,9 @@ import {
 } from "./partnerTrustExecutionJourney";
 import { authorizePartnerTrustExecution } from "./partnerTrustExecutionService";
 import { verifyTrustExecutionMaterial, buildDemoTrustAnchorFromEnv } from "./verifyTrustExecutionMaterial";
+import { loadCommittedTrustExecutionReceiptForExport } from "./loadTrustExecutionOutcomeReceipt";
+import { verifyPortableBundle } from "@/lib/partner/portableIndependentVerification";
+import { describeConfiguredIssuerAuthority } from "@/lib/persistence/boundary/issuerAuthority/registryContinuity";
 
 const PROOF = process.env.ABRAXAS_SOVEREIGN_OPERATIONAL_PROOF === "1";
 const describeProof = PROOF ? describe : describe.skip;
@@ -187,6 +191,75 @@ describeProof("Sovereign hosted handoff and evaluate continuation", () => {
       });
       expect(independent.cryptographically_authentic).toBe(true);
     }
+    const receiptId = authorizeBody.execution.receipt_id as string;
+    resetSovereignStagingPgPoolForTests();
+    const receipt = await loadCommittedTrustExecutionReceiptForExport(receiptId);
+    expect(receipt).toMatchObject({ applicationId: APP_A, record: { id: receiptId, partner_id: PARTNER, policy_id: POLICY } });
+    if (!receipt || !anchor || !material?.signed_issuer_authority) {
+      throw new Error("Committed issuer receipt or fixture trust material unavailable");
+    }
+    const anchorKeyId = anchor.anchor_key_id;
+    const issuer = describeConfiguredIssuerAuthority({ anchorKeyId });
+    if (!issuer.ok) throw new Error(`Fixture issuer configuration failed: ${issuer.reason}`);
+    const checkpoint = authorityCheckpointFromStatement(material.signed_issuer_authority);
+    await pool.query(
+      `insert into public.issuer_authority_registry_continuity
+         (environment, registry_version, authority_state_digest, anchor_key_id)
+       values ($1, $2, $3, $4)`,
+      [issuer.environment, checkpoint.acceptedRegistryVersion, issuer.authorityStateDigest, anchorKeyId],
+    );
+    const { GET: exportPortable } = await import("@/app/api/receipts/[receiptId]/portable-verification/route");
+    const exportSameReceipt = () => exportPortable(
+      new NextRequest(`http://localhost/api/receipts/${encodeURIComponent(receiptId)}/portable-verification`),
+      { params: Promise.resolve({ receiptId }) },
+    );
+    vi.stubEnv("ABRAXAS_PERSISTENCE_BACKEND", "postgres_direct");
+    let portable;
+    let revokedPortable;
+    try {
+      const exported = await exportSameReceipt();
+      portable = await exported.json();
+      if (!exported.ok) throw new Error(`Portable export failed: ${portable.error}`);
+      await pool.query("update public.decision_receipts set revoked_at = now(), status = 'revoked' where id = $1", [receiptId]);
+      const revoked = await exportSameReceipt();
+      revokedPortable = await revoked.json();
+      if (!revoked.ok) throw new Error(`Revoked portable export failed: ${revokedPortable.error}`);
+    } finally {
+      vi.unstubAllEnvs();
+      await pool.query("update public.decision_receipts set revoked_at = null, status = 'active' where id = $1", [receiptId]);
+    }
+    expect(portable.bundle.decision_receipt.id).toBe(receiptId);
+    const verified = verifyPortableBundle({
+      bundle: portable.bundle, integratorPinnedTrustAnchor: anchor, partnerId: PARTNER, policyId: POLICY,
+      ...checkpoint,
+    });
+    expect(verified.failure_codes).toEqual([]);
+    expect(verified).toMatchObject({
+      cryptographically_authentic: true, issuer_currently_authorized: true,
+      policy_and_audience_match: true, status_evidence_authentic: true, currently_acceptable: "yes",
+    });
+    expect(revokedPortable.bundle.decision_receipt.id).toBe(receiptId);
+    expect(revokedPortable.bundle.signed_status_statement.payload.receipt_status).toBe("revoked");
+    expect(verifyPortableBundle({
+      bundle: revokedPortable.bundle, integratorPinnedTrustAnchor: anchor, partnerId: PARTNER, policyId: POLICY,
+      ...checkpoint,
+    })).toMatchObject({ cryptographically_authentic: true, currently_acceptable: "no" });
+    expect(verifyPortableBundle({
+      bundle: portable.bundle, integratorPinnedTrustAnchor: anchor, partnerId: OTHER_PARTNER, policyId: POLICY,
+      ...checkpoint,
+    }).policy_and_audience_match).toBe(false);
+    const tamperedBundle = structuredClone(portable.bundle);
+    tamperedBundle.decision_receipt.signature = "invalid-signature";
+    expect(verifyPortableBundle({
+      bundle: tamperedBundle, integratorPinnedTrustAnchor: anchor, partnerId: PARTNER, policyId: POLICY,
+      ...checkpoint,
+    }).cryptographically_authentic).toBe(false);
+    expect(verifyPortableBundle({
+      bundle: portable.bundle, integratorPinnedTrustAnchor: anchor, partnerId: PARTNER, policyId: POLICY,
+      now: new Date(Date.parse(portable.bundle.decision_receipt.expires_at) + 1_000),
+      ...checkpoint,
+    }).currently_acceptable).not.toBe("yes");
+    expect(await loadCommittedTrustExecutionReceiptForExport("not-an-issued-receipt")).toBeNull();
 
     const retry = await executePartnerTrustExecutionJourney({
       partnerId: PARTNER,

@@ -1255,7 +1255,7 @@ export function PartnerLaunchpadClient({
                 )}
               </ContentCard>
             )}
-            <PartnerSovereignTrustExecutionPanel applicationId={activeApp.id} />
+            <PartnerSovereignTrustExecutionPanel key={activeApp.id} applicationId={activeApp.id} />
             <ContentCard title="Run a customer verification">
               <p style={bodyText}>
                 Confirm the customer experience works end to end. You should receive the eligibility result on your server, not date of birth, documents, or identity images.

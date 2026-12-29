@@ -44,6 +44,32 @@ function mapSovereignReceiptRow(row: Record<string, unknown>): DecisionReceiptRe
 import { querySovereignStagingPg } from "@/lib/persistence/boundary/sovereignStagingPg";
 import { ScopedChallengeStoreUnavailableError } from "@/lib/auth/walletAuthorization/errors";
 
+/** Public export reads only canonical receipts committed by a scoped execution. */
+export async function loadCommittedTrustExecutionReceiptForExport(receiptId: string): Promise<{
+  record: DecisionReceiptRecord;
+  applicationId: string;
+} | null> {
+  const result = await querySovereignStagingPg<Record<string, unknown>>(
+    `select r.*, o.application_id::text as export_application_id
+     from public.decision_receipts r
+     join public.wallet_scoped_trust_execution_outcomes o on o.receipt_id = r.id
+     join public.wallet_scoped_trust_challenges c on c.id = o.challenge_id
+     where r.id = $1 and r.issuance_finalized_at is not null
+           and o.partner_id = r.partner_id
+           and c.partner_id = o.partner_id and c.application_id = o.application_id
+           and c.policy_id = r.policy_id and c.policy_version = r.policy_version
+           and c.authorization_ref = o.authorization_ref and c.consumed_at is not null
+           and c.subject_pseudonym_id = r.subject_pseudonym_id
+           and o.decision_result = r.decision_result
+     limit 2`,
+    [receiptId],
+  );
+  if ("error" in result) throw new ScopedChallengeStoreUnavailableError(result.error);
+  if (result.rows.length > 1) throw new ScopedChallengeStoreUnavailableError("ambiguous_receipt_binding");
+  const row = result.rows[0];
+  return row ? { record: mapSovereignReceiptRow(row), applicationId: String(row.export_application_id) } : null;
+}
+
 export async function loadTrustExecutionOutcomeReceipt(input: {
   authorizationRef: string;
   partnerId: string;

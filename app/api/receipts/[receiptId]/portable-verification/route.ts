@@ -3,6 +3,8 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getReceiptById } from "@/lib/decisionReceipts/service";
+import { launchpadUsesInstitutionalHarnessPostgres, launchpadUsesSovereignPostgres } from "@/lib/partner/launchpad/launchpadPersistence";
+import { loadCommittedTrustExecutionReceiptForExport } from "@/lib/partner/trustExecution/loadTrustExecutionOutcomeReceipt";
 import { buildPortableVerificationBundle } from "@/lib/partner/portableIndependentVerification";
 import {
   enforcePartnerFlowRateLimit,
@@ -26,8 +28,13 @@ export async function GET(
 
   const { receiptId } = await params;
   let record: Awaited<ReturnType<typeof getReceiptById>>;
+  let sovereignApplicationId: string | undefined;
   try {
-    record = await getReceiptById(receiptId);
+    const sovereign = launchpadUsesSovereignPostgres() || launchpadUsesInstitutionalHarnessPostgres()
+      ? await loadCommittedTrustExecutionReceiptForExport(receiptId)
+      : null;
+    sovereignApplicationId = sovereign?.applicationId;
+    record = sovereign?.record ?? await getReceiptById(receiptId);
   } catch {
     recordPartnerFlowRequestOutcome({ request: req, endpoint: ENDPOINT, method: "GET", started, httpStatus: 503 });
     return NextResponse.json(
@@ -46,7 +53,7 @@ export async function GET(
     return NextResponse.json({ ok: false, error: "receipt_not_found" }, { status: 404 });
   }
 
-  const built = await buildPortableVerificationBundle({ record });
+  const built = await buildPortableVerificationBundle({ record, sovereignApplicationId });
   if (!built.ok) {
     recordPartnerFlowRequestOutcome({
       request: req,

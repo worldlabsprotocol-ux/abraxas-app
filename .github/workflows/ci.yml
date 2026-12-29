@@ -534,7 +534,7 @@ jobs:
         env:
           ABRAXAS_LAUNCHPAD_SQL_FIXTURE: "1"
       - name: Fresh sandbox trust-execution schema proof
-        run: npx vitest run --no-file-parallelism lib/partner/trustExecution/sandboxTrustExecutionSchema.integration.test.ts lib/partner/trustExecution/pendingReceiptRecovery.integration.test.ts lib/persistence/boundary/issuerAuthority/registryContinuity.test.ts lib/institutional/signing/recordedWorkflow.integration.test.ts
+        run: npx vitest run --no-file-parallelism lib/partner/trustExecution/sandboxTrustExecutionSchema.integration.test.ts lib/partner/trustExecution/pendingReceiptRecovery.integration.test.ts lib/partner/trustExecution/sovereignHostedTrustHandoff.integration.test.ts lib/persistence/boundary/issuerAuthority/registryContinuity.test.ts lib/institutional/signing/recordedWorkflow.integration.test.ts
         env:
           ABRAXAS_SOVEREIGN_OPERATIONAL_PROOF: "1"
       - name: Sovereign slice operational proof (no Supabase)

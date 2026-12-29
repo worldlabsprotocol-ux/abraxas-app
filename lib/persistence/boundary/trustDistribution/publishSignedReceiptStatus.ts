@@ -84,6 +84,7 @@ export async function publishSignedReceiptStatusFromSovereignEvaluation(input: {
   signedIssuerAuthorityEnvironment: "demo" | "production";
   statementTtlSeconds?: number;
   env?: Record<string, string | undefined>;
+  sovereignOnly?: boolean;
 }): Promise<SignedReceiptStatusStatement | { ok: false; reason: string }> {
   const env = input.env ?? process.env;
   if (!input.evaluation.store_available) {
@@ -102,6 +103,7 @@ export async function publishSignedReceiptStatusFromSovereignEvaluation(input: {
   const version = await nextSignedStatusVersion({
     receiptId: input.record.id,
     env,
+    sovereignOnly: input.sovereignOnly,
   });
   if (typeof version !== "number") return { ok: false, reason: version.error };
   const payload = receiptStatusPayloadFromEvaluation({

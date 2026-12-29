@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 import Link from "next/link";
 import { ContentCard } from "@/components/redesign/RedesignContent";
 import { Btn } from "@/components/redesign/ui";
+import { BuilderPortableReceiptExportPanel } from "@/components/developers/BuilderPortableReceiptExportPanel";
 
 type IndependentVerificationView =
   | { currently_acceptable?: string; cryptographically_authentic?: boolean }
@@ -71,6 +72,8 @@ export function PartnerSovereignTrustExecutionPanel({ applicationId }: { applica
         return;
       }
       setJourney(data.journey);
+    } catch {
+      setError("Could not start trust execution. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -102,6 +105,8 @@ export function PartnerSovereignTrustExecutionPanel({ applicationId }: { applica
         ...data.journey,
         independent_verification: data.independent_verification ?? data.journey.independent_verification,
       });
+    } catch {
+      setError("Could not confirm execution. Refresh status before retrying.");
     } finally {
       setBusy(false);
     }
@@ -146,7 +151,7 @@ export function PartnerSovereignTrustExecutionPanel({ applicationId }: { applica
         )}
       </div>
 
-      {error && <p style={{ color: "var(--danger, #f87171)", fontSize: "0.875rem" }}>{error}</p>}
+      {error && <p role="alert" style={{ color: "var(--danger, #f87171)", fontSize: "0.875rem" }}>{error}</p>}
 
       {journey && (
         <dl style={{ fontSize: "0.8125rem", display: "grid", gap: "0.35rem" }}>
@@ -185,6 +190,9 @@ export function PartnerSovereignTrustExecutionPanel({ applicationId }: { applica
             </div>
           )}
         </dl>
+      )}
+      {journey?.phase === "executed" && journey.receipt_id && (
+        <BuilderPortableReceiptExportPanel key={journey.receipt_id} receiptId={journey.receipt_id} />
       )}
     </ContentCard>
   );

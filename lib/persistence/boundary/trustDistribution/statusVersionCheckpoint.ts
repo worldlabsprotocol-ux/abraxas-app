@@ -99,10 +99,11 @@ async function bumpCheckpointOnPool(
 export async function nextSignedStatusVersion(input: {
   receiptId: string;
   env?: Record<string, string | undefined>;
+  sovereignOnly?: boolean;
 }): Promise<number | { error: string }> {
   const env = input.env ?? process.env;
 
-  if (persistenceUsesDirectPostgres(env)) {
+  if (!input.sovereignOnly && persistenceUsesDirectPostgres(env)) {
     try {
       const { queryAbraxasPg } = await import("@/lib/persistence/pgPool");
       const { rows } = await queryAbraxasPg<{ status_version: number }>(
@@ -131,6 +132,7 @@ export async function nextSignedStatusVersion(input: {
   if (!("error" in sovereign)) {
     return sovereign.rows[0]?.status_version ?? 1;
   }
+  if (input.sovereignOnly) return { error: "status_checkpoint_unavailable" };
 
   const demoPool = getOperationalDemoPgPool(env);
   if (demoPool) {
