@@ -64,7 +64,6 @@ describe.runIf(integrationEnabled && sandboxEnabled && Boolean(databaseUrl))(
     const otherAccountId = `abx_ac_${"d".repeat(32)}`;
     let admin: pg.Client;
     let applicationId = "";
-    let partnerId = "";
     let consoleToken = "";
     let apiKeyRaw = "";
 
@@ -130,7 +129,6 @@ describe.runIf(integrationEnabled && sandboxEnabled && Boolean(databaseUrl))(
       expect(enrollRes.status).toBe(200);
       expect(enrollRes.headers.get("cache-control")).toBe("private, no-store");
       const enrollment = await enrollRes.json();
-      partnerId = enrollment.partner_id;
       applicationId = enrollment.application.application_id;
       consoleToken = enrollRes.cookies.get("abraxas_partner_console_session")?.value ?? "";
       apiKeyRaw = enrollment.api_key_shown_once;
@@ -152,7 +150,10 @@ describe.runIf(integrationEnabled && sandboxEnabled && Boolean(databaseUrl))(
       expect(listRes.status).toBe(200);
       const listBody = await listRes.json();
       expect(listBody.ok).toBe(true);
-      expect(listBody.workspace.applications.length).toBeGreaterThan(0);
+      expect(listBody.workspace.partner_id).toBe(enrollment.partner_id);
+      expect(listBody.workspace.applications).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: applicationId }),
+      ]));
 
       const { GET: getApp, PATCH: patchApp } = await import(
         `@/app/api/launchpad/applications/[id]/route`
