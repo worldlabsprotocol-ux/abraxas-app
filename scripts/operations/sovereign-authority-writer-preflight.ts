@@ -68,13 +68,17 @@ export async function inspectWriter(
     await client.query("set local statement_timeout = '10s'");
     const { rows: [identity] } = await client.query<{
       database: string; current_role: string; login_role: string;
-      schema_usage: boolean; uuid_function: boolean;
+      schema_usage: boolean; uuid_function: boolean; elevated_role: boolean;
     }>(`select current_database() as database, current_user as current_role, session_user as login_role,
       has_schema_privilege('public','USAGE') as schema_usage,
-      has_function_privilege(to_regprocedure('pg_catalog.gen_random_uuid()'), 'EXECUTE') as uuid_function`);
-    if (!identity || identity.database !== input.database || identity.current_role !== input.role) {
+      has_function_privilege(to_regprocedure('pg_catalog.gen_random_uuid()'), 'EXECUTE') as uuid_function,
+      exists (select 1 from pg_roles r where pg_has_role(session_user, r.oid, 'MEMBER')
+        and (r.rolsuper or r.rolcreaterole or r.rolcreatedb or r.rolreplication)) as elevated_role`);
+    if (!identity || identity.database !== input.database ||
+        identity.current_role !== input.role || identity.login_role !== input.role) {
       return { result: "unexpected_database_or_role", identity };
     }
+    if (identity.elevated_role) return { result: "elevated_writer_role_denied" };
     const { rows: relations } = await client.query<CatalogRow>(catalogSql);
     const prerequisites = relations.filter((row) => !row.name.startsWith("partner_launchpad_") ||
       row.name === "partner_launchpad_applications" || row.name === "partner_launchpad_signed_receipts");
