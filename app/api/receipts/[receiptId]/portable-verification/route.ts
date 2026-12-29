@@ -25,7 +25,16 @@ export async function GET(
   if (rateLimited) return rateLimited;
 
   const { receiptId } = await params;
-  const record = await getReceiptById(receiptId);
+  let record: Awaited<ReturnType<typeof getReceiptById>>;
+  try {
+    record = await getReceiptById(receiptId);
+  } catch {
+    recordPartnerFlowRequestOutcome({ request: req, endpoint: ENDPOINT, method: "GET", started, httpStatus: 503 });
+    return NextResponse.json(
+      { ok: false, error: "portable_receipt_store_unavailable" },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  }
   if (!record) {
     recordPartnerFlowRequestOutcome({
       request: req,

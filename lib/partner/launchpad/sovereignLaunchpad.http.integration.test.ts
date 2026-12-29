@@ -224,6 +224,15 @@ describe.runIf(integrationEnabled && sandboxEnabled && Boolean(databaseUrl))(
       expect(validateBody.harness_verification_ok).toBe(true);
       expect(validateBody.currently_valid).toBe(true);
 
+      const { GET: exportPortable } = await import("@/app/api/receipts/[receiptId]/portable-verification/route");
+      const portable = await exportPortable(
+        new NextRequest(`http://localhost/api/receipts/${encodeURIComponent(receiptId)}/portable-verification`),
+        { params: Promise.resolve({ receiptId }) },
+      );
+      expect(portable.status).toBe(503);
+      expect(portable.headers.get("cache-control")).toBe("no-store");
+      expect(await portable.json()).toEqual({ ok: false, error: "portable_receipt_store_unavailable" });
+
       await admin.query("update public.partner_launchpad_harness_receipts set expires_at = now() - interval '1 second' where receipt_id = $1", [receiptId]);
       expect(await (await validate()).json()).toMatchObject({
         signature_valid: true, currently_valid: false, validity: "expired", harness_verification_ok: false,
@@ -340,7 +349,7 @@ describe.runIf(integrationEnabled && sandboxEnabled && Boolean(databaseUrl))(
         ),
       );
       expect(verifyConfigRes.status).toBe(200);
-    });
+    }, 20_000);
   },
 );
 

@@ -1267,7 +1267,7 @@ export function PartnerLaunchpadClient({
             </ContentCard>
             <ContentCard title="Run test verification">
               <p style={bodyText}>
-                Use the integration test harness to simulate receipt verification with the same trust path used in production.
+                Use the integration test harness to check your sandbox callback and signed test receipt. For portable independent verification, complete an authorized Partner Flow execution and use its issuer decision receipt.
               </p>
               <div style={{ display: "grid", gap: "0.4rem", marginBottom: "0.75rem" }}>
                 {LAUNCHPAD_TEST_SCENARIOS.slice(0, 3).map((scenario) => (

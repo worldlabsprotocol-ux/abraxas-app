@@ -20,6 +20,18 @@ for (const width of [1440, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.screenshot({ path: info.outputPath(`saved-receipt-${width}.png`) });
   });
+
+  test(`a non-exportable receipt never yields a verdict at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 940 });
+    await page.route("**/api/receipts/*/portable-verification", (route) =>
+      route.fulfill({ status: 404, json: { ok: false, error: "receipt_not_found" } }));
+    await page.goto(`/verify?mode=receipt&receipt_id=${receiptId}`, { waitUntil: "domcontentloaded" });
+    const load = page.getByRole("button", { name: "Load saved receipt" });
+    await expect(load).toBeEnabled({ timeout: 60_000 });
+    await load.click();
+    await expect(page.getByText(/No portable decision receipt was found/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Valid", exact: true })).toHaveCount(0);
+  });
 }
 
 test("Launchpad exits loading and retries after initialization fails", async ({ page }) => {

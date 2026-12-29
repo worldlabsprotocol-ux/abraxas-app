@@ -253,7 +253,9 @@ export function IndependentVerificationFlow({ receiptId }: { receiptId?: string 
     try {
       const outcome = await fetchBuilderPortableExport(receiptId);
       if (!outcome.ok) {
-        setErr("This receipt’s portable bundle could not be loaded. Retry or paste an exported copy.");
+        setErr(outcome.error === "receipt_not_found"
+          ? "No portable decision receipt was found for this ID. Check the ID or paste an exported issuer bundle. Launchpad harness receipts can be checked in Launchpad."
+          : "This receipt’s portable bundle could not be loaded. Retry or paste an exported copy.");
         return;
       }
       setTradeEdgeSignal(false);
