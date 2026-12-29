@@ -1,0 +1,48 @@
+name: MAIN institutional writer preflight
+run-name: MAIN read-only writer preflight by @${{ github.actor }}
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-institutional-writer-preflight
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    if: >-
+      github.repository == 'worldlabsprotocol-ux/abraxas-app' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.run_attempt == '1' &&
+      contains(fromJSON(vars.ABRAXAS_MAIN_PREFLIGHT_OPERATOR_IDS || '[]'), github.actor_id)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production-institutional-readonly
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Install locked dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run the approved read-only preflight
+        env:
+          ABRAXAS_MAIN_PREFLIGHT_OPERATOR_IDS: ${{ vars.ABRAXAS_MAIN_PREFLIGHT_OPERATOR_IDS }}
+          ABRAXAS_MAIN_PREFLIGHT_ENABLED: ${{ vars.ABRAXAS_MAIN_PREFLIGHT_ENABLED }}
+          ABRAXAS_PREFLIGHT_EXPECTED_DATABASE: ${{ vars.ABRAXAS_PREFLIGHT_EXPECTED_DATABASE }}
+          ABRAXAS_PREFLIGHT_EXPECTED_ROLE: ${{ vars.ABRAXAS_PREFLIGHT_EXPECTED_ROLE }}
+          ABRAXAS_PREFLIGHT_APPLICATION_ID: ${{ vars.ABRAXAS_PREFLIGHT_APPLICATION_ID }}
+          ABRAXAS_PREFLIGHT_PARTNER_ID: ${{ vars.ABRAXAS_PREFLIGHT_PARTNER_ID }}
+          ABRAXAS_SOVEREIGN_DATABASE_ID: ${{ vars.ABRAXAS_SOVEREIGN_DATABASE_ID }}
+          ABRAXAS_MAIN_PREFLIGHT_PG_ENDPOINT: ${{ vars.ABRAXAS_MAIN_PREFLIGHT_PG_ENDPOINT }}
+          ABRAXAS_MAIN_PREFLIGHT_PROVISIONING_ROLE: ${{ vars.ABRAXAS_MAIN_PREFLIGHT_PROVISIONING_ROLE }}
+          ABRAXAS_POSTGREST_URL: ${{ vars.ABRAXAS_POSTGREST_URL }}
+          ABRAXAS_DATABASE_URL: ${{ secrets.ABRAXAS_MAIN_PREFLIGHT_WRITER_URL }}
+          ABRAXAS_DB_SERVICE_ROLE_KEY: ${{ secrets.ABRAXAS_MAIN_PREFLIGHT_PROVISIONING_READ_KEY }}
+        run: node scripts/operations/run-main-institutional-preflight.mjs
