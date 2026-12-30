@@ -262,6 +262,11 @@ export async function finalizeTrustExecutionOutcome(
     );
     const prior = existing.rows[0];
     if (prior?.receipt_id) {
+      const linked = await linkLaunchpadReceipt(client, prior.receipt_id, input);
+      if (!linked.ok) {
+        await client.query("rollback");
+        return linked;
+      }
       await client.query("commit");
       return { ok: true, receipt_id: prior.receipt_id, created: false };
     }
@@ -424,6 +429,11 @@ export async function commitFinalizedTrustExecutionOutcome(
       [input.authorizationRef],
     );
     if (existing.rows[0]?.receipt_id) {
+      const linked = await linkLaunchpadReceipt(client, existing.rows[0].receipt_id, input);
+      if (!linked.ok) {
+        await client.query("rollback");
+        return linked;
+      }
       await client.query("commit");
       return { ok: true, receipt_id: existing.rows[0].receipt_id, created: false };
     }

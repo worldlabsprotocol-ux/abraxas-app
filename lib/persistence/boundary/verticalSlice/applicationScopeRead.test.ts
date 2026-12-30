@@ -4,6 +4,11 @@ const querySovereignStagingPg = vi.hoisted(() => vi.fn());
 
 vi.mock("../sovereignStagingPg.runtime", () => ({
   querySovereignStagingPg,
+  getSovereignStagingPgPool: () => ({ /* pool present → sovereign unified when no PostgREST */ }),
+}));
+
+vi.mock("@/lib/partner/launchpad/launchpadPersistence", () => ({
+  launchpadUsesSovereignPostgres: () => true,
 }));
 
 import { evaluateApplicationScopeOnSovereignPg } from "./applicationScopeRead";

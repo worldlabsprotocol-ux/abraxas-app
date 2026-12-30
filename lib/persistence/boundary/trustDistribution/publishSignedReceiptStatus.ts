@@ -85,7 +85,10 @@ export async function publishSignedReceiptStatusFromSovereignEvaluation(input: {
   statementTtlSeconds?: number;
   env?: Record<string, string | undefined>;
   sovereignOnly?: boolean;
-}): Promise<SignedReceiptStatusStatement | { ok: false; reason: string }> {
+}): Promise<
+  | SignedReceiptStatusStatement
+  | { ok: false; reason: string; invalidation_reasons?: string[] }
+> {
   const env = input.env ?? process.env;
   if (!input.evaluation.store_available) {
     return { ok: false, reason: "authoritative_validity_store_unavailable" };
@@ -94,7 +97,15 @@ export async function publishSignedReceiptStatusFromSovereignEvaluation(input: {
   if (!privateJwk) return { ok: false, reason: "status_signer_private_jwk_missing" };
 
   if (input.evaluation.lifecycle_status === "invalidated") {
-    return { ok: false, reason: "authoritative_validity_indeterminate" };
+    const sanitized = input.evaluation.invalidation_reasons
+      .filter((reason) => typeof reason === "string" && reason.length > 0 && reason.length < 120)
+      .filter((reason) => !/[/=+]{20,}/.test(reason) && !/-----BEGIN/.test(reason))
+      .slice(0, 12);
+    return {
+      ok: false,
+      reason: "authoritative_validity_indeterminate",
+      invalidation_reasons: sanitized,
+    };
   }
   if (isReceiptPendingEvidenceFinalization(input.record)) {
     return { ok: false, reason: "issuance_not_finalized" };

@@ -17,6 +17,7 @@ import {
   type TrustAnchorBundleV1,
 } from "@abraxas/independent-verifier";
 import { assessPortableVerificationReadiness } from "./assessReadiness";
+import { ensureCommittedReceiptLaunchpadBinding } from "@/lib/partner/trustExecution/ensureCommittedReceiptLaunchpadBinding";
 
 export type PortableVerificationBundle = {
   schema: "abraxas_portable_verification_bundle/1.0.0";
@@ -98,10 +99,24 @@ async function signStatusFromPartnerFlowTrust(input: {
     authoritative: true;
     status_evidence_source: PortableVerificationBundle["export_provenance"]["status_evidence_source"];
   }
-  | { ok: false; reason: string }
+  | { ok: false; reason: string; gaps?: string[] }
 > {
   const anchorPublic = loadAnchorPublicJwk(input.env);
   if (!anchorPublic) return { ok: false, reason: "trust_anchor_public_jwk_missing" };
+
+  if (input.sovereignApplicationId) {
+    const binding = await ensureCommittedReceiptLaunchpadBinding({
+      receiptId: input.record.id,
+      applicationId: input.sovereignApplicationId,
+      partnerId: input.record.partner_id,
+      policyId: input.record.policy_id,
+      policyVersion: input.record.policy_version,
+      env: input.env,
+    });
+    if (!binding.ok) {
+      return { ok: false, reason: binding.code, gaps: [binding.code] };
+    }
+  }
 
   let evaluation;
   try {
@@ -124,7 +139,10 @@ async function signStatusFromPartnerFlowTrust(input: {
     sovereignOnly: Boolean(input.sovereignApplicationId),
   });
   if (!("payload" in sovereignStatus)) {
-    return { ok: false, reason: sovereignStatus.reason };
+    const gaps = "invalidation_reasons" in sovereignStatus
+      ? sovereignStatus.invalidation_reasons ?? []
+      : [];
+    return { ok: false, reason: sovereignStatus.reason, gaps };
   }
   return {
     ok: true,
@@ -179,7 +197,7 @@ export async function buildPortableVerificationBundle(input: {
     registryVersion,
   });
   if (!signedStatus.ok) {
-    return { ok: false, reason: signedStatus.reason };
+    return { ok: false, reason: signedStatus.reason, gaps: signedStatus.gaps ?? [] };
   }
 
   const bundledAnchor = buildTrustAnchorBundleV1({
