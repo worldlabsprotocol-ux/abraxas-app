@@ -137,6 +137,12 @@ export async function ensureCommittedReceiptLaunchpadBinding(input: {
   }, env);
 
   if (!inserted.ok) return { ok: false, code: "validity_store_unavailable" };
-  if ("code" in inserted.value) return { ok: false, code: inserted.value.code };
+  if ("code" in inserted.value) {
+    const code = inserted.value.code;
+    if (typeof code !== "string" || !code) {
+      return { ok: false, code: "application_unbound" };
+    }
+    return { ok: false, code };
+  }
   return { ok: true, repaired: inserted.value.repaired };
 }
