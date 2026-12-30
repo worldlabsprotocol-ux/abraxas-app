@@ -1,7 +1,7 @@
 "use client";
 // FILE: components/partner/launchpad/PartnerSovereignTrustExecutionPanel.tsx
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ContentCard } from "@/components/redesign/RedesignContent";
 import { Btn } from "@/components/redesign/ui";
@@ -47,14 +47,32 @@ export function PartnerSovereignTrustExecutionPanel({ applicationId }: { applica
   const [busy, setBusy] = useState(false);
 
   const poll = useCallback(async (challengeId: string) => {
-    const res = await fetch(
-      `/api/launchpad/applications/${applicationId}/sovereign-trust-execution?challenge_id=${encodeURIComponent(challengeId)}`,
-      { credentials: "include" },
-    );
-    const data = await res.json() as { ok?: boolean; journey?: Journey; error?: string };
-    if (data.journey) setJourney(data.journey);
-    if (!res.ok) setError(data.error ?? "Could not load journey status");
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch(
+        `/api/launchpad/applications/${applicationId}/sovereign-trust-execution?challenge_id=${encodeURIComponent(challengeId)}`,
+        { credentials: "include", cache: "no-store" },
+      );
+      const data = await res.json() as { ok?: boolean; journey?: Journey; error?: string };
+      if (res.ok && data.journey?.challenge_id === challengeId) {
+        setJourney(data.journey);
+      } else {
+        setJourney(null);
+        setError(data.error ?? "Could not load journey status");
+      }
+    } catch {
+      setError("Could not load journey status. Reload this page to retry.");
+    } finally {
+      setBusy(false);
+    }
   }, [applicationId]);
+
+  useEffect(() => {
+    const search = new URLSearchParams(window.location.search);
+    const challengeId = search.get("trust_challenge");
+    if (search.get("trust_app") === applicationId && challengeId) void poll(challengeId);
+  }, [applicationId, poll]);
 
   const start = useCallback(async () => {
     setBusy(true);
@@ -72,6 +90,10 @@ export function PartnerSovereignTrustExecutionPanel({ applicationId }: { applica
         return;
       }
       setJourney(data.journey);
+      const url = new URL(window.location.href);
+      url.searchParams.set("trust_app", applicationId);
+      url.searchParams.set("trust_challenge", data.journey.challenge_id);
+      window.history.replaceState(window.history.state, "", url);
     } catch {
       setError("Could not start trust execution. Check your connection and try again.");
     } finally {
