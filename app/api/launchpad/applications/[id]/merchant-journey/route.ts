@@ -12,18 +12,28 @@ import { getLaunchpadApplicationForPartner } from "@/lib/partner/launchpad/resol
 import { LAUNCHPAD_PUBLIC_ERRORS } from "@/lib/partner/launchpad/publicErrors";
 import { loadMerchantJourneyForApplication } from "@/lib/partner/launchpad/merchantJourney/load";
 import { requireSupabaseAdmin } from "@/lib/supabase/admin";
+import { launchpadUsesSovereignPostgres } from "@/lib/partner/launchpad/launchpadPersistence";
+import { pgResolvePartnerApiKeyForAuditorCredential } from "@/lib/partner/launchpad/sovereign/launchpadPgStore";
 
 export const dynamic = "force-dynamic";
 type RouteContext = { params: { id: string } };
 
-async function activeSandboxKey(applicationId: string, apiKeyId: string | null): Promise<boolean> {
+async function activeSandboxKey(partnerId: string, apiKeyId: string | null): Promise<boolean> {
   if (!apiKeyId) return false;
+  if (launchpadUsesSovereignPostgres()) {
+    const key = await pgResolvePartnerApiKeyForAuditorCredential({
+      keyId: apiKeyId,
+      expectedPartnerId: partnerId,
+    });
+    return key.ok;
+  }
   try {
     const sb = requireSupabaseAdmin();
     const { data } = await sb
       .from("partner_api_keys")
       .select("id, revoked_at")
       .eq("id", apiKeyId)
+      .eq("partner_id", partnerId)
       .maybeSingle();
     return Boolean(data && !data.revoked_at);
   } catch {
@@ -45,7 +55,7 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
   const app = await getLaunchpadApplicationForPartner(params.id, auth.session.partnerId);
   if (!app) return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.application_not_found, 404);
 
-  const sandboxKey = await activeSandboxKey(app.id, app.api_key_id);
+  const sandboxKey = await activeSandboxKey(app.partner_id, app.api_key_id);
   const loaded = await loadMerchantJourneyForApplication({
     application: app,
     partnerId: auth.session.partnerId,
