@@ -5,9 +5,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { ContentCard } from "@/components/redesign/RedesignContent";
+import { Btn } from "@/components/redesign/ui";
 import { SolanaWalletConnectButton } from "@/components/passport/SolanaWalletConnectButton";
-import { PassportSolanaSignInButton } from "@/components/passport/PassportSolanaSignInButton";
-import { HOLDER_AUTH_ACTIONS } from "@/lib/auth/holderSubject/contract";
+import { completeEphemeralWalletSignIn } from "@/lib/auth/ephemeralWallet/clientSignIn";
 import { encodePassportSolanaMessage } from "@/lib/auth/passportSolanaAuth/message";
 import bs58 from "bs58";
 import {
@@ -33,7 +33,8 @@ export function PartnerTrustExecutionHolderClient() {
   const returnTo = safeSameOriginReturnPath(params.get("return_to"));
   const { publicKey, signMessage, connected } = useWallet();
   const [challenge, setChallenge] = useState<ChallengeView | null>(null);
-  const [walletSessionOk, setWalletSessionOk] = useState(false);
+  const [verifiedWallet, setVerifiedWallet] = useState("");
+  const [verifyingWallet, setVerifyingWallet] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [authorized, setAuthorized] = useState(false);
@@ -42,12 +43,33 @@ export function PartnerTrustExecutionHolderClient() {
   const [decisionResult, setDecisionResult] = useState<string | null>(null);
 
   const walletAddress = publicKey?.toBase58() ?? "";
+  const walletSessionOk = Boolean(walletAddress && verifiedWallet === walletAddress);
 
   const loadSession = useCallback(async () => {
     const res = await fetch("/api/auth/wallet/session", { credentials: "include" });
     const body = await res.json() as { authenticated?: boolean; wallet_address?: string };
-    setWalletSessionOk(Boolean(body.authenticated && body.wallet_address === walletAddress));
+    const matches = res.ok && Boolean(body.authenticated && body.wallet_address === walletAddress);
+    setVerifiedWallet(matches ? walletAddress : "");
+    return matches;
   }, [walletAddress]);
+
+  const verifyWalletControl = async () => {
+    if (!walletAddress || !signMessage) return;
+    setVerifyingWallet(true);
+    setError(null);
+    try {
+      const result = await completeEphemeralWalletSignIn({ walletAddress, signMessage });
+      if (!result.ok) {
+        setError(result.message ?? "Wallet verification did not finish. Try again.");
+      } else if (!await loadSession()) {
+        setError("The verified wallet session is unavailable. Verify wallet control again.");
+      }
+    } catch {
+      setError("Could not verify wallet control. Try again.");
+    } finally {
+      setVerifyingWallet(false);
+    }
+  };
 
   const loadChallenge = useCallback(async () => {
     if (!challengeId || !walletSessionOk) return;
@@ -160,11 +182,9 @@ export function PartnerTrustExecutionHolderClient() {
           <p style={{ fontSize: "0.875rem", color: "var(--text-secondary)" }}>
             Confirm wallet control before signing the partner authorization.
           </p>
-          <PassportSolanaSignInButton
-            intendedAction={HOLDER_AUTH_ACTIONS.partnerVerify}
-            onSuccess={() => void loadSession()}
-            label="Verify wallet control"
-          />
+          <Btn disabled={verifyingWallet || !signMessage} onClick={() => void verifyWalletControl()}>
+            {verifyingWallet ? "Verifying wallet control…" : "Verify wallet control"}
+          </Btn>
         </div>
       )}
 
