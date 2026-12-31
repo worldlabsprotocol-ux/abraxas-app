@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 20
     env:
       LAUNCHPAD_STAGING_URL: ${{ vars.PR1058_PREVIEW_ORIGIN }}
-      PR1058_EXPECTED_SHA: 2a4d0c20230ea1e593d953db37a97224ded6679a
+      PR1058_EXPECTED_SHA: a326d6deab01c11a926312c437e5536790e31bdb
       PR1058_ACCEPTANCE_FIXTURE: ${{ vars.PR1058_ACCEPTANCE_FIXTURE }}
       PLAYWRIGHT_JUNIT_OUTPUT_FILE: preview-acceptance-results/results.xml
     steps:
