@@ -6,6 +6,18 @@ const ARTIFACT_DIR = "/opt/cursor/artifacts/homepage-mobile";
 
 test.describe("Mobile homepage navigation and architecture", () => {
   for (const width of MOBILE_WIDTHS) {
+    test(`menu toggle fits and opens the mobile drawer (${width}px)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/");
+      const menu = page.getByRole("button", { name: "Open navigation menu" });
+      await expect(menu).toBeInViewport({ ratio: 1 });
+      await menu.click();
+      await expect(menu).toHaveAttribute("aria-expanded", "true");
+      const drawer = page.locator("#rd-nav-mobile-drawer");
+      await expect(drawer.getByRole("link").first()).toBeVisible();
+      await expect(drawer.getByRole("button", { name: "Guide", exact: true })).toBeVisible();
+    });
+
     test(`header hierarchy and overflow (${width}px)`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       await page.goto("/", { waitUntil: "networkidle" });
