@@ -28,7 +28,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("temporary Launchpad runtime diagnostic", () => {
-  it.each([["production", ""], ["preview", "1"]])("is unavailable in %s with switch %s", async (env, flag) => {
+  it.each([["production", undefined], ["production", ""], ["preview", "1"]])("is unavailable in %s with switch %s", async (env, flag) => {
     vi.stubEnv("VERCEL_ENV", env);
     vi.stubEnv("ABRAXAS_LAUNCHPAD_DIAGNOSTIC", flag);
     const response = await GET(request());
@@ -36,6 +36,7 @@ describe("temporary Launchpad runtime diagnostic", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(mocks.admin).not.toHaveBeenCalled();
     expect(mocks.readiness).not.toHaveBeenCalled();
+    expect(mocks.writer).not.toHaveBeenCalled();
   });
 
   it.each([["no_session", 401], ["email_not_allowlisted", 403]])("denies %s before touching either pool", async (reason, status) => {
