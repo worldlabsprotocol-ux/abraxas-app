@@ -103,6 +103,10 @@ describeProof("Sovereign hosted handoff and evaluate continuation", () => {
       await pool.query(`insert into public.partners (partner_id, status) values ($1,'active') on conflict do nothing`, [pid]);
     }
     await pool.query(
+      `update public.partners set status = 'pilot', allowed_environments = array['sandbox'] where partner_id = $1`,
+      [PARTNER],
+    );
+    await pool.query(
       `insert into public.partner_policies (id, partner_id, version, name, rules_json, status)
        values ($1,$2,1,'handoff856','{}','active') on conflict (id, version) do nothing`,
       [POLICY, PARTNER],
@@ -220,12 +224,18 @@ describeProof("Sovereign hosted handoff and evaluate continuation", () => {
       const exported = await exportSameReceipt();
       portable = await exported.json();
       if (!exported.ok) throw new Error(`Portable export failed: ${portable.error}`);
+      await pool.query("update public.partners set allowed_environments = '{}' where partner_id = $1", [PARTNER]);
+      const noSandboxAuthority = await exportSameReceipt();
+      expect(noSandboxAuthority.status).toBe(503);
+      expect(await noSandboxAuthority.json()).toMatchObject({ error: "authoritative_validity_indeterminate" });
+      await pool.query("update public.partners set allowed_environments = array['sandbox'] where partner_id = $1", [PARTNER]);
       await pool.query("update public.decision_receipts set revoked_at = now(), status = 'revoked' where id = $1", [receiptId]);
       const revoked = await exportSameReceipt();
       revokedPortable = await revoked.json();
       if (!revoked.ok) throw new Error(`Revoked portable export failed: ${revokedPortable.error}`);
     } finally {
       vi.unstubAllEnvs();
+      await pool.query("update public.partners set allowed_environments = array['sandbox'] where partner_id = $1", [PARTNER]);
       await pool.query("update public.decision_receipts set revoked_at = null, status = 'active' where id = $1", [receiptId]);
     }
     expect(portable.bundle.decision_receipt.id).toBe(receiptId);
