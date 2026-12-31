@@ -88,9 +88,16 @@ export async function consumeZkLoginOAuthState(
   const verifier = cookieJti?.trim();
   if (!verifier) return { ok: false, reason: "cookie_mismatch" };
 
+  // Reject alternate encodings of the same signature bytes before consuming the state.
+  const segments = token.split(".");
+  const signature = segments[2];
+  if (segments.length !== 3 || !signature || Buffer.from(signature, "base64url").toString("base64url") !== signature) {
+    return { ok: false, reason: "tampered" };
+  }
+
   let payload: Record<string, unknown>;
   try {
-    const verified = await jwtVerify(token, secret);
+    const verified = await jwtVerify(token, secret, { algorithms: ["HS256"] });
     payload = verified.payload as Record<string, unknown>;
   } catch (e) {
     if (e instanceof errors.JWTExpired) {
