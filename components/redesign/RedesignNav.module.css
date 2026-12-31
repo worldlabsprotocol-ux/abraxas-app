@@ -20,6 +20,25 @@
   }
 }
 .root :global(.rd-nav-section-menu__trigger[aria-current="page"]) { color: var(--text-primary); }
+.drawerGuide { display: none; }
+.menuToggle { flex-shrink: 0; }
+@media (max-width: 480px) {
+  .brand > span:last-child,
+  .root :global(.rd-nav-spacer) {
+    display: none;
+  }
+
+  .root :global(.rd-nav-mobile) {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 400px) {
+  .root :global(.rd-nav-mobile) > :global(.abx-guide-nav-btn) {
+    display: none;
+  }
+
+  .drawerGuide { display: block; }
+}
 .root :global(.rd-nav-primary-action--compact) {
   display: none;
 }

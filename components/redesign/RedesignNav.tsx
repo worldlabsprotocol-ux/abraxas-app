@@ -41,7 +41,7 @@ export function RedesignNav(_props: { showHomeStartBuilding?: boolean }) {
         gap: "0.85rem",
       }}
     >
-      <AbraxasLogo variant="lockup" emblemSize={32} href="/" />
+      <AbraxasLogo variant="lockup" emblemSize={32} href="/" className={styles.brand} />
 
       <div className="rd-nav-menus-desktop" aria-label="Site sections">
         {navMenus.map((menu) => (
@@ -67,6 +67,7 @@ export function RedesignNav(_props: { showHomeStartBuilding?: boolean }) {
           aria-label="Open navigation menu"
           aria-expanded={open}
           aria-controls="rd-nav-mobile-drawer"
+          className={styles.menuToggle}
           style={{
             width: 40,
             height: 40,
@@ -108,6 +109,9 @@ export function RedesignNav(_props: { showHomeStartBuilding?: boolean }) {
               gap: "0.35rem",
             }}
           >
+            <div className={styles.drawerGuide}>
+              <AbraxasGuideNavButton />
+            </div>
             {navMenus.map((menu) => (
               <div key={menu.id}>
                 <p style={mobileSectionLabel}>{menu.label}</p>
