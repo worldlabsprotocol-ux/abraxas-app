@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { request } from "@playwright/test";
+import { isImmutablePreviewOrigin } from "./resolve-hosted-preview.mjs";
 
 const {
   LAUNCHPAD_STAGING_URL: origin,
@@ -11,7 +12,7 @@ const {
 } = process.env;
 
 if (!bypass || !runnerTemp || !fixtureJson) throw new Error("Preview acceptance configuration is missing");
-if (!/^https:\/\/abraxas(?:-app)?-[a-z0-9]{9}-worldlabsprotocol-uxs-projects\.vercel\.app$/.test(origin ?? "")) {
+if (!isImmutablePreviewOrigin(origin)) {
   throw new Error("Set the immutable Vercel deployment origin for PR #1058");
 }
 const fixture = JSON.parse(fixtureJson);

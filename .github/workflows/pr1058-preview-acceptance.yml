@@ -1,10 +1,18 @@
-name: PR 1058 hosted Preview acceptance
+name: Hosted Preview acceptance
 
 on:
   workflow_dispatch:
+    inputs:
+      pull_request:
+        description: Open same-repository PR targeting MAIN
+        required: true
+        type: number
+        default: 1058
 
 permissions:
   contents: read
+  pull-requests: read
+  deployments: read
 
 concurrency:
   group: pr1058-hosted-preview-acceptance
@@ -16,13 +24,10 @@ jobs:
       github.repository == 'worldlabsprotocol-ux/abraxas-app' &&
       github.event_name == 'workflow_dispatch' &&
       github.ref == 'refs/heads/main' && github.ref_protected &&
-      github.run_attempt == 1 &&
-      contains(fromJSON(vars.ABRAXAS_MAIN_PREFLIGHT_OPERATOR_IDS || '[]'), github.actor_id)
+      github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      LAUNCHPAD_STAGING_URL: ${{ vars.PR1058_PREVIEW_ORIGIN }}
-      PR1058_EXPECTED_SHA: a326d6deab01c11a926312c437e5536790e31bdb
       PR1058_ACCEPTANCE_FIXTURE: ${{ vars.PR1058_ACCEPTANCE_FIXTURE }}
       PLAYWRIGHT_JUNIT_OUTPUT_FILE: preview-acceptance-results/results.xml
     steps:
@@ -33,6 +38,12 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
+      - name: Authorize operator and resolve the exact Vercel Preview
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ACCEPTANCE_PR_NUMBER: ${{ inputs.pull_request }}
+          ABRAXAS_MAIN_PREFLIGHT_OPERATOR_IDS: ${{ vars.ABRAXAS_MAIN_PREFLIGHT_OPERATOR_IDS }}
+        run: node scripts/acceptance/resolve-hosted-preview.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx --no-install playwright install --with-deps chromium
       - name: Verify deployment identity and obtain an origin-scoped browser cookie
