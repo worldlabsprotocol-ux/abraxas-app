@@ -25,3 +25,12 @@ it("never renders another tenant's applications during a session switch", async 
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(screen.queryByText(/Supplier verification/)).toBeNull();
 });
+
+it("hides the create action when the server denies provisioning", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+    workspace: { partner_id: "fixture", display_name: "Fixture company", applications: [], can_create_application: false },
+  })));
+  render(<AccountLaunchpadApplications partnerId="fixture" canProvision />);
+  expect(await screen.findByText("No applications are available for this organization.")).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Manage applications in Launchpad" })).toBeNull();
+});

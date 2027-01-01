@@ -8,6 +8,7 @@ import { Btn } from "@/components/redesign/ui";
 import { PartnerLaunchpadSessionPanel } from "@/components/account/PartnerLaunchpadSessionPanel";
 import { NativeAccountSolanaPanel } from "@/components/account/NativeAccountSolanaPanel";
 import { RecoveryReviewPanel } from "@/components/account/RecoveryReviewPanel";
+import { CustomerWorkspaceSummary } from "@/components/account/CustomerWorkspaceSummary";
 import { AccountSessionsNotice } from "@/components/account/AccountSessionsNotice";
 import {
   ACCOUNT_APPLICATIONS_SUBHEAD,
@@ -103,7 +104,14 @@ export default function AccountApplicationsPage() {
           </ContentCard>
         )}
 
-      <ContentCard title="Open an application in Launchpad">
+      {!isError && overview?.native_account.account_id && (
+        <CustomerWorkspaceSummary
+          account={overview.native_account}
+          activePartner={overview.partner_console.authenticated ? overview.partner_console.partner_id : null}
+        />
+      )}
+
+      <ContentCard id="workspace-applications" title="Open an application in Launchpad">
         <Suspense fallback={<p role="status">Loading application access…</p>}>
           <RecoveryAwareLaunchpadPanel
             signedIn={partnerActive}
@@ -116,10 +124,6 @@ export default function AccountApplicationsPage() {
           />
         </Suspense>
       </ContentCard>
-
-      {overview?.native_account.account_id && (
-        <p><a href="/account/organizations">Manage your organizations and invitations</a></p>
-      )}
 
       {overview?.native_account.account_id && <RecoveryReviewPanel key={overview.native_account.account_id} />}
 

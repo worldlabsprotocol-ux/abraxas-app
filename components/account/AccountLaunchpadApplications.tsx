@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CustomerApplicationActivity } from "./CustomerApplicationActivity";
 import { Btn } from "@/components/redesign/ui";
 import { launchpadResumeHref } from "@/lib/partner/activationPath";
 import type { LaunchpadWorkspaceView } from "@/lib/partner/launchpad/types";
@@ -11,6 +12,7 @@ export function AccountLaunchpadApplications({ partnerId, canProvision }: {
 }) {
   const [workspace, setWorkspace] = useState<LaunchpadWorkspaceView | null>(null);
   const [error, setError] = useState("");
+  const [activityAppId, setActivityAppId] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
@@ -48,11 +50,22 @@ export function AccountLaunchpadApplications({ partnerId, canProvision }: {
       {current.applications.length === 0 ? <p>No applications are available for this organization.</p> :
         <ul style={{ paddingInlineStart: "1.25rem" }}>{current.applications.map(app =>
           <li key={app.id} style={{ marginBlockEnd: "0.75rem" }}>
-            <div><strong>{app.display_name || app.application_name}</strong> · {app.environment} · {app.status}</div>
+            <div>
+              <strong>{app.display_name || app.application_name}</strong>
+              {" · "}{app.environment === "sandbox" ? "Sandbox" : "Production"}
+              {" · "}{app.status === "active" ? "Active" : app.status === "pending" ? "Pending setup" : "Suspended"}
+            </div>
             {app.status !== "suspended" && <Btn href={launchpadResumeHref(app.id)} size="sm">Open application</Btn>}
+            <details open={activityAppId === app.id} onToggle={event => {
+              if (event.currentTarget.open) setActivityAppId(app.id);
+              else setActivityAppId(current => current === app.id ? null : current);
+            }}>
+              <summary>Recent activity and receipts</summary>
+              {activityAppId === app.id && <CustomerApplicationActivity key={app.id} partnerId={partnerId} applicationId={app.id} />}
+            </details>
           </li>
         )}</ul>}
-      {canProvision && <Btn href={launchpadResumeHref()} size="sm" variant="secondary">Manage applications in Launchpad</Btn>}
+      {canProvision && current.can_create_application === true && <Btn href={launchpadResumeHref()} size="sm" variant="secondary">Manage applications in Launchpad</Btn>}
     </>}
   </section>;
 }

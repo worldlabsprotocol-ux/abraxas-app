@@ -24,22 +24,23 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
     return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.application_not_found, 404);
   }
 
-  const limit = Math.min(100, Number(req.nextUrl.searchParams.get("limit") ?? 50));
+  const requestedLimit = Number(req.nextUrl.searchParams.get("limit") ?? 50);
+  const limit = Number.isInteger(requestedLimit) && requestedLimit > 0 ? Math.min(100, requestedLimit) : 50;
+  const respond = (rows: Record<string, unknown>[]) => {
+    const response = launchpadJson({ ok: true, events: rows.map(projectLaunchpadActivityEvent) });
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  };
   if (launchpadUsesSovereignPostgres()) {
     const { pgListLaunchpadActivity } = await import(
       "@/lib/partner/launchpad/sovereign/launchpadPgStore"
     );
     const rows = await pgListLaunchpadActivity(params.id, auth.session.partnerId, limit);
-    return launchpadJson({
-      ok: true,
-      events: rows.map((row) =>
-        projectLaunchpadActivityEvent(row as unknown as Record<string, unknown>),
-      ),
-    });
+    return respond(rows as unknown as Record<string, unknown>[]);
   }
   const { requireSupabaseAdmin } = await import("@/lib/supabase/admin");
   const sb = requireSupabaseAdmin();
-  const { data } = await sb
+  const { data, error } = await sb
     .from("partner_launchpad_activity")
     .select("id, event_type, public_code, metadata, created_at")
     .eq("application_id", params.id)
@@ -47,8 +48,6 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
     .order("created_at", { ascending: false })
     .limit(limit);
 
-  return launchpadJson({
-    ok: true,
-    events: (data ?? []).map((row) => projectLaunchpadActivityEvent(row as Record<string, unknown>)),
-  });
+  if (error) return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.not_configured, 503);
+  return respond(data ?? []);
 }
