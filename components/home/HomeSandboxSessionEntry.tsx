@@ -52,6 +52,7 @@ export function HomeSandboxSessionEntry() {
   const { loading: executionProbeLoading, ready: executionReady, retry: retryExecutionReadiness } = useSandboxExecutionReady();
   /** Fail closed while readiness is unknown or persistence is not ready (Jeff: no signature path when deps fail). */
   const sandboxExecutionBlocked = executionProbeLoading || !executionReady;
+  const canOpenInlineWorkspace = mode === "has_workspace" && overview?.partner_console.authenticated && !sandboxExecutionBlocked;
 
   useEffect(() => {
     setDiscoveryComplete(isHomeBuilderDiscoveryComplete());
@@ -220,7 +221,7 @@ export function HomeSandboxSessionEntry() {
         />
       ) : null}
 
-      {mode === "has_workspace" && !sandboxExecutionBlocked ? (
+      {canOpenInlineWorkspace ? (
         <HomeBeginnerIntegrationStudio beginnerStandaloneSurface />
       ) : null}
 
@@ -228,9 +229,9 @@ export function HomeSandboxSessionEntry() {
         <Btn size="sm" variant="secondary" onClick={retryExecutionReadiness}>Check sandbox availability again</Btn>
       )}
 
-      {(mode !== "has_workspace" || sandboxExecutionBlocked) && (
-        <p><Link href="/account/applications">Already have an application? Open your workspace</Link></p>
-      )}
+      {!canOpenInlineWorkspace && (mode === "has_workspace"
+        ? <Btn href="/account/applications">Open your workspace</Btn>
+        : <p><Link href="/account/applications">Already have an application? Open your workspace</Link></p>)}
 
       {showOptionalDiscovery ? (
         <details className="abx-home-build-with-optional">
@@ -262,7 +263,7 @@ export function HomeWorkspacePrimaryCta({ className }: { className?: string }) {
 
   return (
     <Link className={primaryClass} href="#build-with-abraxas" onClick={onStartBuilding}>
-      {mode === "ephemeral_sandbox_ready" ? HOMEPAGE_CTA_START_BUILDING : HOMEPAGE_CTA_START_BUILDING}
+      {HOMEPAGE_CTA_START_BUILDING}
     </Link>
   );
 }

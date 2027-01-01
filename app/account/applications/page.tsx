@@ -66,9 +66,9 @@ function OrganizationSignInReturn() {
 export default function AccountApplicationsPage() {
   const qc = useQueryClient();
   const { data: overview, isPending, isError, refetch } = useAccountOverview({ enabled: true });
-  const [partnerSignedIn, setPartnerSignedIn] = useState<boolean | null>(null);
+  const [checkingOrganization, setCheckingOrganization] = useState(false);
 
-  const partnerActive = partnerSignedIn ?? overview?.partner_console.authenticated ?? false;
+  const partnerActive = !isError && overview?.partner_console.authenticated === true;
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -78,12 +78,11 @@ export default function AccountApplicationsPage() {
   }, []);
 
   const onSessionChange = useCallback(
-    (authenticated: boolean) => {
-      setPartnerSignedIn(authenticated);
-      void qc.invalidateQueries({ queryKey: [ACCOUNT_OVERVIEW_QUERY_KEY] });
-      void refetch();
+    () => {
+      setCheckingOrganization(true);
+      void qc.invalidateQueries({ queryKey: [ACCOUNT_OVERVIEW_QUERY_KEY] }).finally(() => setCheckingOrganization(false));
     },
-    [qc, refetch],
+    [qc],
   );
 
   return (
@@ -127,6 +126,7 @@ export default function AccountApplicationsPage() {
       )}
 
       <ContentCard id="workspace-applications" title="Open an application in Launchpad">
+        {checkingOrganization ? <p role="status">Checking your organization access…</p> : (
         <Suspense fallback={<p role="status">Loading application access…</p>}>
           <RecoveryAwareLaunchpadPanel
             signedIn={partnerActive}
@@ -138,6 +138,7 @@ export default function AccountApplicationsPage() {
             linkedMemberships={overview?.native_account?.partner_memberships ?? []}
           />
         </Suspense>
+        )}
       </ContentCard>
 
       {overview?.native_account.account_id && <RecoveryReviewPanel key={overview.native_account.account_id} />}

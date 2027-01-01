@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { customerApplicationsHref } from "@/lib/account/customerApplicationsHref";
 import { useQueryClient } from "@tanstack/react-query";
 import { RedesignPage } from "@/components/redesign/RedesignPage";
 import { PageHeader, ContentCard } from "@/components/redesign/RedesignContent";
@@ -45,13 +46,13 @@ export default function AccountOrganizationsPage() {
                 <ul>
                   {memberships.map(({ partner_id, role }) => (
                     <li key={partner_id} style={{ overflowWrap: "anywhere" }}>
-                      {partner_id} · {role}
+                      <span className="notranslate" translate="no">{partner_id}</span> · {role}
                       {data.partner_console.authenticated && data.partner_console.partner_id === partner_id
-                        ? " · Open in Launchpad" : ""}
+                        ? " · Current workspace" : ""}
+                      <div><Link href={customerApplicationsHref({ organization: partner_id })}>Open this organization’s applications</Link></div>
                     </li>
                   ))}
                 </ul>
-                <Btn href="/account/applications" size="sm">Continue to applications</Btn>
               </>
             ) : (
               <>

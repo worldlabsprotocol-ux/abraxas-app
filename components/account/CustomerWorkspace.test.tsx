@@ -51,7 +51,9 @@ it("shows the account’s active organization and counts only unexpired invitati
     authenticated: true, account_id: "account", auth_method: null, partner_membership_count: 1,
     partner_memberships: [{ partner_id: "org-a", role: "owner" }],
   }} />);
-  expect(screen.getByText("org-a · owner · Open in this workspace")).toBeTruthy();
+  expect(screen.getByRole("listitem").textContent).toContain("org-a · owner · Open in this workspace");
+  expect(screen.getByRole("link", { name: "Open applications" }).getAttribute("href"))
+    .toBe("/account/applications?organization=org-a#workspace-applications");
   expect((await screen.findByRole("link", { name: "Review pending invitations (1)" })).getAttribute("href"))
     .toBe("/account/organizations");
 });

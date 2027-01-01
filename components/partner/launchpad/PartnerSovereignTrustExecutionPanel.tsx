@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { customerApplicationsHref } from "@/lib/account/customerApplicationsHref";
 import type { PartnerTrustExecutionJourneyPhase } from "@/lib/partner/trustExecution/partnerTrustExecutionJourney";
 import { trustExecutionAttemptMessage } from "@/lib/partner/trustExecution/trustExecutionRecoveryCopy";
 import { ContentCard } from "@/components/redesign/RedesignContent";
@@ -190,7 +191,7 @@ export function PartnerSovereignTrustExecutionPanel({ applicationId, partnerId }
           <p>{journey.decision_result === "approved" ? "Approved" : journey.decision_result === "denied" ? "Declined" : "Decision recorded"} · <code style={{ overflowWrap: "anywhere" }}>{journey.receipt_id}</code></p>
           <BuilderPortableReceiptExportPanel key={journey.receipt_id} receiptId={journey.receipt_id}
             launchpadContext={{ applicationId, challengeId: journey.challenge_id }} />
-          <p><Link href={`/account/applications?receipt_application=${encodeURIComponent(applicationId)}#workspace-applications`}>Find this application’s receipt history</Link></p>
+          <p><Link href={customerApplicationsHref({ organization: partnerId, application: applicationId })}>Find this application’s receipt history</Link></p>
           {check && (
             <details>
               <summary>Technical check details</summary>

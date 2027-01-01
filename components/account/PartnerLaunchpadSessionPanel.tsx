@@ -85,7 +85,7 @@ export function PartnerLaunchpadSessionPanel({
     try {
       const result = await establishLaunchpadSessionWithApiKey(apiKeyInput);
       if (!result.ok) {
-        setError(result.error ?? "Could not attach Launchpad session");
+        setError("We couldn’t open Launchpad. Check the key or try again.");
         onSessionChange(false);
         return;
       }
@@ -110,17 +110,15 @@ export function PartnerLaunchpadSessionPanel({
         });
         if (!result.ok) {
           if (result.status === 403) {
-            setError("Partner membership required. Request authorized access below or use a one-time API key.");
+            setError("Your account doesn’t have access to that organization. Check your invitations or request access below.");
           } else {
-            setError(result.error ?? "Could not attach Launchpad session");
+            setError("We couldn’t open that organization. Check your sign-in and try again.");
           }
-          onSessionChange(false);
           return;
         }
         onSessionChange(true);
       } catch {
-        setError("Could not attach Launchpad session");
-        onSessionChange(false);
+        setError("We couldn’t open that organization. Check your connection and try again.");
       } finally {
         setBusy(false);
       }
@@ -173,6 +171,12 @@ export function PartnerLaunchpadSessionPanel({
           {ACCOUNT_PARTNER_SESSION_BODY}
         </p>
       </div>
+
+      {error && (
+        <p style={{ fontFamily: FONT, fontSize: "0.72rem", color: "#EF4444", margin: 0 }} role="alert">
+          {error}
+        </p>
+      )}
 
       {signedIn ? (
         <>
@@ -331,12 +335,6 @@ export function PartnerLaunchpadSessionPanel({
             ) : null}
           </div>
           ) : null}
-
-          {error && (
-            <p style={{ fontFamily: FONT, fontSize: "0.72rem", color: "#EF4444", margin: 0 }} role="alert">
-              {error}
-            </p>
-          )}
 
           {showInstitutionalShortcuts && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>

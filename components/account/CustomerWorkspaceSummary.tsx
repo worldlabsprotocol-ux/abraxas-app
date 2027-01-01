@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { customerApplicationsHref } from "@/lib/account/customerApplicationsHref";
 import { useQuery } from "@tanstack/react-query";
 import { ContentCard } from "@/components/redesign/RedesignContent";
 import { Btn } from "@/components/redesign/ui";
@@ -24,13 +25,14 @@ export function CustomerWorkspaceSummary({ account, activePartner }: {
 
   return (
     <ContentCard title="Your workspace">
-      <p>Choose an organization to see the applications you can use.</p>
+      <p>Open an organization below, or review your invitations.</p>
       {account.partner_memberships.length > 0 ? (
         <ul aria-label="Your organizations" style={{ paddingInlineStart: "1.25rem", overflowWrap: "anywhere" }}>
           {account.partner_memberships.map(({ partner_id, role }) => (
             <li key={partner_id}>
-              {partner_id} · {role}
+              <span translate="no" className="notranslate">{partner_id}</span> · {role}
               {partner_id === activePartner ? " · Open in this workspace" : ""}
+              <div><Link href={customerApplicationsHref({ organization: partner_id })}>Open applications</Link></div>
             </li>
           ))}
         </ul>

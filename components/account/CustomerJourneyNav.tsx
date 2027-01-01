@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { customerApplicationsHref } from "@/lib/account/customerApplicationsHref";
 
 type Surface = "passport" | "applications" | "organizations" | "launchpad" | "verify";
 
@@ -7,9 +8,7 @@ export function CustomerJourneyNav({ current, applicationId, launchpadHref }: {
   applicationId?: string;
   launchpadHref?: string;
 }) {
-  const applicationsHref = applicationId
-    ? "/account/applications?" + new URLSearchParams({ receipt_application: applicationId }) + "#workspace-applications"
-    : "/account/applications";
+  const applicationsHref = customerApplicationsHref({ application: applicationId });
   const links: { id: Surface; label: string; href: string }[] = [
     { id: "passport", label: "Passport", href: "/passport" },
     { id: "applications", label: "Applications", href: applicationsHref },
