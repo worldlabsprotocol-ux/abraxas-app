@@ -147,8 +147,8 @@ export function OrganizationTeamPanel({ accountId, memberships, activePartner, o
     <ContentCard id="organization-team" title="Organization team">
       <div style={{ display: "grid", gap: "0.75rem", overflowWrap: "anywhere" }}>
         <div>
-          <p>Share your account ID with the organization owner to receive an invitation.</p>
-          <code>{accountId}</code>{" "}
+          <p>Share your Abraxas account ID with the organization owner so they can invite you.</p>
+          <code translate="no" className="notranslate">{accountId}</code>{" "}
           <Btn size="sm" variant="secondary" onClick={() => {
             setError("");
             void navigator.clipboard.writeText(accountId).then(
@@ -176,7 +176,7 @@ export function OrganizationTeamPanel({ accountId, memberships, activePartner, o
               url.searchParams.set("organization", next);
               window.history.replaceState(window.history.state, "", url);
             }}>
-              {managed.map(({ partner_id }) => <option key={partner_id} value={partner_id}>{partner_id}</option>)}
+              {managed.map(({ partner_id }) => <option key={partner_id} value={partner_id} translate="no" className="notranslate">{partner_id}</option>)}
             </select>
           </label>
         )}

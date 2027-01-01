@@ -2,6 +2,7 @@
  * Sovereign native account persistence — real PostgreSQL (no Supabase SDK).
  * CI: sovereign-native-account-pg job. Local: ABRAXAS_DATABASE_URL + apply migrations script.
  */
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
@@ -168,9 +169,9 @@ describe.runIf(integrationEnabled && Boolean(databaseUrl))("sovereign native acc
   );
   it("only allows the intended recipient to decline a live invitation without creating membership", async () => {
     const migration = await readFile(new URL("../../../supabase/migrations/160_partner_organization_team.sql", import.meta.url), "utf8");
-    const owner = "abx_ac_" + "d".repeat(32);
-    const recipient = "abx_ac_" + "e".repeat(32);
-    const other = "abx_ac_" + "f".repeat(32);
+    const owner = "abx_ac_" + randomUUID().replaceAll("-", "");
+    const recipient = "abx_ac_" + randomUUID().replaceAll("-", "");
+    const other = "abx_ac_" + randomUUID().replaceAll("-", "");
     const partner = "decline-invitation-fixture";
     await admin.query("begin");
     try {

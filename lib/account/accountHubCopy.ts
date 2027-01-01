@@ -68,10 +68,10 @@ export const ACCOUNT_CREDENTIALS_TITLE = "Credentials" as const;
 export const ACCOUNT_CREDENTIALS_SUBHEAD =
   "Registry lookup, credential JWT testing, and portable trust exports live in Passport." as const;
 
-export const ACCOUNT_PARTNER_SESSION_TITLE = "Partner Launchpad session" as const;
+export const ACCOUNT_PARTNER_SESSION_TITLE = "Application access" as const;
 
 export const ACCOUNT_PARTNER_SESSION_BODY =
-  "When your account has partner membership, resume Launchpad with one click. Operator sessions use an HttpOnly cookie — API keys stay for server integrations only." as const;
+  "Choose an organization you have access to, then open its applications in Launchpad." as const;
 
 export const ACCOUNT_PARTNER_RECOVERY_TITLE = "Optional: one-time API key" as const;
 
@@ -79,10 +79,10 @@ export const ACCOUNT_PARTNER_RECOVERY_BODY =
   "Use this only if you still have the reveal-once sandbox key from provisioning. It is not required when platform administrators complete authorized account recovery." as const;
 
 export const ACCOUNT_PARTNER_RECOVERY_REQUEST_TITLE =
-  "Request authorized access to an existing application" as const;
+  "Request access to an existing application" as const;
 
 export const ACCOUNT_PARTNER_RECOVERY_REQUEST_BODY =
-  "When the original API key is unavailable, identify the Launchpad application and partner. Abraxas mints a short-lived recovery attestation tied to your signed-in account. A platform administrator must independently verify entitlement before membership is granted — requesting access does not grant Launchpad by itself." as const;
+  "If you can no longer open an application, enter its application and organization IDs. An Abraxas administrator must verify that you’re entitled to access before restoring it." as const;
 
 export const ACCOUNT_PARTNER_RECOVERY_ADMIN_NOTE =
   "Administrators: Admin → Partners → Account recovery (paste the attestation, complete ownership review when required, then apply the invitation grant)." as const;

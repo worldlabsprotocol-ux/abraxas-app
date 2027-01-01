@@ -74,7 +74,7 @@ export function BuilderPortableReceiptExportPanel({ receiptId, launchpadContext 
       </p>
       <details>
         <summary>Technical details</summary>
-        <p style={{ overflowWrap: "anywhere" }}>Receipt <code>{receiptId}</code> · HTTP {result.httpStatus} · <code>{result.error}</code></p>
+        <p style={{ overflowWrap: "anywhere" }}>Receipt <code translate="no" className="notranslate">{receiptId}</code> · HTTP {result.httpStatus} · <code>{result.error}</code></p>
         {actions.length ? (
           <ul className="abx-builder-portable-export__actions">
             {actions.map((action) => (

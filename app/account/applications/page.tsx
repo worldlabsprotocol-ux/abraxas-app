@@ -8,6 +8,7 @@ import { Btn } from "@/components/redesign/ui";
 import { PartnerLaunchpadSessionPanel } from "@/components/account/PartnerLaunchpadSessionPanel";
 import { NativeAccountSolanaPanel } from "@/components/account/NativeAccountSolanaPanel";
 import { RecoveryReviewPanel } from "@/components/account/RecoveryReviewPanel";
+import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import { CustomerWorkspaceSummary } from "@/components/account/CustomerWorkspaceSummary";
 import { AccountSessionsNotice } from "@/components/account/AccountSessionsNotice";
 import {
@@ -86,9 +87,7 @@ export default function AccountApplicationsPage() {
         title={ACCOUNT_APPLICATIONS_TITLE}
         subtitle={ACCOUNT_APPLICATIONS_SUBHEAD}
       />
-      <div style={{ marginBottom: "1rem" }}>
-        <AccountSessionsNotice />
-      </div>
+      <CustomerJourneyNav current="applications" />
 
       <ContentCard id={NATIVE_ACCOUNT_SIGN_IN_SECTION_ID} title="Your Abraxas account">
         <p style={{ margin: "0 0 0.75rem", fontSize: "0.82rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
@@ -136,6 +135,7 @@ export default function AccountApplicationsPage() {
 
       <details>
         <summary>Developer and institutional resources</summary>
+        <AccountSessionsNotice />
         <ContentCard title="Developer resources">
         <p style={{ fontSize: "0.78rem", color: "var(--text-secondary)", lineHeight: 1.6, marginTop: 0 }}>
           After your operator session is attached, continue verify → connect → test in Launchpad or the integration workspace.

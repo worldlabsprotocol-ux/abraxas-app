@@ -20,6 +20,7 @@ import {
   INDEPENDENT_VERIFY_PASTE_COPY,
   VERIFICATION_FIRST_PARTNER_PATH,
 } from "@/lib/integrate/partnerJourney";
+import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import { VerificationFirstPartnerPathCard } from "@/components/verify/VerificationFirstPartnerPathCard";
 
 const FONT = "'Inter',system-ui,sans-serif";
@@ -356,6 +357,7 @@ export function IndependentVerificationFlow({ receiptId, launchpadHref }: { rece
 
   return (
     <div style={{ display: "grid", gap: "1.15rem", maxWidth: 640, width: "100%", minWidth: 0, overflowWrap: "anywhere" }}>
+      {!launchpadHref && <CustomerJourneyNav current="verify" />}
       {launchpadHref && <Link href={launchpadHref}>Back to this application in Launchpad</Link>}
       {step !== "result" && (
         <header>
@@ -386,7 +388,7 @@ export function IndependentVerificationFlow({ receiptId, launchpadHref }: { rece
           </Btn>
           <details style={{ marginTop: "0.65rem" }}>
             <summary>Receipt details</summary>
-            <p><code>{receiptId}</code></p>
+            <p><code translate="no" className="notranslate">{receiptId}</code></p>
           </details>
           <Btn size="sm" variant="secondary" disabled={!hydrated || running} onClick={() => void loadSavedReceipt()}>
             {running ? "Loading receipt…" : "Load saved receipt"}
@@ -469,6 +471,8 @@ export function IndependentVerificationFlow({ receiptId, launchpadHref }: { rece
             </StatusBanner>
           )}
           <textarea
+            translate="no"
+            className="notranslate"
             value={pasteRaw}
             onChange={(e) => {
               setPasteRaw(e.target.value);

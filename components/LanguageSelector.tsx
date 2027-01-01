@@ -3,7 +3,7 @@
 // Fixes: stale googtrans cookies, failed English reset, browser auto-translate flash.
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useId, useRef } from "react";
 import {
   applyGoogleTranslateLanguage,
   clearGoogleTranslateCookies,
@@ -34,86 +34,102 @@ function langFromPreference(code: string): Lang {
   return publicLocaleByCode(code) as Lang;
 }
 
+const preferenceChanged = "abraxas:language-changed";
+
+function ensureTranslationWidget() {
+  if (document.getElementById("abraxas-gt-script")) return;
+  const root = document.createElement("div");
+  root.id = "abraxas-gt-root";
+  root.setAttribute("aria-hidden", "true");
+  root.style.cssText = "position:fixed;bottom:0;left:-9999px;width:1px;height:1px;overflow:hidden;pointer-events:none";
+  document.body.appendChild(root);
+  window.googleTranslateElementInit = () => {
+    if (!window.google?.translate?.TranslateElement) return;
+    new window.google.translate.TranslateElement({
+      pageLanguage: "en",
+      includedLanguages: LANGS.map(language => language.code).join(","),
+      autoDisplay: false,
+      layout: 0,
+    }, root.id);
+  };
+
+  const script = document.createElement("script");
+  script.id = "abraxas-gt-script";
+  script.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
+  script.async = true;
+  script.addEventListener("error", () => {
+    script.remove();
+    root.remove();
+  }, { once: true });
+  document.body.appendChild(script);
+}
+
+function updatePreference(code: string) {
+  writeLanguagePreference(code);
+  setDocumentLanguage(code);
+  if (code === "en") {
+    clearGoogleTranslateCookies();
+    pinEnglishCookies();
+  }
+  window.dispatchEvent(new Event(preferenceChanged));
+}
+
 export function LanguageSelector({ compact = false }: { compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState<Lang>(LANGS[0]);
-  const [ready, setReady] = useState(false);
+  const [notice, setNotice] = useState("");
+  const menuId = useId();
   const [busy, setBusy] = useState(false);
   const [dropPos, setDropPos] = useState({ top: 0, right: 0 });
   const btnRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const appliedRef = useRef(false);
-
   useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const pref = readLanguagePreference();
-    setCurrent(langFromPreference(pref));
-
-    if (pref === "en") {
-      clearGoogleTranslateCookies();
-      pinEnglishCookies();
-      setDocumentLanguage("en");
-    }
-
-    if (document.getElementById("abraxas-gt-script")) {
-      setReady(true);
-      return;
-    }
-
-    window.googleTranslateElementInit = () => {
-      if (!window.google?.translate?.TranslateElement) return;
-      new window.google.translate.TranslateElement({
-        pageLanguage: "en",
-        includedLanguages: LANGS.map(l => l.code).join(","),
-        autoDisplay: false,
-        layout: 0,
-      }, "abraxas-gt-root");
-      setReady(true);
-    };
-
-    const s = document.createElement("script");
-    s.id = "abraxas-gt-script";
-    s.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
-    s.async = true;
-    document.body.appendChild(s);
+    const syncPreference = () => setCurrent(langFromPreference(readLanguagePreference()));
+    syncPreference();
+    window.addEventListener(preferenceChanged, syncPreference);
+    return () => window.removeEventListener(preferenceChanged, syncPreference);
   }, []);
 
   useEffect(() => {
-    if (!ready || appliedRef.current) return;
-    const pref = readLanguagePreference();
-    if (pref === "en") {
-      appliedRef.current = true;
-      return;
-    }
-    appliedRef.current = true;
-    void applyGoogleTranslateLanguage(pref).then(ok => {
-      if (!ok) {
-        writeLanguagePreference("en");
-        setCurrent(LANGS[0]);
-        setDocumentLanguage("en");
-      }
-    });
-  }, [ready]);
+    if (!open) return;
+    panelRef.current?.querySelector("button")?.focus();
+    const outside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (!btnRef.current?.contains(target) && !panelRef.current?.contains(target)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setOpen(false);
+      btnRef.current?.focus();
+    };
+    document.addEventListener("mousedown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("mousedown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
 
   useEffect(() => {
-    if (!open) return;
-    const handler = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (!btnRef.current?.contains(target) && !panelRef.current?.contains(target)) {
-        setOpen(false);
+    const pref = langFromPreference(readLanguagePreference()).code;
+    if (pref === "en" || document.documentElement.lang === pref) return;
+    ensureTranslationWidget();
+    setDocumentLanguage(pref);
+    void applyGoogleTranslateLanguage(pref).then(ok => {
+      if (!ok && readLanguagePreference() === pref) {
+        updatePreference("en");
+        setNotice("Translation is unavailable. Showing English.");
       }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [open]);
+    });
+  }, []);
 
   function openDropdown() {
     if (btnRef.current) {
       const r = btnRef.current.getBoundingClientRect();
       setDropPos({
-        top: r.bottom + window.scrollY + 6,
-        right: window.innerWidth - r.right,
+        top: r.bottom + 6,
+        right: Math.max(8, window.innerWidth - r.right),
       });
     }
     setOpen(o => !o);
@@ -123,35 +139,28 @@ export function LanguageSelector({ compact = false }: { compact?: boolean }) {
     setOpen(false);
     if (lang.code === current.code && lang.code === readLanguagePreference()) return;
 
+    setNotice("");
     setBusy(true);
-    setCurrent(lang);
-    writeLanguagePreference(lang.code);
-
     if (lang.code === "en") {
       await resetToEnglish();
-      setBusy(false);
+      updatePreference("en");
       window.location.reload();
       return;
     }
 
-    setDocumentLanguage(lang.code);
+    ensureTranslationWidget();
+    updatePreference(lang.code);
     const ok = await applyGoogleTranslateLanguage(lang.code);
-    setBusy(false);
     if (!ok) {
-      writeLanguagePreference("en");
-      setCurrent(LANGS[0]);
-      setDocumentLanguage("en");
+      updatePreference("en");
+      setNotice("Translation is unavailable. Showing English.");
+      setOpen(true);
     }
+    setBusy(false);
   }
 
   return (
     <>
-      <div id="abraxas-gt-root" style={{
-        position: "fixed", bottom: 0, left: "-9999px",
-        width: 1, height: 1, overflow: "hidden", opacity: 0,
-        pointerEvents: "none", zIndex: -1,
-      }} />
-
       <style>{`
         .goog-te-banner-frame{display:none!important}
         .skiptranslate iframe{display:none!important;visibility:hidden!important}
@@ -191,6 +200,7 @@ export function LanguageSelector({ compact = false }: { compact?: boolean }) {
         }}
         aria-label="Change language"
         aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
         aria-busy={busy || undefined}
       >
         <span style={{
@@ -214,16 +224,22 @@ export function LanguageSelector({ compact = false }: { compact?: boolean }) {
         <span style={{ color: "var(--accent)", fontSize: "0.65rem", marginLeft: 1 }}>▾</span>
       </button>
 
+      {notice && <span role="status" className="sr-only">{notice}</span>}
+
       {open && (
         <div
           ref={panelRef}
           className="notranslate"
-          role="menu"
+          id={menuId}
+          role="group"
+          aria-label="Choose a display language"
           style={{
             position: "fixed",
             top: dropPos.top,
             right: dropPos.right,
-            minWidth: 220,
+            width: "min(15rem, calc(100vw - 16px))",
+            maxHeight: `calc(100dvh - ${dropPos.top + 8}px)`,
+            overflowY: "auto",
             background: "var(--surface-raised)",
             border: "1px solid var(--border-strong)",
             borderRadius: 14,
@@ -236,8 +252,9 @@ export function LanguageSelector({ compact = false }: { compact?: boolean }) {
             padding: "0.45rem 0.875rem 0.35rem",
             fontFamily: FONT, fontSize: "0.72rem", color: "var(--text-muted)",
           }}>
-            English is the source language. Other options use auto-translate (beta) and may miss dynamic UI.
+            English is the original text. Automatic translation may leave some labels in English.
           </div>
+          {notice && <p style={{ paddingInline: "0.875rem", fontSize: "0.75rem" }}>{notice}</p>}
           {LANGS.map(lang => {
             const active = lang.code === current.code;
             const beta = lang.tier === "auto_translate_beta";
@@ -245,7 +262,8 @@ export function LanguageSelector({ compact = false }: { compact?: boolean }) {
               <button
                 key={lang.code}
                 type="button"
-                role="menuitem"
+                aria-pressed={active}
+                lang={lang.code}
                 onClick={() => void pick(lang)}
                 style={{
                   width: "100%", padding: "0.625rem 0.875rem", borderRadius: 10,

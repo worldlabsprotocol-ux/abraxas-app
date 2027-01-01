@@ -24,11 +24,7 @@ export function CustomerWorkspaceSummary({ account, activePartner }: {
 
   return (
     <ContentCard title="Your workspace">
-      <nav aria-label="Customer workspace" style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>
-        <Link href="/account/organizations">Organizations and invitations</Link>
-        <a href="#workspace-applications">Applications and activity</a>
-        <Link href="/verify">Verify a receipt</Link>
-      </nav>
+      <p>Choose an organization to see the applications you can use.</p>
       {account.partner_memberships.length > 0 ? (
         <ul aria-label="Your organizations" style={{ paddingInlineStart: "1.25rem", overflowWrap: "anywhere" }}>
           {account.partner_memberships.map(({ partner_id, role }) => (

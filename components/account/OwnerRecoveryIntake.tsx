@@ -49,10 +49,10 @@ export function OwnerRecoveryIntake({ partner }: { partner?: string }) {
     } finally { setBusy(false); }
   }
 
-  return <section aria-label="Unavailable owner recovery" style={{ overflowWrap: "anywhere" }}>
-    <h3>Unavailable owner recovery</h3>
-    <p>Record a reference to evidence held outside Abraxas. Do not enter document contents, credentials, or personal information.</p>
-    <p>Ownership changes are disabled until independent evidence and reviewer authority are established.</p>
+  return <section aria-label="Recover organization ownership" style={{ overflowWrap: "anywhere" }}>
+    <h3>Recover access when the owner is unavailable</h3>
+    <p>Enter the reference number for evidence held outside Abraxas. Keep document contents, credentials, and personal information private.</p>
+    <p>An independent reviewer must check the evidence before ownership can change. This request records the next step for your team.</p>
     {error && <p role="alert">{error}{" "}<Btn size="sm" variant="secondary" onClick={() => void load()}>Refresh requests</Btn></p>}
     {notice && <p role="status">{notice}</p>}
     {requests && <>
@@ -67,7 +67,7 @@ export function OwnerRecoveryIntake({ partner }: { partner?: string }) {
         </button>
       </form>
       <ul>{requests.map(request => <li key={request.id} style={{ marginBlock: "0.5rem" }}>
-        <code>{request.evidence_ref}</code>{" · "}
+        <code translate="no" className="notranslate">{request.evidence_ref}</code>{" · "}
         {request.status === "awaiting_independent_evidence" ? "Awaiting independent evidence and reviewers"
           : request.status === "expired" ? "Expired" : "Canceled"}
         {" · "}{new Date(request.expires_at).toLocaleString()}

@@ -26,6 +26,7 @@ import {
 import { selectLaunchpadResumeAppId } from "@/lib/partner/activationPath";
 import { launchpadErrorFromResponse } from "@/lib/partner/launchpad/publicErrorMessages";
 import { PartnerSandboxTestConsolePanel } from "@/components/partner/launchpad/PartnerSandboxTestConsolePanel";
+import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import { PartnerSovereignTrustExecutionPanel } from "@/components/partner/launchpad/PartnerSovereignTrustExecutionPanel";
 import { PartnerGoLiveReadinessPanel } from "@/components/partner/launchpad/PartnerGoLiveReadinessPanel";
 import { PartnerIntegrationHandoffPanel } from "@/components/partner/launchpad/PartnerIntegrationHandoffPanel";
@@ -913,6 +914,8 @@ export function PartnerLaunchpadClient({
         }
       />
 
+      <CustomerJourneyNav current="launchpad" applicationId={activeApp?.id}
+        launchpadHref={activeApp ? `/developers/launchpad?app=${encodeURIComponent(activeApp.id)}` : "/developers/launchpad"} />
       <AbxInstitutionalWorkspaceShell className="abx-launchpad-operational-shell" aria-label="Launchpad workspace">
       <div className="abx-launchpad-operational">
         {workspace?.applications.length ? (
@@ -1231,7 +1234,7 @@ export function PartnerLaunchpadClient({
                   <p style={bodyText}>
                     <strong>This is a secret.</strong> Copy your sandbox API key now and store it server-side only. It will not be shown again. Never put API keys in browser code or client bundles.
                   </p>
-                  <pre style={codeBlockStyle}>{revealedKey}</pre>
+                  <pre style={codeBlockStyle} translate="no" className="notranslate">{revealedKey}</pre>
                   <Btn size="sm" onClick={() => copyText(revealedKey)}>Copy API key</Btn>
                   {copyFeedback && <span style={{ marginLeft: 8, fontFamily: FONT, fontSize: "0.72rem" }} role="status">{copyFeedback}</span>}
                 </div>
@@ -1399,7 +1402,7 @@ export function PartnerLaunchpadClient({
             {revealedProductionKey && (
               <div style={{ marginTop: "0.85rem" }}>
                 <p style={bodyText}>A reviewer already issued a production key for this app. Copy it only if it was just revealed to you.</p>
-                <pre style={codeBlockStyle}>{revealedProductionKey}</pre>
+                <pre style={codeBlockStyle} translate="no" className="notranslate">{revealedProductionKey}</pre>
                 <Btn size="sm" variant="secondary" onClick={() => copyText(revealedProductionKey)}>Copy production API key</Btn>
               </div>
             )}
