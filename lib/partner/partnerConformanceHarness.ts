@@ -24,6 +24,7 @@ import {
   validateCircleSafeEvidence,
 } from "@/lib/settlement/circle/evidence";
 import { SITE_URL } from "@/lib/siteUrl";
+import { trustExecutionConformanceChecks } from "@/lib/partner/trustExecution/trustExecutionConformanceChecks";
 
 const STALE_HOST = "abraxas-app.vercel.app";
 
@@ -441,6 +442,7 @@ export async function runPartnerConformance(
   checks.push(...partnerEventDeliveryConformanceChecks());
   checks.push(...sandboxManifestConformanceChecks());
   checks.push(...circleSettlementConformanceChecks());
+  checks.push(...trustExecutionConformanceChecks());
 
   if (options.skipLiveManifest || !options.baseUrl) {
     checks.push(

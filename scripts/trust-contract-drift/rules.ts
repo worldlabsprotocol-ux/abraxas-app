@@ -219,6 +219,60 @@ function checkProvisioningConflict(ctx: RuleContext, targets: string[]): DriftFi
   return findings;
 }
 
+function extractQuotedStringArray(content: string, exportName: string): string[] {
+  const match = content.match(
+    new RegExp(`export const ${exportName}\\s*=\\s*\\[([\\s\\S]*?)\\]\\s*as const`, "m"),
+  );
+  if (!match) return [];
+  const inner = match[1];
+  const values: string[] = [];
+  for (const quoted of inner.matchAll(/"([^"]+)"/g)) {
+    values.push(quoted[1]);
+  }
+  return values;
+}
+
+function checkTrustExecutionOpenApiDrift(ctx: RuleContext): DriftFinding[] {
+  const contractPath = CANONICAL_ANCHORS.trustExecutionOpenApi.file;
+  const openApiPath = "public/openapi/partner-flow.openapi.yaml";
+  const contract = ctx.readFile(contractPath);
+  const openApi = ctx.readFile(openApiPath);
+  const operationIds = extractQuotedStringArray(
+    contract,
+    CANONICAL_ANCHORS.trustExecutionOpenApi.exportName,
+  );
+  if (operationIds.length === 0) {
+    return [
+      {
+        severity: "proven",
+        ruleId: "trust_execution.integrator_contract_drift",
+        message: `Missing ${CANONICAL_ANCHORS.trustExecutionOpenApi.exportName} export in partner OpenAPI contract module.`,
+        evidence: [lineEvidence(contractPath, 1, CANONICAL_ANCHORS.trustExecutionOpenApi.exportName)],
+        remediation:
+          "Restore PARTNER_FLOW_TRUST_EXECUTION_OPERATION_IDS and matching OpenAPI operationId entries.",
+      },
+    ];
+  }
+  const missing = operationIds.filter(
+    (operationId) => !new RegExp(`operationId:\\s*${operationId}\\b`).test(openApi),
+  );
+  if (missing.length === 0) return [];
+
+  return [
+    {
+      severity: "proven",
+      ruleId: "trust_execution.integrator_contract_drift",
+      message: `Partner Flow OpenAPI is missing trust-execution operationIds: ${missing.join(", ")}.`,
+      evidence: [
+        lineEvidence(openApiPath, 1, "paths:"),
+        findLineByExcerpt(contractPath, contract, CANONICAL_ANCHORS.trustExecutionOpenApi.exportName),
+      ],
+      remediation:
+        "Update public/openapi/partner-flow.openapi.yaml and PARTNER_FLOW_DOCUMENTED_OPERATIONS together.",
+    },
+  ];
+}
+
 function checkReceiptDrift(ctx: RuleContext): DriftFinding[] {
   const openapiPath = CANONICAL_ANCHORS.receiptSecurityFields.file;
   const kitPath = CANONICAL_ANCHORS.receiptDocChecks.file;
@@ -376,6 +430,9 @@ export function runTrustContractDriftRules(ctx: RuleContext): {
   }
   if (rulesRun.includes("receipt.public_verification_drift")) {
     findings.push(...checkReceiptDrift(ctx));
+  }
+  if (rulesRun.includes("trust_execution.integrator_contract_drift")) {
+    findings.push(...checkTrustExecutionOpenApiDrift(ctx));
   }
   if (rulesRun.includes("privacy.callback_wording_review")) {
     const homeComponentsChanged = changedFiles.some((file) => /^components\/home\//.test(file));

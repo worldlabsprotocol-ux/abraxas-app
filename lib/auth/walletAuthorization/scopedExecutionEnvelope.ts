@@ -34,11 +34,28 @@ export type WalletScopedTrustBinding = {
   action: string;
   resource: string;
   policyId: string;
+  /**
+   * Optional delegated actor (agent) the holder authorizes to trigger execution.
+   * Bound in the signed message — not inferred from API credentials alone.
+   */
+  agentPrincipal?: string | null;
   human?: WalletAuthorizationHumanContext | null;
 };
 
 const TENANT_PREFIX = "Tenant ID: ";
 const APPLICATION_PREFIX = "Application ID: ";
+export const AGENT_PRINCIPAL_PREFIX = "Agent Principal: ";
+
+const AGENT_PRINCIPAL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:@+-]{0,127}$/;
+
+/** Normalize partner-supplied agent/delegation principal (fail-closed on invalid tokens). */
+export function normalizeAgentPrincipal(raw: unknown): string | null {
+  if (raw === undefined || raw === null) return null;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return null;
+  if (!AGENT_PRINCIPAL_PATTERN.test(trimmed)) return null;
+  return trimmed;
+}
 
 export function buildWalletScopedTrustExecutionMessage(input: WalletScopedTrustBinding): string {
   const base = buildWalletAuthorizationMessage({
@@ -62,6 +79,10 @@ export function buildWalletScopedTrustExecutionMessage(input: WalletScopedTrustB
     `${TENANT_PREFIX}${input.partnerId.trim()}`,
     `${APPLICATION_PREFIX}${input.applicationId?.trim() || "(none)"}`,
   ];
+  const agentPrincipal = normalizeAgentPrincipal(input.agentPrincipal);
+  if (agentPrincipal) {
+    bindingLines.push(`${AGENT_PRINCIPAL_PREFIX}${agentPrincipal}`);
+  }
   const marker = `Protocol ID: ${ABRAXAS_WALLET_PROTOCOL_ID}`;
   const idx = base.indexOf(marker);
   if (idx < 0) {
@@ -85,6 +106,10 @@ export function parseWalletScopedTrustExecutionBinding(message: string): WalletS
   const partnerId = tenantLine.slice(TENANT_PREFIX.length).trim();
   const appRaw = appLine.slice(APPLICATION_PREFIX.length).trim();
   const applicationId = appRaw === "(none)" ? null : appRaw;
+  const agentLine = message.split("\n").find((l) => l.startsWith(AGENT_PRINCIPAL_PREFIX));
+  const agentPrincipal = agentLine
+    ? normalizeAgentPrincipal(agentLine.slice(AGENT_PRINCIPAL_PREFIX.length))
+    : null;
 
   const read = (label: string): string | null => {
     const prefix = `${label}: `;
@@ -144,7 +169,32 @@ export function parseWalletScopedTrustExecutionBinding(message: string): WalletS
     action: operation,
     resource,
     policyId: policyRaw,
+    agentPrincipal,
   };
+}
+
+/** Ensure parsed scoped binding matches persisted challenge metadata (fail-closed). */
+export function scopedTrustBindingMatchesChallengeRow(
+  parsed: WalletScopedTrustBinding,
+  row: {
+    partnerId: string;
+    applicationId: string | null;
+    action: string;
+    policyId: string;
+    walletAddress: string;
+    nonce: string;
+  },
+): boolean {
+  const rowApp = row.applicationId?.trim() || null;
+  const parsedApp = parsed.applicationId?.trim() || null;
+  return (
+    parsed.partnerId === row.partnerId
+    && parsedApp === rowApp
+    && parsed.action === row.action
+    && parsed.policyId === row.policyId
+    && parsed.walletAddress === row.walletAddress
+    && parsed.nonce === row.nonce
+  );
 }
 
 /** @deprecated Use WALLET_AUTH_PURPOSE_TRUST_EXECUTION for new protocol paths. */

@@ -8,6 +8,7 @@ import {
   PARTNER_FLOW_OPENAPI_CANONICAL_URL,
   PARTNER_FLOW_RECEIPT_SECURITY_FIELDS,
   PARTNER_FLOW_CALLBACK_QUERY_PARAMS,
+  PARTNER_FLOW_TRUST_EXECUTION_OPERATION_IDS,
 } from "@/lib/partner/partnerFlowOpenApiContract";
 import { SITE_URL } from "@/lib/siteUrl";
 import { DOCS_HUB_GROUPS } from "@/lib/docs/docsHub";
@@ -102,8 +103,17 @@ describe("partnerFlowOpenApi contract", () => {
     expect(spec).toContain("name: BrowserSession");
     expect(spec).toContain("name: PassportHandoff");
     expect(spec).toContain("name: PublicReceipt");
+    expect(spec).toContain("name: TrustExecution");
     expect(spec).toContain("BrowserSession:");
     expect(spec).toContain("abraxas_browser_session");
+  });
+
+  it("documents trust-execution journey operationIds", () => {
+    for (const operationId of PARTNER_FLOW_TRUST_EXECUTION_OPERATION_IDS) {
+      expect(spec).toMatch(new RegExp(`operationId:\\s*${operationId}\\b`));
+    }
+    expect(spec).toContain("TrustExecutionVerificationMaterial");
+    expect(spec).toContain("agent_principal");
   });
 
   it("docs hub links to partner-flow-api page", () => {

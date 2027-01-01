@@ -50,6 +50,14 @@ export const CANONICAL_ANCHORS = {
     file: "components/home/HomeGoodTroubleProductionDemoVideo.test.tsx",
     excerpt: "does not render an iframe",
   },
+  trustExecutionOpenApi: {
+    file: "lib/partner/partnerFlowOpenApiContract.ts",
+    exportName: "PARTNER_FLOW_TRUST_EXECUTION_OPERATION_IDS",
+  },
+  trustExecutionEnvelope: {
+    file: "lib/auth/walletAuthorization/scopedExecutionEnvelope.ts",
+    excerpt: "AGENT_PRINCIPAL_PREFIX",
+  },
 } as const;
 
 export const DRIFT_RULES: DriftRuleDefinition[] = [
@@ -130,6 +138,23 @@ export const DRIFT_RULES: DriftRuleDefinition[] = [
       /^lib\/activation\//,
       /^components\/home\//,
       /^components\/redesign\/RedesignHome\.tsx$/,
+    ],
+  },
+  {
+    id: "trust_execution.integrator_contract_drift",
+    surfaces: ["Trust-execution OpenAPI and scoped wallet envelope"],
+    watchPatterns: [
+      /^app\/api\/v1\/partner-flow\/trust-execution\//,
+      /^lib\/auth\/walletAuthorization\/scopedExecutionEnvelope\.ts$/,
+      /^lib\/partner\/trustExecution\//,
+      /^public\/openapi\/partner-flow\.openapi\.yaml$/,
+      /^lib\/partner\/partnerFlowOpenApiContract\.ts$/,
+    ],
+    scanPatterns: [
+      /^app\/api\/v1\/partner-flow\/trust-execution\//,
+      /^lib\/auth\/walletAuthorization\/scopedExecutionEnvelope\.ts$/,
+      /^lib\/partner\/partnerFlowOpenApiContract\.ts$/,
+      /^public\/openapi\/partner-flow\.openapi\.yaml$/,
     ],
   },
 ];

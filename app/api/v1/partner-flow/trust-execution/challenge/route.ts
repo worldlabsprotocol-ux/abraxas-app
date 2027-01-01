@@ -24,6 +24,7 @@ export async function POST(req: NextRequest) {
     holder_wallet_address?: string;
     solana_network?: string;
     correlation_id?: string;
+    agent_principal?: string;
   };
   try {
     body = await req.json();
@@ -73,9 +74,13 @@ export async function POST(req: NextRequest) {
       uri: `${origin}${req.nextUrl.pathname}`,
       solanaNetwork: String(body.solana_network ?? "devnet"),
       correlationId: body.correlation_id,
+      agentPrincipal: body.agent_principal,
     });
     if (!issued.ok) {
-      const status = issued.code === "application_scope_invalid" ? 403 : 400;
+      const status =
+        issued.code === "application_scope_invalid" ? 403
+        : issued.code === "invalid_agent_principal" ? 400
+        : 400;
       return NextResponse.json({ ok: false, code: issued.code }, { status });
     }
     return NextResponse.json({
@@ -86,6 +91,7 @@ export async function POST(req: NextRequest) {
       action: issued.action,
       policy_id: issued.policy_id,
       policy_version: issued.policy_version,
+      agent_principal: issued.agent_principal,
     });
   } catch (error) {
     if (error instanceof ScopedChallengeStoreUnavailableError) {

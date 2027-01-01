@@ -36,6 +36,7 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
         application_id: challenge.application_id,
         policy_id: challenge.policy_id,
         action: challenge.action,
+        agent_principal: challenge.agent_principal,
         status: challenge.status,
       },
     });

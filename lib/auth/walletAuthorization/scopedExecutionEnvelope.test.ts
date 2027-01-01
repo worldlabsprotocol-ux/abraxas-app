@@ -47,4 +47,18 @@ describe("wallet scoped trust execution envelope", () => {
     expect(parsed?.policyId).toBe(binding.policyId);
     expect(parsed?.nonce).toBe(binding.nonce);
   });
+
+  it("binds optional agent_principal in the signed envelope", () => {
+    const withAgent = { ...binding, agentPrincipal: "agent:payments-bot@partner.example" };
+    const message = buildWalletScopedTrustExecutionMessage(withAgent);
+    expect(message).toContain("Agent Principal: agent:payments-bot@partner.example");
+    const parsed = parseWalletScopedTrustExecutionBinding(message);
+    expect(parsed?.agentPrincipal).toBe("agent:payments-bot@partner.example");
+  });
+
+  it("omits agent_principal line when not delegated", () => {
+    const message = buildWalletScopedTrustExecutionMessage(binding);
+    expect(message).not.toContain("Agent Principal:");
+    expect(parseWalletScopedTrustExecutionBinding(message)?.agentPrincipal).toBeNull();
+  });
 });

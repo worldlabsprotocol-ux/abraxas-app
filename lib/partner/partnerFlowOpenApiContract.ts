@@ -12,7 +12,8 @@ export type PartnerFlowApiCategory =
   | "browser_entry"
   | "browser_session"
   | "passport_handoff"
-  | "public_receipt";
+  | "public_receipt"
+  | "trust_execution";
 
 export interface PartnerFlowDocumentedOperation {
   method: "GET" | "POST";
@@ -107,6 +108,52 @@ export const PARTNER_FLOW_DOCUMENTED_OPERATIONS: readonly PartnerFlowDocumentedO
     implementation: "app/api/receipts/[receiptId]/narrow-result/route.ts",
     summary: "Public narrow partner result — authorized policy facts only (no raw claims, artifact ids, or content hashes)",
   },
+  {
+    method: "POST",
+    path: "/api/v1/partner-flow/trust-execution/challenge",
+    operationId: "trustExecutionChallenge",
+    category: "trust_execution",
+    implementation: "app/api/v1/partner-flow/trust-execution/challenge/route.ts",
+    summary: "Issue scoped wallet trust-execution challenge (partner API key + application scope)",
+  },
+  {
+    method: "GET",
+    path: "/api/v1/partner-flow/trust-execution/challenge/{challengeId}",
+    operationId: "trustExecutionChallengePreview",
+    category: "trust_execution",
+    implementation: "app/api/v1/partner-flow/trust-execution/challenge/[challengeId]/route.ts",
+    summary: "Holder loads challenge message to sign (browser wallet session)",
+  },
+  {
+    method: "POST",
+    path: "/api/v1/partner-flow/trust-execution/authorize",
+    operationId: "trustExecutionAuthorize",
+    category: "trust_execution",
+    implementation: "app/api/v1/partner-flow/trust-execution/authorize/route.ts",
+    summary: "Holder authorizes challenge with wallet signature (browser wallet session)",
+  },
+  {
+    method: "POST",
+    path: "/api/v1/partner-flow/trust-execution/execute",
+    operationId: "trustExecutionExecute",
+    category: "trust_execution",
+    implementation: "app/api/v1/partner-flow/trust-execution/execute/route.ts",
+    summary: "Partner executes authorized trust decision and returns portable verification material",
+  },
+] as const;
+
+/** Trust-execution OpenAPI operationIds — drift harness canonical anchor. */
+export const PARTNER_FLOW_TRUST_EXECUTION_OPERATION_IDS = [
+  "trustExecutionChallenge",
+  "trustExecutionChallengePreview",
+  "trustExecutionAuthorize",
+  "trustExecutionExecute",
+] as const;
+
+export const PARTNER_FLOW_TRUST_EXECUTION_VERIFICATION_MATERIAL_FIELDS = [
+  "portable_receipt",
+  "signed_issuer_authority",
+  "signed_status_statement",
 ] as const;
 
 /** Implemented routes intentionally excluded from Partner Flow OpenAPI (different auth surface). */
