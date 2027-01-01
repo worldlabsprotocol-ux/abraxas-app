@@ -39,11 +39,12 @@ export function runMainPreflight(env, run = spawnSync) {
   const {
     ABRAXAS_DATABASE_URL: databaseUrl, ABRAXAS_DB_SERVICE_ROLE_KEY: readKey,
     ABRAXAS_POSTGREST_URL: provisioningUrl, ABRAXAS_MAIN_PREFLIGHT_PG_ENDPOINT: expectedEndpoint,
+    ABRAXAS_MAIN_PREFLIGHT_PROVISIONING_ROLE: provisioningRole,
     ABRAXAS_PREFLIGHT_APPLICATION_ID: applicationId, ABRAXAS_PREFLIGHT_PARTNER_ID: partnerId,
     ABRAXAS_PREFLIGHT_EXPECTED_DATABASE: database, ABRAXAS_PREFLIGHT_EXPECTED_ROLE: role,
     ABRAXAS_SOVEREIGN_DATABASE_ID: identity,
   } = env;
-  if (![databaseUrl, readKey, provisioningUrl, expectedEndpoint, applicationId, partnerId, database, role, identity]
+  if (![databaseUrl, readKey, provisioningUrl, expectedEndpoint, provisioningRole, applicationId, partnerId, database, role, identity]
     .every((value) => typeof value === "string" && value.trim() && value === value.trim())) {
     return "protected_configuration_missing";
   }
@@ -67,7 +68,7 @@ export function runMainPreflight(env, run = spawnSync) {
       return "provisioning_credential_not_scoped";
     }
     const claims = JSON.parse(Buffer.from(jwt[1], "base64url").toString("utf8"));
-    if (claims.role !== env.ABRAXAS_MAIN_PREFLIGHT_PROVISIONING_ROLE ||
+    if (claims.role !== provisioningRole ||
         !/^[a-z][a-z0-9_]{0,62}$/.test(claims.role ?? "") ||
         /^(service_role|postgres|authenticator|anon|authenticated|supabase_.*|pg_.*)$/.test(claims.role)) {
       return "provisioning_credential_not_scoped";
