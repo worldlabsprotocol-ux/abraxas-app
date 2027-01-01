@@ -205,17 +205,17 @@ export async function assessTrustExecutionStoreReadiness(
   }
   if (!readiness.launchpad_verification_requests_table) {
     detail.push(
-      `Missing public.partner_launchpad_verification_requests — required before harness receipts (dependency-ordered ${LAUNCHPAD_PERSISTENCE_SUPPLEMENT}).`,
+      `public.partner_launchpad_verification_requests is not visible to the readiness probe. Verify writer access and schema against ${LAUNCHPAD_PERSISTENCE_SUPPLEMENT}.`,
     );
   }
   if (!readiness.harness_receipt_table) {
     detail.push(
-      `Missing public.partner_launchpad_harness_receipts — apply dependency-ordered ${LAUNCHPAD_PERSISTENCE_SUPPLEMENT} on the transactional database (not the deprecated harness-only supplement).`,
+      `public.partner_launchpad_harness_receipts is not visible to the readiness probe. Verify writer access and schema against ${LAUNCHPAD_PERSISTENCE_SUPPLEMENT}.`,
     );
   }
   if (!readiness.launchpad_usage_events_table) {
     detail.push(
-      `Missing public.partner_launchpad_usage_events — required for recordSovereignVerificationRun (${LAUNCHPAD_PERSISTENCE_SUPPLEMENT}).`,
+      `public.partner_launchpad_usage_events is not visible to the readiness probe. Verify writer access and schema against ${LAUNCHPAD_PERSISTENCE_SUPPLEMENT}.`,
     );
   }
   if (

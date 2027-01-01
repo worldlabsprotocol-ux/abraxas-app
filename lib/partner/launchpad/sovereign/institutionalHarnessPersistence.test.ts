@@ -129,3 +129,18 @@ describe("Launchpad institutional harness binding", () => {
     expect(mocks.legacyQuery).toHaveBeenCalledOnce();
   });
 });
+
+it("does not write a receipt or usage event when the saved request belongs to another scope", async () => {
+  institutional();
+  const query = vi.fn()
+    .mockResolvedValueOnce({ rows: [{ authorized: true }] })
+    .mockResolvedValueOnce({ rows: [] });
+  mocks.institutionalTransaction.mockImplementation(async (write) => {
+    try { return { ok: true, value: await write({ query }) }; }
+    catch { return { ok: false, error: "fixture request mismatch" }; }
+  });
+  await expect(recordSovereignVerificationRun(input)).rejects.toThrow("harness_persistence_unavailable");
+  expect(query).toHaveBeenCalledTimes(2);
+  expect(mocks.activity).not.toHaveBeenCalled();
+  expect(mocks.legacyTransaction).not.toHaveBeenCalled();
+});

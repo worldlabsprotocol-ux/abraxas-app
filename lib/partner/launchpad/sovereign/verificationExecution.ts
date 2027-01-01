@@ -11,6 +11,17 @@ import type { PartnerHarnessCaseResult } from "@/lib/partner/launchpad/partnerTe
 import type { LaunchpadApplicationRow } from "@/lib/partner/launchpad/types";
 import { pgInsertLaunchpadActivity } from "@/lib/partner/launchpad/sovereign/launchpadPgStore";
 
+export const VERIFICATION_REQUEST_UPSERT_SQL = `insert into public.partner_launchpad_verification_requests as existing
+        (application_id, partner_id, policy_id, policy_version, scenario_id, idempotency_key, status)
+       values ($1::uuid, $2, $3, $4, $5, $6, 'completed')
+       on conflict (idempotency_key) do update set status = excluded.status
+       where existing.application_id = excluded.application_id
+         and existing.partner_id = excluded.partner_id
+         and existing.policy_id = excluded.policy_id
+         and existing.policy_version = excluded.policy_version
+         and existing.scenario_id = excluded.scenario_id
+       returning existing.id`;
+
 export async function recordSovereignVerificationRun(input: {
   app: LaunchpadApplicationRow;
   partnerId: string;
@@ -18,6 +29,7 @@ export async function recordSovereignVerificationRun(input: {
   harness: PartnerHarnessCaseResult;
   idempotencyKey?: string;
 }): Promise<{ verificationRequestId: string; receiptId: string | null }> {
+  if (input.app.partner_id !== input.partnerId) throw new Error("harness_application_binding_unavailable");
   const persistence = input.harness.persistence;
 
   const institutional = launchpadUsesInstitutionalHarnessPostgres();
@@ -35,11 +47,7 @@ export async function recordSovereignVerificationRun(input: {
       if (application.rows[0]?.authorized !== true) throw new Error("harness_application_binding_unavailable");
     }
     const req = await client.query<{ id: string }>(
-      `insert into public.partner_launchpad_verification_requests
-        (application_id, partner_id, policy_id, policy_version, scenario_id, idempotency_key, status)
-       values ($1::uuid, $2, $3, $4, $5, $6, 'completed')
-       on conflict (idempotency_key) do update set status = excluded.status
-       returning id`,
+      VERIFICATION_REQUEST_UPSERT_SQL,
       [
         input.app.id,
         input.partnerId,

@@ -19,3 +19,11 @@ The public Production health check on the existing deployment returned HTTP 200 
 Before merge, use the existing authorized MAIN operator workflow to verify the writer target, role, RLS, application and policy binding, and all three Launchpad relations. Compare actual migration history and dependencies against the reviewed migration 159 and foundation migrations 160–165 using existing artifacts. Rehearse the exact applicable change set on disposable PostgreSQL. Require separate approval before any MAIN migration, merge, deployment, or scoped live write.
 
 Record the current accepted Vercel deployment as the rollback target. After approved release, verify the exact deployed SHA, signed-out denial, and public database health through read-only checks. A live sandbox and independent receipt check require separately approved test records. Restore the previous accepted application deployment if release checks fail. Keep any schema rollback subject to its own reviewed runbook and approval.
+
+### MAIN persistence follow-up
+
+The public deployment identity reported `cf690bce3ebeb9cb7b39554b972341dc25f38f1f` as Production when checked. Verify the corresponding Vercel deployment remains the rollback target at release time.
+
+The read-only MAIN writer workflow must confirm the actual database, login and effective role, and each Launchpad relation's catalog presence, effective privileges, and RLS before binding any migration. A false information-schema probe establishes that the relation was not visible to the readiness check. It cannot distinguish an absent table from a role or privilege mismatch.
+
+If the three relations are confirmed absent, use the existing migration 159 Launchpad supplement and the reviewed rollback-by-default template after binding the verified operator and writer identities. If the relations exist, correct only the specific catalog-proven defect. The scoped verification-request retry now reads four additional columns: `application_id`, `partner_id`, `policy_id`, and `policy_version`. Include those columns in the verified writer's existing column-level SELECT grant and pre-commit assertions if absent. Retain client denials, RLS, idempotency uniqueness, and the authorization lock. No permission or migration change is authorized by this document.

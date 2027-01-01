@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import pg from "pg";
 import { describe, expect, it } from "vitest";
+import { VERIFICATION_REQUEST_UPSERT_SQL } from "./verificationExecution";
 
 const enabled = process.env.ABRAXAS_LAUNCHPAD_SQL_FIXTURE === "1";
 
@@ -14,10 +15,11 @@ describe.runIf(enabled)("Launchpad migration 159 slice on disposable PostgreSQL"
       await client.query(`
         CREATE ROLE anon;
         CREATE ROLE authenticated;
+        CREATE ROLE harness_fixture_writer BYPASSRLS;
         CREATE TABLE public.partners (partner_id text PRIMARY KEY);
         CREATE TABLE public.partner_launchpad_applications (id uuid PRIMARY KEY);
-        INSERT INTO public.partners VALUES ('fixture');
-        INSERT INTO public.partner_launchpad_applications VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+        INSERT INTO public.partners VALUES ('fixture'), ('other-tenant');
+        INSERT INTO public.partner_launchpad_applications VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'), ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
       `);
       const supplement = readFileSync("scripts/operations/migration-159-launchpad-harness-persistence-supplement.sql", "utf8")
         .replace(/^begin;\r?$/mi, "").replace(/^commit;\r?$/mi, "");
@@ -35,13 +37,24 @@ describe.runIf(enabled)("Launchpad migration 159 slice on disposable PostgreSQL"
       expect(privileges.rows).toEqual([{ denied: true }]);
 
       const app = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-      const request = `INSERT INTO public.partner_launchpad_verification_requests
-        (application_id, partner_id, policy_id, policy_version, scenario_id, idempotency_key, status)
-        VALUES ($1::uuid, 'fixture', 'policy', 1, 'approved', 'fixture-once', 'completed')
-        ON CONFLICT (idempotency_key) DO UPDATE SET status = excluded.status RETURNING id`;
-      const [first] = (await client.query(request, [app])).rows;
-      const [retry] = (await client.query(request, [app])).rows;
+      await client.query(`
+        GRANT SELECT (id, idempotency_key, status, scenario_id, application_id, partner_id, policy_id, policy_version),
+          INSERT (application_id, partner_id, policy_id, policy_version, scenario_id, idempotency_key, status),
+          UPDATE (status)
+        ON public.partner_launchpad_verification_requests TO harness_fixture_writer;
+        SET LOCAL ROLE harness_fixture_writer;
+      `);
+      const params = [app, "fixture", "policy", 1, "approved", "fixture-once"];
+      const [first] = (await client.query(VERIFICATION_REQUEST_UPSERT_SQL, params)).rows;
+      const [retry] = (await client.query(VERIFICATION_REQUEST_UPSERT_SQL, params)).rows;
       expect(first).toEqual(retry);
+      expect((await client.query(VERIFICATION_REQUEST_UPSERT_SQL,
+        ["bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "other-tenant", ...params.slice(2)]
+      )).rowCount).toBe(0);
+      expect((await client.query(VERIFICATION_REQUEST_UPSERT_SQL,
+        [app, "fixture", "other-policy", 1, "approved", "fixture-once"]
+      )).rowCount).toBe(0);
+      await client.query("RESET ROLE");
       const receipt = `INSERT INTO public.partner_launchpad_harness_receipts
         (verification_request_id, receipt_id, application_id, partner_id, policy_id, policy_version,
          public_payload, signature, expires_at)

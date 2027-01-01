@@ -9,7 +9,7 @@ const catalogSql = `
     ('partners', 'SELECT:partner_id'),
     ('partner_launchpad_applications', 'SELECT:id,partner_id,policy_id,policy_version,environment,status,authority_source_revision'),
     ('partner_launchpad_signed_receipts', ''),
-    ('partner_launchpad_verification_requests', 'SELECT:id,idempotency_key,status,scenario_id;INSERT:application_id,partner_id,policy_id,policy_version,scenario_id,idempotency_key,status;UPDATE:status'),
+    ('partner_launchpad_verification_requests', 'SELECT:id,idempotency_key,status,scenario_id,application_id,partner_id,policy_id,policy_version;INSERT:application_id,partner_id,policy_id,policy_version,scenario_id,idempotency_key,status;UPDATE:status'),
     ('partner_launchpad_harness_receipts', 'SELECT:verification_request_id,receipt_id,application_id,partner_id,policy_id,policy_version,public_payload,signature,expires_at,revoked_at;INSERT:verification_request_id,receipt_id,application_id,partner_id,policy_id,policy_version,public_payload,signature,expires_at'),
     ('partner_launchpad_usage_events', 'INSERT:application_id,partner_id,event_kind,metadata')
   )
