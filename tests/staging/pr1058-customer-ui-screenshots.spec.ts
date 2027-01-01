@@ -14,13 +14,30 @@ const pages = [
     await expect(page.getByRole("link", { name: "Check a token" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Tools in the same product" })).toBeVisible();
     // Nav mark is ~32px; homepage product intro mark is emblemSize={96}.
-    // Assert the large customer-facing logo, not the first (nav) mark.
-    const heroHeading = page.getByRole("heading", { name: "Every important action deserves proof." });
-    const heroLogo = heroHeading.locator("xpath=ancestor::header[1]").locator(".abx-brand-living-sphere-mark").first();
+    // Measure the hero header mark (and confirm the largest page mark) so the
+    // assertion cannot latch onto the sticky nav emblem.
+    const heroLogo = page
+      .locator("header")
+      .filter({ has: page.getByRole("heading", { name: "Every important action deserves proof." }) })
+      .locator(".abx-brand-living-sphere-mark")
+      .first();
     await expect(heroLogo).toBeVisible();
-    const logoBox = await heroLogo.boundingBox();
-    expect(logoBox?.width ?? 0).toBeGreaterThanOrEqual(72);
-    expect(logoBox?.height ?? 0).toBeGreaterThanOrEqual(72);
+    await expect(heroLogo.locator("img").first()).toBeVisible();
+    await heroLogo.scrollIntoViewIfNeeded();
+    await expect.poll(async () => {
+      return heroLogo.evaluate((el) => {
+        const rect = (el as HTMLElement).getBoundingClientRect();
+        return Math.min(rect.width, rect.height);
+      });
+    }).toBeGreaterThanOrEqual(72);
+    const largestMark = await page.evaluate(() => {
+      const marks = Array.from(document.querySelectorAll(".abx-brand-living-sphere-mark"));
+      return marks.reduce((max, el) => {
+        const rect = (el as HTMLElement).getBoundingClientRect();
+        return Math.max(max, rect.width, rect.height);
+      }, 0);
+    });
+    expect(largestMark).toBeGreaterThanOrEqual(72);
   } },
   { path: "/passport", name: "passport", check: async (page) => {
     await expect(page.getByRole("navigation", { name: "Customer workspace" })).toBeVisible();
