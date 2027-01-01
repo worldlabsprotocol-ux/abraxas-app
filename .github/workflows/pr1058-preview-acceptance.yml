@@ -53,6 +53,8 @@ jobs:
           VERCEL_PROTECTION_BYPASS: ${{ secrets.VERCEL_PROTECTION_BYPASS }}
         run: node scripts/acceptance/pr1058-preview-access.mjs
       - name: Run hosted desktop and mobile UI acceptance with screenshots
+        env:
+          VERCEL_PROTECTION_BYPASS: ${{ secrets.VERCEL_PROTECTION_BYPASS }}
         run: >-
           npx --no-install playwright test --config=playwright.pr1058.config.ts --reporter=list,junit
           tests/staging/customer-product-entry.spec.ts
