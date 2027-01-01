@@ -7,8 +7,8 @@ for (const width of [390, 1440]) {
     if (!baseURL) throw new Error("A verified Preview origin is required");
     const origin = new URL(baseURL).origin;
     await page.route("**/*", (route) => {
-      const { method, url } = route.request();
-      return new URL(url).origin === origin && ["GET", "HEAD"].includes(method())
+      const request = route.request();
+      return new URL(request.url()).origin === origin && ["GET", "HEAD"].includes(request.method())
         ? route.continue()
         : route.abort();
     });
@@ -16,7 +16,10 @@ for (const width of [390, 1440]) {
 
     const openHome = async () => {
       const response = await page.goto("/");
-      expect(response?.ok()).toBe(true);
+      const finalUrl = new URL(page.url());
+      const sameOrigin = finalUrl.origin === origin;
+      const target = sameOrigin ? finalUrl.origin + finalUrl.pathname : "[off-origin]";
+      expect(sameOrigin && response?.ok(), `Homepage navigation to ${target} returned HTTP ${response?.status() ?? "none"}`).toBe(true);
     };
     await openHome();
     const hero = page.locator(".abx-home-hero");
