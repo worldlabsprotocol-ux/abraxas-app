@@ -1,6 +1,7 @@
 // FILE: lib/partner/trustExecution/trustExecutionStoreReadiness.ts
 // Read-only operational readiness for wallet authorization + receipt finalize stores.
 
+import { blocksHostedPreviewPersistence } from "@/lib/persistence/hostedPreviewPolicy";
 import { launchpadDurableExecutionStoreReady } from "@/lib/partner/launchpad/launchpadPersistence";
 import { getSovereignStagingPgPool } from "@/lib/persistence/boundary/sovereignStagingPg.runtime";
 import {
@@ -70,6 +71,11 @@ export async function assessTrustExecutionStoreReadiness(
 
   if (!hybridBinding.accepted && "code" in hybridBinding) {
     detail.push(`Passport hybrid binding rejected: ${hybridBinding.code}`);
+  }
+
+  if (blocksHostedPreviewPersistence(env)) {
+    detail.push("Hosted Preview does not open operational database connections.");
+    return readiness;
   }
 
   if (!resolved) {

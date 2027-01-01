@@ -1,6 +1,7 @@
 // FILE: lib/persistence/boundary/sovereignStagingPg.runtime.ts
 // Node-compatible sovereign staging PostgreSQL pool (standalone worker + tests).
 
+import { blocksHostedPreviewPersistence } from "@/lib/persistence/hostedPreviewPolicy";
 import pg from "pg";
 import type { Pool, PoolClient, PoolConfig, QueryResultRow } from "pg";
 import {
@@ -96,6 +97,7 @@ export function explainSovereignStagingPoolRefusal(
 export function resolveSovereignStagingDatabaseUrl(
   env: Record<string, string | undefined> = process.env,
 ): string | null {
+  if (blocksHostedPreviewPersistence(env)) return null;
   const envClass = parseSovereignEnvClass(env);
   if (envClass === "institutional") {
     return env.ABRAXAS_DATABASE_URL?.trim() || null;

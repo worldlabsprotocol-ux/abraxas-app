@@ -3,6 +3,7 @@
 import "server-only";
 
 import type { Pool, PoolClient, PoolConfig, QueryResultRow } from "pg";
+import { blocksHostedPreviewPersistence } from "@/lib/persistence/hostedPreviewPolicy";
 import pg from "pg";
 import {
   isPassportDirectPostgresEnabled,
@@ -90,6 +91,7 @@ export function isAbraxasDirectPostgresEnabled(
 export function getAbraxasPgPool(
   env: Record<string, string | undefined> = process.env,
 ): Pool | null {
+  if (blocksHostedPreviewPersistence(env)) return null;
   if (!isAbraxasDirectPostgresEnabled(env)) return null;
   const url = resolveAbraxasDirectPostgresUrl(env);
   if (!url) return null;

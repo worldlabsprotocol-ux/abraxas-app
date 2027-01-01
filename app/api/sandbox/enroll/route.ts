@@ -1,6 +1,7 @@
 // FILE: app/api/sandbox/enroll/route.ts
 // Level-1 account + tenant-scoped sandbox provisioning (no Google / wallet / IDV).
 
+import { blocksHostedPreviewPersistence } from "@/lib/persistence/hostedPreviewPolicy";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAccountSession } from "@/lib/auth/accountSession";
 import { assertNativeAuthEnabled, mapNativeStoreError } from "@/lib/auth/nativeAccount/apiGate";
@@ -11,6 +12,9 @@ import { enforceLaunchpadRateLimit } from "@/lib/partner/launchpad/apiHelpers";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
+  if (blocksHostedPreviewPersistence()) {
+    return NextResponse.json({ ok: false, code: "preview_execution_disabled" }, { status: 503 });
+  }
   const disabled = assertNativeAuthEnabled();
   if (disabled) return disabled;
 

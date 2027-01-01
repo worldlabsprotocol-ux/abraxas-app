@@ -39,3 +39,17 @@ it("requires an authenticated account even with a matching identifier in the req
   expect((await request("account-b")).status).toBe(401);
   expect(mocks.enroll).not.toHaveBeenCalled();
 });
+
+it("refuses Preview sandbox enrollment before reading an account or provisioning", async () => {
+  vi.stubEnv("VERCEL", "1");
+  vi.stubEnv("VERCEL_ENV", "preview");
+  try {
+    const response = await request("account-b");
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ ok: false, code: "preview_execution_disabled" });
+    expect(mocks.account).not.toHaveBeenCalled();
+    expect(mocks.enroll).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

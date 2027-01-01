@@ -482,7 +482,7 @@ jobs:
         run: |
           node --input-type=module -e 'import pg from "pg"; const client = new pg.Client("postgresql://postgres:postgres@127.0.0.1:5432/postgres"); await client.connect(); try { await client.query("create database main_preflight_fixture"); } finally { await client.end(); }'
           node --test scripts/operations/run-main-institutional-preflight.test.mjs
-          npx vitest run scripts/operations/sovereign-authority-writer-preflight.test.ts scripts/operations/sovereign-authority-writer-postgres.test.ts
+          npx vitest run scripts/operations/sovereign-authority-writer-preflight.test.ts scripts/operations/sovereign-authority-writer-postgres.test.ts lib/persistence/hostedPreviewPolicy.test.ts app/api/sandbox/enroll/route.test.ts
       - name: Sovereign native account integration (no Supabase credentials)
         run: |
           npx vitest run --no-file-parallelism \

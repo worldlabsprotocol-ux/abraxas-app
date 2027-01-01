@@ -3,6 +3,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { resolvePersistenceConfig } from "./env";
+import { blocksHostedPreviewPersistence } from "@/lib/persistence/hostedPreviewPolicy";
 import type { AbraxasPersistenceClient } from "./types";
 
 export class PersistenceConfigurationError extends Error {
@@ -37,6 +38,7 @@ function createPostgrestClient(): SupabaseClient | null {
 
 /** @deprecated Prefer requirePersistenceAdmin for new identity and trust code. */
 export function getSupabaseCompatibleAdmin(): SupabaseClient | null {
+  if (blocksHostedPreviewPersistence()) return null;
   if (!cached) cached = createPostgrestClient();
   return cached;
 }
