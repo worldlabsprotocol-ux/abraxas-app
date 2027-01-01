@@ -11,7 +11,7 @@ export function isImmutablePreviewOrigin(value) {
     && value === new URL(value).origin;
 }
 
-export async function resolveHostedPreview({ prNumber, actorId, operatorIds, get }) {
+export async function resolveHostedPreview({ prNumber, actorId, operatorIds, get, expectedSha }) {
   const allowed = JSON.parse(operatorIds || "[]");
   if (!Array.isArray(allowed) || !allowed.includes(actorId) || !/^[1-9][0-9]*$/.test(actorId)) {
     throw new Error("Dispatch requires an approved operator on the existing allowlist");
@@ -23,6 +23,9 @@ export async function resolveHostedPreview({ prNumber, actorId, operatorIds, get
     throw new Error("The target must be an open, same-repository PR to MAIN");
   }
   const sha = pr.head.sha;
+  if (expectedSha && sha !== expectedSha) {
+    throw new Error("The Preview must match the approved UI candidate SHA");
+  }
   const deployments = await get(`deployments?sha=${sha}&environment=Preview&per_page=30`);
   for (const deployment of deployments) {
     if (deployment.sha !== sha || deployment.environment !== "Preview" || deployment.production_environment !== false
@@ -47,7 +50,12 @@ async function main(env) {
     if (!response.ok) throw new Error(`GitHub metadata request returned HTTP ${response.status}`);
     return response.json();
   };
+  const publicUi = env.ACCEPTANCE_SUITE === "public-ui";
+  if (publicUi && ACCEPTANCE_PR_NUMBER !== "1066") {
+    throw new Error("The public UI suite is pinned to PR #1066");
+  }
   const { sha, origin } = await resolveHostedPreview({
+    expectedSha: publicUi ? "09110561f1b61a06ec190c01b9a22256be38f1da" : undefined,
     prNumber: ACCEPTANCE_PR_NUMBER,
     actorId: GITHUB_ACTOR_ID,
     operatorIds: ABRAXAS_MAIN_PREFLIGHT_OPERATOR_IDS,
