@@ -19,7 +19,7 @@ import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 
 const FONT = PUBLIC_FONT_SANS;
 
-export function RedesignNav(_props: { showHomeStartBuilding?: boolean }) {
+export function RedesignNav({ hidePrimaryAction = false }: { showHomeStartBuilding?: boolean; hidePrimaryAction?: boolean }) {
   const reduce = useReducedMotion();
   const pathname = usePathname();
   const navMenus = publicNavMenusForPath(pathname);
@@ -53,12 +53,12 @@ export function RedesignNav(_props: { showHomeStartBuilding?: boolean }) {
 
       <div className="rd-nav-right rd-nav-actions" style={{ display: "none" }}>
         <LanguageSelector />
-        <PublicNavConnectButton headerPrimary />
+        {!hidePrimaryAction && <PublicNavConnectButton headerPrimary />}
       </div>
 
       <div className="rd-nav-mobile rd-nav-actions" style={{ display: "flex", marginLeft: "auto" }}>
         <LanguageSelector compact />
-        <PublicNavConnectButton headerPrimary compact />
+        {!hidePrimaryAction && <PublicNavConnectButton headerPrimary compact />}
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}

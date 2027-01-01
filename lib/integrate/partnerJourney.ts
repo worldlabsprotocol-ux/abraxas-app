@@ -149,7 +149,7 @@ export const INDEPENDENT_VERIFY_ENTRY_COPY = {
     "Check a signed record to see what was approved and whether the available evidence still supports it. No account or wallet needed.",
   useDemoLabel: "Use demo receipt",
   pasteLabel: "Paste my receipt",
-  footerNote: "Need server mirrors, registry lookup, or JWT demos?",
+  footerNote: "For technical checks, use the",
 } as const;
 
 /** Paste step — plain language, no secrets in the shape example. */

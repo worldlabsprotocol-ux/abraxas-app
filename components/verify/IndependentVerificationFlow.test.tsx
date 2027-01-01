@@ -46,7 +46,7 @@ it("puts public receipt checking ahead of optional teaching examples", async () 
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ok: true })));
   render(<IndependentVerificationFlow />);
   expect(screen.getByRole("button", { name: "Open a receipt file" })).toBeTruthy();
-  expect(screen.getByText("Teaching example").closest("details")?.open).toBe(false);
+  expect(screen.getByText("Practice example").closest("details")?.open).toBe(false);
   fireEvent.click(screen.getByRole("button", { name: "Open a receipt file" }));
 
   const input = screen.getByLabelText("Receipt file");

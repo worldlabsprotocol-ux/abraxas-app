@@ -57,10 +57,13 @@ afterEach(() => {
 });
 
 describe("wallet-native Passport entry", () => {
-  it("offers public Token Check before wallet connect without Google setup when signed out", () => {
+  it("offers optional public Token Check beside wallet sign-in", () => {
     render(<PassportPageClient />);
+    expect(screen.getByText("Check a token without signing in")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Open your Passport" })).toBeVisible();
+    expect(screen.getByTestId("public-token-check")).not.toBeVisible();
+    fireEvent.click(screen.getByText("Check a token without signing in"));
     expect(screen.getByTestId("public-token-check")).toBeVisible();
-    expect(screen.getByRole("heading", { name: /Open your Passport with your wallet/i })).toBeVisible();
     expect(screen.getByRole("button", { name: "Connect wallet" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Applications" })).toHaveAttribute("href", "/account/applications");
     expect(screen.queryByText(/Google|setup step/i)).toBeNull();
@@ -92,7 +95,7 @@ describe("wallet-native Passport entry", () => {
     expect(screen.queryByTestId("private-passport")).toBeNull();
     mocks.state = { kind: "unavailable" };
     view.rerender(<PassportPageClient />);
-    expect(screen.getByTestId("public-token-check")).toBeVisible();
+    expect(screen.getByText("Check a token without signing in")).toBeVisible();
     expect(screen.queryByTestId("private-passport")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
@@ -101,7 +104,7 @@ describe("wallet-native Passport entry", () => {
   it("renders public Token Check while the Passport session probe is still loading", () => {
     mocks.state = { kind: "loading" };
     render(<PassportPageClient />);
-    expect(screen.getByTestId("public-token-check")).toBeVisible();
+    expect(screen.getByText("Check a token without signing in")).toBeVisible();
     expect(screen.queryByText("Loading Passport")).toBeNull();
     expect(screen.queryByRole("button", { name: "Connect wallet" })).toBeNull();
   });

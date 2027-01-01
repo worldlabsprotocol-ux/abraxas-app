@@ -265,7 +265,7 @@ export function IndependentVerificationFlow({ receiptId, launchpadHref }: { rece
       const outcome = await fetchBuilderPortableExport(receiptId);
       if (!outcome.ok) {
         setErr(outcome.error === "receipt_not_found"
-          ? "No portable decision receipt was found for this ID. Check the ID or paste an exported issuer bundle. Launchpad harness receipts can be checked in Launchpad."
+          ? "We could not find a shareable proof for this ID. Check the ID or open the proof file. If it came from a test run, check it in Launchpad."
           : "This receipt’s portable bundle could not be loaded. Retry or paste an exported copy.");
         return;
       }
@@ -407,7 +407,7 @@ export function IndependentVerificationFlow({ receiptId, launchpadHref }: { rece
 
           <Btn size="md" onClick={openPaste}>Open a receipt file</Btn>
           <details>
-            <summary>Teaching example</summary>
+            <summary>Practice example</summary>
             <p>Practice with a sample receipt made for learning.</p>
             {loadError && <p role="status">{loadError}</p>}
             <Btn size="sm" variant="secondary" disabled={!demoReady} onClick={() => void runDemo()}>

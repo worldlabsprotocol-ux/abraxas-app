@@ -22,9 +22,9 @@ export const EXPERIENCE_ABRAXAS_PROOF_QUESTIONS = [
 export const EXPERIENCE_PRIMARY_VERIFY_CTA = "Verify proof";
 export const EXPERIENCE_SECONDARY_TOKEN_CTA = "Check a token";
 
-export const SYNTHETIC_TEACHING_BANNER_TITLE = "Illustrative teaching evidence only";
+export const SYNTHETIC_TEACHING_BANNER_TITLE = "Practice example only";
 export const SYNTHETIC_TEACHING_BANNER_BODY =
-  "This walkthrough uses committed sandbox fixtures to show how independent verification works. It is not a production-issued receipt, not a presently permitted production action, and not evidence of a real user journey. Download the portable bundle and verify it with @abraxas/independent-verifier without Abraxas login or hosted trust roots.";
+  "This example was made for practice. It does not record a real approval or grant permission to act. You can download it and use an independent checker without signing in.";
 
 export const SYNTHETIC_BUNDLE_DOWNLOAD_PATH = "/api/developers/verification-first/synthetic-bundle";
 
@@ -35,7 +35,7 @@ export const EXPERIENCE_ABRAXAS_ACTIONS = [
     step: "1",
     emphasis: "primary" as const,
     title: "Verify proof",
-    status: "Teaching fixtures",
+    status: "Practice example",
     body: "Inspect a portable teaching bundle and see the cryptographic phases an independent verifier runs—clearly separated from production issuance.",
     href: `#${EXPERIENCE_ABRAXAS_VERIFY_ANCHOR}`,
     cta: EXPERIENCE_PRIMARY_VERIFY_CTA,
@@ -62,8 +62,8 @@ export const EXPERIENCE_ABRAXAS_ACTIONS = [
   },
 ] as const;
 
-export const EXPERIENCE_VERIFY_SUMMARY_HEADING = "Inspect the proof, not just the checkmark";
+export const EXPERIENCE_VERIFY_SUMMARY_HEADING = "What does a proof tell you?";
 
 export const TRUST_EXECUTION_DEGRADED_HEADLINE = "Sandbox setup is temporarily unavailable";
 export const TRUST_EXECUTION_DEGRADED_DETAIL =
-  "You can still check an existing proof. Creating a new sandbox and saving new proofs needs the receipt store to be ready. Get started stays off until that is fixed.";
+  "You can still check an existing proof or open Passport. Creating a sandbox and saving new proofs are temporarily unavailable.";
