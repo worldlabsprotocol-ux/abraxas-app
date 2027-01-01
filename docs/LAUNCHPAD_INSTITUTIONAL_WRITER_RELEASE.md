@@ -78,3 +78,22 @@ The integration branch requires the separately reviewed institutional [authority
 Verify the definer and fixed search path, confirm the institutional runtime has only the specifically approved EXECUTE right on the helper, and verify PUBLIC and client roles cannot call it. The SQL artifact does not grant access to a writer. Do not substitute a broader role, table UPDATE grant, or an unlocked query if this prerequisite is unavailable.
 
 A retry of the same request and receipt writes neither a second usage event nor a second activity event. The writer accepts the persisted receipt only if its request, tenant, policy, payload, and signature agree. Rehearse authorization changes racing with persistence and concurrent receipt retry before any release approval.
+
+### Configuration handoff for run 53136653700
+
+Run 2 passed the operator and enable gates. Its GitHub job environment showed all ten inputs below empty. The workflow at the run's MAIN commit maps each name as documented below. Empty injection establishes that the run received no value. It does not establish that the underlying configuration or credential does not exist. No existing credential was available for verification in this execution.
+
+| GitHub environment input | Source to verify before entering it |
+| --- | --- |
+| `ABRAXAS_PREFLIGHT_EXPECTED_DATABASE` | Database name from the approved institutional PostgreSQL runtime inventory, cross-checked with `current_database()` through authorized read-only access. |
+| `ABRAXAS_PREFLIGHT_EXPECTED_ROLE` | Effective writer login from the same inventory, cross-checked against both `session_user` and `current_user`. |
+| `ABRAXAS_MAIN_PREFLIGHT_PG_ENDPOINT` | DNS hostname and explicit port of the approved Production institutional writer endpoint, verified independently of the secret URL. |
+| `ABRAXAS_SOVEREIGN_DATABASE_ID` | Explicit database identity configured for the institutional runtime. Use the actual deployment setting, which can differ from the PostgreSQL database name. |
+| `ABRAXAS_PREFLIGHT_APPLICATION_ID` | Active sandbox application ID from the independently approved MAIN preflight inventory. |
+| `ABRAXAS_PREFLIGHT_PARTNER_ID` | Partner on that same sandbox's authorized provisioning record. Verify the application, partner, policy, environment, and source revision agree with its institutional projection. |
+| `ABRAXAS_POSTGREST_URL` | Approved MAIN provisioning PostgREST HTTPS origin used by the Production application lookup. |
+| `ABRAXAS_MAIN_PREFLIGHT_PROVISIONING_ROLE` | Dedicated read role from the existing provisioning access policy. Verify the reader credential's role and application scope against that policy. |
+| `ABRAXAS_MAIN_PREFLIGHT_WRITER_URL` | Protected secret from the institutional database credential owner, authorized for the protected runner and the exact runtime writer login. |
+| `ABRAXAS_MAIN_PREFLIGHT_PROVISIONING_READ_KEY` | Protected secret from the provisioning credential owner, scoped to reads for the approved application and partner. A service-role key is ineligible. |
+
+Configure these together in [production-institutional-readonly](https://github.com/worldlabsprotocol-ux/abraxas-app/settings/environments), with connection and read credentials entered only as environment secrets. Leave execution gated if any value or runner access cannot be verified through the existing owners. Once verified, launch a fresh [MAIN writer preflight](https://github.com/worldlabsprotocol-ux/abraxas-app/actions/workflows/main-institutional-preflight.yml) on protected `main`. Do not rerun the failed attempt or copy a Preview or Production service-role secret.
