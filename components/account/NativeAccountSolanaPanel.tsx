@@ -190,12 +190,16 @@ export function NativeAccountSolanaPanel({
         </p>
       ) : null}
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-        <Btn href={startHref} size="sm">
-          Start building
-        </Btn>
-        <Btn href="/pricing" variant="secondary" size="sm">
-          Integrate with my business
-        </Btn>
+        {!applicationsHub && (
+          <>
+            <Btn href={startHref} size="sm">
+              Start building
+            </Btn>
+            <Btn href="/pricing" variant="secondary" size="sm">
+              Integrate with my business
+            </Btn>
+          </>
+        )}
         <Btn variant="ghost" size="sm" onClick={() => void signOut()}>
           Sign out
         </Btn>
