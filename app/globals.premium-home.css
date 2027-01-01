@@ -2125,7 +2125,6 @@
     min-height: 12rem;
   }
 }
-/* --- PR1058 homepage layout tokens (homepage polish lives here; customer surfaces use globals.customer-surface.css) --- */
 .abx-home-hero {
   padding-block: clamp(2rem, 7vw, 4.5rem) clamp(1.75rem, 5vw, 3rem);
   max-width: 760px;
@@ -2232,4 +2231,9 @@
   min-height: 44px;
   display: inline-flex;
   align-items: center;
+}
+.abx-home-hero .abx-brand-text-link,
+.abx-home-section .abx-brand-text-link {
+  color: var(--accent-text, #e8ca86);
+  text-underline-offset: 0.2em;
 }

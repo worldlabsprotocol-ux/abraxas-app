@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AbraxasLogo } from "@/components/brand/AbraxasLogo";
 import { Btn } from "@/components/redesign/ui";
-import { BUILD_WITH_ABRAXAS_SECTION_ID, EXPERIENCE_ABRAXAS_VERIFY_ANCHOR } from "@/lib/home/experienceAbraxasCopy";
+import { BUILD_WITH_ABRAXAS_SECTION_ID } from "@/lib/home/experienceAbraxasCopy";
 
 const setup = "#" + BUILD_WITH_ABRAXAS_SECTION_ID;
 
@@ -15,7 +15,7 @@ const stages = [
   {
     title: "Approve",
     description: "Choose who can act. A team can let an operator request a check while an owner manages access.",
-    href: "/account/applications?return_to=organizations",
+    href: "/account/organizations",
     action: "Manage team access",
   },
   {
@@ -52,16 +52,14 @@ function ProductCard({
   description,
   href,
   action,
-  id,
 }: {
   title: string;
   description: string;
   href: string;
   action: string;
-  id?: string;
 }) {
   return (
-    <li id={id} className="abx-home-product-card">
+    <li className="abx-home-product-card">
       <h3 className="abx-home-product-card__title">{title}</h3>
       <p className="abx-home-product-card__body">{description}</p>
       <Link href={href} className="abx-brand-text-link abx-home-product-card__action">
@@ -76,7 +74,7 @@ export function HomeProductIntro() {
     <>
       <header className="abx-home-hero">
         <div className="abx-home-hero__emblem">
-          <AbraxasLogo variant="emblem" emblemSize={148} href={undefined} emblemOnly />
+          <AbraxasLogo variant="emblem" emblemSize={148} href="" emblemOnly />
         </div>
         <h1 className="abx-home-hero__title">Every important action deserves proof.</h1>
         <p className="abx-home-hero__lead">
@@ -87,13 +85,13 @@ export function HomeProductIntro() {
         </div>
         <p className="abx-home-hero__signin">
           Already have an account?{" "}
-          <Link href="/account/applications" className="abx-brand-text-link">
+          <Link href="/account" className="abx-brand-text-link">
             Sign in
           </Link>
         </p>
       </header>
 
-      <section id="experience-abraxas" aria-labelledby="what-is-abraxas" className="abx-home-section">
+      <section id="what-is-abraxas-guide" aria-labelledby="what-is-abraxas" className="abx-home-section">
         <h2 id="what-is-abraxas" className="abx-home-section__title">
           What is Abraxas?
         </h2>
@@ -108,7 +106,6 @@ export function HomeProductIntro() {
               description={stage.description}
               href={stage.href}
               action={stage.action}
-              id={stage.title === "Prove" ? EXPERIENCE_ABRAXAS_VERIFY_ANCHOR : undefined}
             />
           ))}
         </ol>

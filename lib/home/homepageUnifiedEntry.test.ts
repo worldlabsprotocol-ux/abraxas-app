@@ -26,7 +26,7 @@ describe("homepage unified product entry", () => {
     expect(HOMEPAGE_UNIFIED_EYEBROW).toMatch(/Abraxas/i);
   });
 
-  it("wires the homepage product introduction ahead of the sandbox", () => {
+  it("wires the homepage hero carousel as the primary introduction", () => {
     const page = readFileSync(join(ROOT, "app/page.tsx"), "utf8");
     expect(page).toContain("HomeProductIntro");
     expect(page).toContain("<RedesignHome hero={<HomeProductIntro />} />");

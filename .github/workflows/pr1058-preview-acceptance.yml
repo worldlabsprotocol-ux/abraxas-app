@@ -1,120 +1,83 @@
-name: PR 1058 hosted Preview acceptance
+name: Hosted Preview acceptance
 
 on:
   workflow_dispatch:
     inputs:
-      expected_sha:
-        description: Full git SHA expected on the Preview deployment under test
+      pull_request:
+        description: Open same-repository PR targeting MAIN
         required: true
-        type: string
-      checkout_ref:
-        description: Git ref to check out for the acceptance harness
-        required: false
-        default: codex/foundation-connected-journeys
-        type: string
+        type: number
+        default: 1058
+
+      suite:
+        description: Acceptance suite
+        type: choice
+        required: true
+        default: receipt
+        options:
+          - receipt
+          - public-ui
 
 permissions:
   contents: read
+  pull-requests: read
+  deployments: read
 
 concurrency:
   group: pr1058-hosted-preview-acceptance
   cancel-in-progress: false
 
 jobs:
-  ui-acceptance:
+  acceptance:
     if: >-
       github.repository == 'worldlabsprotocol-ux/abraxas-app' &&
       github.event_name == 'workflow_dispatch' &&
-      (
-        (github.ref == 'refs/heads/main' && github.ref_protected) ||
-        github.ref == 'refs/heads/codex/foundation-connected-journeys'
-      ) &&
-      github.run_attempt == 1 &&
-      contains(fromJSON(vars.ABRAXAS_MAIN_PREFLIGHT_OPERATOR_IDS || '[]'), github.actor_id)
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.run_attempt == 1
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     env:
-      LAUNCHPAD_STAGING_URL: ${{ vars.PR1058_PREVIEW_ORIGIN }}
-      PR1058_EXPECTED_SHA: ${{ inputs.expected_sha }}
-      PR1058_UI_ONLY: "1"
-      PLAYWRIGHT_JUNIT_OUTPUT_FILE: preview-acceptance-results/ui-results.xml
+      ACCEPTANCE_SUITE: ${{ inputs.suite }}
+      PR1058_ACCEPTANCE_FIXTURE: ${{ inputs.suite == 'receipt' && vars.PR1058_ACCEPTANCE_FIXTURE || '' }}
+      PLAYWRIGHT_JUNIT_OUTPUT_FILE: preview-acceptance-results/results.xml
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ inputs.checkout_ref }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
+      - name: Authorize operator and resolve the exact Vercel Preview
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ACCEPTANCE_PR_NUMBER: ${{ inputs.pull_request }}
+          ABRAXAS_MAIN_PREFLIGHT_OPERATOR_IDS: ${{ vars.ABRAXAS_MAIN_PREFLIGHT_OPERATOR_IDS }}
+        run: node scripts/acceptance/resolve-hosted-preview.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx --no-install playwright install --with-deps chromium
-      - name: Verify Preview identity for UI acceptance
+      - name: Verify deployment identity and obtain an origin-scoped browser cookie
         env:
           VERCEL_PROTECTION_BYPASS: ${{ secrets.VERCEL_PROTECTION_BYPASS }}
         run: node scripts/acceptance/pr1058-preview-access.mjs
-      - name: Run hosted desktop and mobile UI acceptance with screenshots
-        env:
-          VERCEL_PROTECTION_BYPASS: ${{ secrets.VERCEL_PROTECTION_BYPASS }}
-        run: >-
-          npx --no-install playwright test --config=playwright.pr1058.config.ts --reporter=list,junit
-          tests/staging/customer-product-entry.spec.ts
-          tests/staging/pr1058-customer-journey-surfaces.spec.ts
-          tests/staging/pr1058-customer-ui-screenshots.spec.ts
-          tests/staging/verify-independent-acceptance.spec.ts
-      - name: Upload UI Playwright results and screenshots
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: pr1058-hosted-preview-ui
-          path: |
-            preview-acceptance-results/ui-results.xml
-            preview-acceptance-results/screenshots/**
-          if-no-files-found: warn
-          retention-days: 7
-
-  receipt-acceptance:
-    if: >-
-      github.repository == 'worldlabsprotocol-ux/abraxas-app' &&
-      github.event_name == 'workflow_dispatch' &&
-      (
-        (github.ref == 'refs/heads/main' && github.ref_protected) ||
-        github.ref == 'refs/heads/codex/foundation-connected-journeys'
-      ) &&
-      github.run_attempt == 1 &&
-      contains(fromJSON(vars.ABRAXAS_MAIN_PREFLIGHT_OPERATOR_IDS || '[]'), github.actor_id) &&
-      vars.PR1058_ACCEPTANCE_FIXTURE != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      LAUNCHPAD_STAGING_URL: ${{ vars.PR1058_PREVIEW_ORIGIN }}
-      PR1058_EXPECTED_SHA: ${{ inputs.expected_sha }}
-      PR1058_ACCEPTANCE_FIXTURE: ${{ vars.PR1058_ACCEPTANCE_FIXTURE }}
-      PLAYWRIGHT_JUNIT_OUTPUT_FILE: preview-acceptance-results/receipt-results.xml
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          ref: ${{ inputs.checkout_ref }}
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 24
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npx --no-install playwright install --with-deps chromium
-      - name: Verify Preview identity for receipt acceptance
-        env:
-          VERCEL_PROTECTION_BYPASS: ${{ secrets.VERCEL_PROTECTION_BYPASS }}
-        run: node scripts/acceptance/pr1058-preview-access.mjs
-      - name: Run hosted receipt acceptance
+      - name: Run hosted receipt acceptance and existing rejection tests
+        if: inputs.suite == 'receipt'
         env:
           PR1058_LAUNCHPAD_SESSION: ${{ secrets.PR1058_LAUNCHPAD_SESSION }}
         run: >-
           npx --no-install playwright test --config=playwright.pr1058.config.ts --reporter=list,junit
           tests/staging/pr1058-hosted-receipt.spec.ts
-      - name: Upload receipt Playwright results
+          tests/staging/verify-independent-acceptance.spec.ts
+      - name: Check public UI on desktop and mobile
+        if: inputs.suite == 'public-ui'
+        run: >-
+          npx --no-install playwright test --config=playwright.pr1058.config.ts --reporter=list,junit
+          tests/staging/public-ui-release.spec.ts
+      - name: Upload Playwright results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: pr1058-hosted-preview-receipt
-          path: preview-acceptance-results/receipt-results.xml
+          name: pr1058-hosted-preview-playwright
+          path: preview-acceptance-results/results.xml
           if-no-files-found: warn
           retention-days: 7

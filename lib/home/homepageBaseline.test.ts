@@ -22,7 +22,7 @@ describe("homepage baseline (institutional invariants)", () => {
     expect(src).toContain("abx-home-section-center");
   });
 
-  it("public homepage leads with the customer product introduction", () => {
+  it("public homepage leads with cinematic editorial composition", () => {
     const page = read("app/page.tsx");
     expect(page).toContain("HomeProductIntro");
     const shell = read("components/redesign/RedesignHome.tsx");

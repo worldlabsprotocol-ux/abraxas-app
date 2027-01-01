@@ -48,10 +48,31 @@ describe("oauthLoginState security", () => {
 
   it("rejects tampered state", async () => {
     const minted = await mintZkLoginOAuthState("canonical");
-    const tampered = `${minted!.oauthState.slice(0, -1)}X`;
+    const [header, payload, signature] = minted!.oauthState.split(".");
+    const bytes = Buffer.from(signature, "base64url");
+    bytes[0] ^= 1;
+    const tampered = [header, payload, bytes.toString("base64url")].join(".");
     const consumed = await consumeZkLoginOAuthState(tampered, minted!.jti);
     expect(consumed.ok).toBe(false);
     if (!consumed.ok) expect(consumed.reason).toBe("tampered");
+  });
+
+  it("rejects a noncanonical signature encoding without consuming the original state", async () => {
+    const minted = await mintZkLoginOAuthState("canonical");
+    const [header, payload, signature] = minted!.oauthState.split(".");
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    const lastIndex = alphabet.indexOf(signature.slice(-1));
+    expect(lastIndex % 4).toBe(0);
+    const alias = signature.slice(0, -1) + alphabet[lastIndex + 1];
+    expect(Buffer.from(alias, "base64url")).toEqual(Buffer.from(signature, "base64url"));
+
+    const consumed = await consumeZkLoginOAuthState([header, payload, alias].join("."), minted!.jti);
+    expect(consumed).toEqual({ ok: false, reason: "tampered" });
+    expect((await consumeZkLoginOAuthState(minted!.oauthState, minted!.jti)).ok).toBe(true);
+    expect(await consumeZkLoginOAuthState(minted!.oauthState, minted!.jti)).toEqual({
+      ok: false,
+      reason: "replayed",
+    });
   });
 
   it("rejects replayed state (single-use)", async () => {
