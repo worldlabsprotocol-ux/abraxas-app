@@ -11,25 +11,30 @@ const {
   RUNNER_TEMP: runnerTemp,
 } = process.env;
 
-if (!bypass || !runnerTemp || !fixtureJson) throw new Error("Preview acceptance configuration is missing");
+const publicUi = process.env.ACCEPTANCE_SUITE === "public-ui";
+if (!bypass || !runnerTemp || (!publicUi && !fixtureJson)) throw new Error("Preview acceptance configuration is missing");
 if (!isImmutablePreviewOrigin(origin)) {
-  throw new Error("Set the immutable Vercel deployment origin for PR #1058");
+  throw new Error("Set the immutable Vercel Preview deployment origin");
 }
-const fixture = JSON.parse(fixtureJson);
-if (!/^[a-z0-9]{20}$/.test(fixture.supabaseProjectRef)
-  || fixture.supabaseProjectRef === "bztwutzprwsdrtqdpymf") {
+const fixture = publicUi ? null : JSON.parse(fixtureJson ?? "{}");
+if (!publicUi && (!/^[a-z0-9]{20}$/.test(fixture.supabaseProjectRef)
+  || fixture.supabaseProjectRef === "bztwutzprwsdrtqdpymf")) {
   throw new Error("An approved isolated Supabase Preview project is required");
 }
 const client = await request.newContext();
 try {
-  const response = await client.get(new URL("/api/launchpad/staging/environment", origin).href, {
+  const identityPath = publicUi ? "/api/public/deployment" : "/api/launchpad/staging/environment";
+  const response = await client.get(new URL(identityPath, origin).href, {
     maxRedirects: 0,
     headers: { "x-vercel-protection-bypass": bypass, "x-vercel-set-bypass-cookie": "true" },
   });
   if (!response.ok()) throw new Error(`Preview identity check returned HTTP ${response.status()}`);
   const identity = await response.json();
-  if (identity.deployment_environment !== "preview" || identity.commit_sha !== sha
-      || identity.supabase_project_ref !== fixture.supabaseProjectRef) {
+  const matches = publicUi
+    ? identity.vercel_env === "preview" && identity.git_commit_sha === sha
+    : identity.deployment_environment === "preview" && identity.commit_sha === sha
+      && identity.supabase_project_ref === fixture.supabaseProjectRef;
+  if (!matches) {
     throw new Error("Preview deployment identity did not match the reviewed target");
   }
   const state = await client.storageState();

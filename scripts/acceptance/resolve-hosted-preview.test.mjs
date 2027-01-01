@@ -62,3 +62,11 @@ test("rejects branch aliases, foreign origins, and URL extras", async () => {
     await assert.rejects(resolve({}, { status: { ...status, environment_url: value } }), /No successful immutable/);
   }
 });
+
+test("rejects a changed UI head before looking up deployments", async () => {
+  await assert.rejects(resolve({ expectedSha: "b".repeat(40), get: async path => {
+    assert.equal(path, "pulls/1058");
+    return pr;
+  } }), /approved UI candidate SHA/);
+  assert.deepEqual(await resolve({ expectedSha: sha }), { sha, origin });
+});

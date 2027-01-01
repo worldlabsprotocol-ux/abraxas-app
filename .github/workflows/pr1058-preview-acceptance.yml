@@ -9,6 +9,15 @@ on:
         type: number
         default: 1058
 
+      suite:
+        description: Acceptance suite
+        type: choice
+        required: true
+        default: receipt
+        options:
+          - receipt
+          - public-ui
+
 permissions:
   contents: read
   pull-requests: read
@@ -28,7 +37,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      PR1058_ACCEPTANCE_FIXTURE: ${{ vars.PR1058_ACCEPTANCE_FIXTURE }}
+      ACCEPTANCE_SUITE: ${{ inputs.suite }}
+      PR1058_ACCEPTANCE_FIXTURE: ${{ inputs.suite == 'receipt' && vars.PR1058_ACCEPTANCE_FIXTURE || '' }}
       PLAYWRIGHT_JUNIT_OUTPUT_FILE: preview-acceptance-results/results.xml
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -51,12 +61,18 @@ jobs:
           VERCEL_PROTECTION_BYPASS: ${{ secrets.VERCEL_PROTECTION_BYPASS }}
         run: node scripts/acceptance/pr1058-preview-access.mjs
       - name: Run hosted receipt acceptance and existing rejection tests
+        if: inputs.suite == 'receipt'
         env:
           PR1058_LAUNCHPAD_SESSION: ${{ secrets.PR1058_LAUNCHPAD_SESSION }}
         run: >-
           npx --no-install playwright test --config=playwright.pr1058.config.ts --reporter=list,junit
           tests/staging/pr1058-hosted-receipt.spec.ts
           tests/staging/verify-independent-acceptance.spec.ts
+      - name: Check public UI on desktop and mobile
+        if: inputs.suite == 'public-ui'
+        run: >-
+          npx --no-install playwright test --config=playwright.pr1058.config.ts --reporter=list,junit
+          tests/staging/public-ui-release.spec.ts
       - name: Upload Playwright results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
