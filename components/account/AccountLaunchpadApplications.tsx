@@ -31,7 +31,13 @@ export function AccountLaunchpadApplications({ partnerId, canProvision }: {
         if (data.workspace?.partner_id !== partnerId) {
           throw Error("The active organization changed. Refresh Applications to continue.");
         }
-        if (!controller.signal.aborted) setWorkspace(data.workspace);
+        if (!controller.signal.aborted) {
+          setWorkspace(data.workspace);
+          const requested = new URLSearchParams(window.location.search).get("receipt_application");
+          if (requested && data.workspace.applications.some(application => application.id === requested)) {
+            setActivityAppId(requested);
+          }
+        }
       } catch (failure) {
         if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Applications are unavailable.");
       }

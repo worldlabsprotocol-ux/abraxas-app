@@ -174,11 +174,11 @@ describe.runIf(integrationEnabled && Boolean(databaseUrl))("sovereign native acc
     const partner = "decline-invitation-fixture";
     await admin.query("begin");
     try {
-      await admin.query(`do $ begin
+      await admin.query(`do $roles$ begin
         if not exists (select 1 from pg_roles where rolname='anon') then create role anon; end if;
         if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated; end if;
         if not exists (select 1 from pg_roles where rolname='service_role') then create role service_role; end if;
-      end $`);
+      end $roles$`);
       await admin.query(migration.replace(/^begin;\s*$/m, "").replace(/^commit;\s*$/m, ""));
       await admin.query("insert into public.abraxas_accounts (account_id) values ($1), ($2), ($3)", [owner, recipient, other]);
       await admin.query("insert into public.abraxas_account_partner_memberships (account_id,partner_id,role) values ($1,$2,'owner')", [owner, partner]);

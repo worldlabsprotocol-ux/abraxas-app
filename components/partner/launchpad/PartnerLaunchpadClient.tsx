@@ -179,6 +179,9 @@ export function PartnerLaunchpadClient({
   const [nativeAccountSignedIn, setNativeAccountSignedIn] = useState(false);
   const [accountResumeBusy, setAccountResumeBusy] = useState(false);
   const [showOneTimeClaim, setShowOneTimeClaim] = useState(false);
+  const provisionLock = useRef(false);
+  const pendingProvision = useRef<{ partnerId: string; body: string } | null>(null);
+  const [provisionState, setProvisionState] = useState<"idle" | "provisioning" | "retry" | "workspace">("idle");
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
   const [revealedProductionKey, setRevealedProductionKey] = useState<string | null>(null);
   const [activeAppId, setActiveAppId] = useState<string | null>(null);
@@ -568,6 +571,9 @@ export function PartnerLaunchpadClient({
   }
 
   async function signOut() {
+    if (provisionLock.current) return;
+    pendingProvision.current = null;
+    setProvisionState("idle");
     await fetch("/api/launchpad/auth/session", { method: "DELETE", credentials: "include" });
     setAuthenticated(false);
     setWorkspace(null);
@@ -579,43 +585,72 @@ export function PartnerLaunchpadClient({
   }
 
   async function provisionApplication() {
+    if (provisionLock.current) return;
     const partnerId = workspace?.partner_id;
     if (!workspace?.can_create_application || !partnerId) {
       setError("An authorized organization session is required to create an application.");
       return;
     }
+    provisionLock.current = true;
+    setProvisionState("provisioning");
     setError("");
-    const res = await fetch("/api/launchpad/applications", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({
-        application_name: applicationName,
-        display_name: displayName || applicationName,
-        partner_id: partnerId,
-        policy_template_id: policyTemplateId,
-        custom_policy: policyTemplateId === CUSTOM_LAUNCHPAD_POLICY_TEMPLATE_ID ? {
-          name: customPolicyName,
-          user_explanation: customPolicyExplanation,
-          required_claim_ids: customClaimIds,
-          minimum_assurance: customAssurance,
-          receipt_lifetime_hours: Number(customReceiptHours),
-        } : undefined,
-        return_url: returnUrl,
-        idempotency_key: `launchpad-${partnerId}-${policyTemplateId}`,
-      }),
+    const body = pendingProvision.current?.partnerId === partnerId ? pendingProvision.current.body : JSON.stringify({
+      application_name: applicationName,
+      display_name: displayName || applicationName,
+      partner_id: partnerId,
+      policy_template_id: policyTemplateId,
+      custom_policy: policyTemplateId === CUSTOM_LAUNCHPAD_POLICY_TEMPLATE_ID ? {
+        name: customPolicyName,
+        user_explanation: customPolicyExplanation,
+        required_claim_ids: customClaimIds,
+        minimum_assurance: customAssurance,
+        receipt_lifetime_hours: Number(customReceiptHours),
+      } : undefined,
+      return_url: returnUrl,
+      idempotency_key: `launchpad-${partnerId}-${policyTemplateId}`,
     });
-    const data = await res.json();
-    if (!res.ok) {
-      setError(launchpadErrorFromResponse(data, "Provisioning failed"));
-      return;
+    pendingProvision.current = { partnerId, body };
+    try {
+      const res = await fetch("/api/launchpad/applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const canRetry = res.status >= 500 || res.status === 408 || res.status === 429;
+        if (!canRetry) pendingProvision.current = null;
+        setProvisionState(canRetry ? "retry" : "idle");
+        setError(canRetry ? "We couldn’t confirm that the application was created. Retry the same setup."
+          : launchpadErrorFromResponse(data, "We couldn’t create the application. Check the setup and your access."));
+        return;
+      }
+      const id = data.application?.application_id;
+      if (typeof id !== "string" || !id) throw new Error("Missing application ID");
+      pendingProvision.current = null;
+      if (data.api_key) setRevealedKey(data.api_key);
+      setActiveAppId(id);
+      setAuthenticated(true);
+      const url = new URL(window.location.href);
+      url.searchParams.set("application", id);
+      url.searchParams.set("view", "test_app");
+      url.searchParams.set("step", "test_app");
+      window.history.replaceState(window.history.state, "", url);
+      setStep("test_app");
+      try {
+        await refreshWorkspace();
+        setProvisionState("idle");
+      } catch {
+        setProvisionState("workspace");
+        setError("The application was created. Reload the workspace to open it.");
+      }
+    } catch {
+      setProvisionState("retry");
+      setError("The connection was interrupted. Retry the same setup to check whether the application was created.");
+    } finally {
+      provisionLock.current = false;
     }
-    if (data.api_key) setRevealedKey(data.api_key);
-    setActiveAppId(data.application.application_id);
-    setAuthenticated(true);
-    await refreshWorkspace();
-    await refreshMerchantJourney();
-    setStep("test_app");
   }
 
   async function runScenario(scenarioId: string) {
@@ -972,6 +1007,11 @@ export function PartnerLaunchpadClient({
         </div>
       )}
 
+      {provisionState === "provisioning" && <p role="status">Creating your application…</p>}
+      {provisionState === "retry" && workspace?.can_create_application && (
+        <Btn size="sm" onClick={() => void provisionApplication()}>Retry application setup</Btn>
+      )}
+      {provisionState === "workspace" && <Btn size="sm" onClick={() => window.location.reload()}>Reload saved application</Btn>}
       {error && <p role="alert" style={{ color: "#ef4444", fontFamily: FONT, fontSize: "0.72rem" }}>{error}</p>}
       {error && !workspace && (
         <Btn size="sm" onClick={() => setWorkspaceAttempt((attempt) => attempt + 1)}>Retry workspace</Btn>
@@ -1061,7 +1101,7 @@ export function PartnerLaunchpadClient({
                   void provisionApplication();
                 }}
                 continueLabel={activeApp ? "Continue" : "Create test app"}
-                continueDisabled={!activeApp && (!workspace?.can_create_application || !applicationName.trim())}
+                continueDisabled={!activeApp && (provisionState !== "idle" || !workspace?.can_create_application || !applicationName.trim())}
               />
               {!activeApp && (
                 <div style={{ marginTop: "0.85rem", display: "grid", gap: "0.65rem" }}>
@@ -1165,7 +1205,7 @@ export function PartnerLaunchpadClient({
                 <input value={returnUrl} onChange={(e) => setReturnUrl(e.target.value)} placeholder="https://your-site.example.com/verification-result" style={inputStyle} />
               </label>
               {workspace?.can_create_application ? (
-                <Btn size="sm" onClick={() => void provisionApplication()}>Create test app</Btn>
+                <Btn size="sm" disabled={provisionState !== "idle"} onClick={() => void provisionApplication()}>Create test app</Btn>
               ) : <p role="status">Ask an organization owner or administrator to create the application.</p>}
             </>
           )}
@@ -1255,7 +1295,7 @@ export function PartnerLaunchpadClient({
                 )}
               </ContentCard>
             )}
-            <PartnerSovereignTrustExecutionPanel key={activeApp.id} applicationId={activeApp.id} />
+            <PartnerSovereignTrustExecutionPanel key={activeApp.id} applicationId={activeApp.id} partnerId={workspace?.partner_id} />
             <ContentCard title="Run a customer verification">
               <p style={bodyText}>
                 Confirm the customer experience works end to end. You should receive the eligibility result on your server, not date of birth, documents, or identity images.
