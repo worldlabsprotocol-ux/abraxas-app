@@ -24,9 +24,14 @@ export async function POST(req: NextRequest) {
 
   let body: Record<string, unknown> = {};
   try {
-    body = await req.json();
+    const input: unknown = await req.json();
+    if (input && typeof input === "object" && !Array.isArray(input)) body = input as Record<string, unknown>;
   } catch {
     body = {};
+  }
+
+  if (body.expected_account_id !== undefined && body.expected_account_id !== auth.session.accountId) {
+    return NextResponse.json({ ok: false, code: "account_session_changed" }, { status: 409 });
   }
 
   try {

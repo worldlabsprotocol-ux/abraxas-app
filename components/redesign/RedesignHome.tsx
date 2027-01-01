@@ -36,8 +36,8 @@ function HomeContent({ hero }: { hero: ReactNode }) {
         <section className={styles.passportCue} aria-labelledby="passport-cue-heading">
           <div>
             <p className={styles.passportEyebrow}>Your Passport</p>
-            <h2 id="passport-cue-heading">Keep track of your verification records.</h2>
-            <p>Check a token without signing in, or open your Passport to see your records and choose what to share.</p>
+            <h2 id="passport-cue-heading">Connect when you need wallet-specific features.</h2>
+            <p>Public token checks stay permissionless. Wallet connection, authentication, and consent remain separate steps.</p>
           </div>
           <Link href="/passport" className={styles.passportLink}>
             Open Passport <span aria-hidden="true">↗</span>

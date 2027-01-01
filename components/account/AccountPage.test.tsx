@@ -24,3 +24,13 @@ it("recognizes a signed-in native account without requiring Passport sign-in", a
   expect(screen.getByRole("link", { name: "Go to applications" }).getAttribute("href")).toBe("/account/applications");
   expect(screen.queryByRole("link", { name: "View details" })).toBeNull();
 });
+
+it("does not present a temporary wallet session as a persistent account", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+    native_account: { authenticated: true, account_id: null },
+    wallet_auth: { authenticated: true },
+  })));
+  render(<QueryClientProvider client={new QueryClient()}><AccountPage /></QueryClientProvider>);
+  expect(await screen.findByRole("link", { name: "Sign in with your wallet" })).toBeTruthy();
+  expect(screen.queryByText("You’re signed in to your Abraxas account.")).toBeNull();
+});

@@ -2,7 +2,7 @@
 // FILE: components/home/HomeSandboxSessionEntry.tsx
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type MouseEventHandler } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEventHandler } from "react";
 import { HomeBuilderDiscovery } from "@/components/home/HomeBuilderDiscovery";
 import { HomeBuilderEntryIntro } from "@/components/home/HomeBuilderEntryIntro";
 import { isHomeBuilderDiscoveryComplete } from "@/lib/home/homeBuilderDiscovery";
@@ -42,13 +42,14 @@ const HomeBeginnerIntegrationStudio = dynamic(
 );
 
 export function HomeSandboxSessionEntry() {
-  const { authMode, mode, overview, walletOnlyWithoutAccount, refresh } = useHomeWorkspaceSession();
+  const { authMode, mode, overview, walletOnlyWithoutAccount, sessionChecking, sessionUnavailable, refresh } = useHomeWorkspaceSession();
+  const enrolling = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [keyHandoff, setKeyHandoff] = useState<SandboxKeyHandoff | null>(null);
   const discardOneTimeKey = useCallback(() => setKeyHandoff({ kind: "missing" }), []);
   const [discoveryComplete, setDiscoveryComplete] = useState(false);
-  const { loading: executionProbeLoading, ready: executionReady } = useSandboxExecutionReady();
+  const { loading: executionProbeLoading, ready: executionReady, retry: retryExecutionReadiness } = useSandboxExecutionReady();
   /** Fail closed while readiness is unknown or persistence is not ready (Jeff: no signature path when deps fail). */
   const sandboxExecutionBlocked = executionProbeLoading || !executionReady;
 
@@ -82,34 +83,27 @@ export function HomeSandboxSessionEntry() {
   }, []);
 
   const enrollSandbox = useCallback(async () => {
+    if (enrolling.current || sandboxExecutionBlocked || sessionChecking) return;
     setError(null);
-    if (sandboxExecutionBlocked) return;
     if (!overview || !hasPersistentAccountSession(overview)) {
       setError(mapSandboxEnrollError("account_session_required"));
       await refresh();
       return;
     }
 
+    enrolling.current = true;
     setBusy(true);
     try {
-      const sessionProbe = await fetch("/api/auth/native/session", { credentials: "include" });
-      const sessionJson = (await sessionProbe.json()) as { authenticated?: boolean; account_id?: string };
-      if (!sessionProbe.ok || !sessionJson.authenticated || !sessionJson.account_id) {
-        setError(mapSandboxEnrollError("account_session_required"));
-        await refresh();
-        return;
-      }
-
       const res = await fetch("/api/sandbox/enroll", {
         method: "POST",
         credentials: "include",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ application_name: "Sandbox application" }),
+        body: JSON.stringify({ application_name: "Sandbox application", expected_account_id: overview.native_account.account_id }),
       });
-      const json = (await res.json()) as Parameters<typeof readSandboxKeyHandoff>[0] & { code?: string };
-      if (!res.ok) {
+      const json = (await res.json()) as Parameters<typeof readSandboxKeyHandoff>[0] & { ok?: boolean; code?: string };
+      if (!res.ok || json.ok !== true) {
         const code = json.code;
-        if (code === "account_session_required") {
+        if (code === "account_session_required" || code === "account_session_changed") {
           await refresh();
         }
         setError(mapSandboxEnrollError(code));
@@ -119,9 +113,10 @@ export function HomeSandboxSessionEntry() {
     } catch {
       setError(mapSandboxEnrollError(undefined));
     } finally {
+      enrolling.current = false;
       setBusy(false);
     }
-  }, [sandboxExecutionBlocked, overview, refresh]);
+  }, [sandboxExecutionBlocked, sessionChecking, overview, refresh]);
 
   if (keyHandoff) {
     return (
@@ -149,7 +144,7 @@ export function HomeSandboxSessionEntry() {
   if (mode === "loading") {
     return (
       <div className="abx-sandbox-entry" data-homepage-workspace="1" data-testid="home-build-with-abraxas">
-        <HomeBuilderEntryIntro />
+        <HomeBuilderEntryIntro loading={executionProbeLoading} ready={executionReady} />
         <p data-testid="home-workspace-session-pending" role="status">Checking for an existing workspace…</p>
       </div>
     );
@@ -157,12 +152,12 @@ export function HomeSandboxSessionEntry() {
 
   return (
     <div className="abx-sandbox-entry" data-homepage-workspace="1" data-testid="home-build-with-abraxas">
-      <HomeBuilderEntryIntro />
+      <HomeBuilderEntryIntro loading={executionProbeLoading} ready={executionReady} />
 
       {mode === "native_disabled" || mode === "native_unavailable" ? (
         <div className="abx-sandbox-entry__disabled">
           {mode === "native_unavailable" ? (
-            <p className="abx-sandbox-entry__unavailable-msg">{HOMEPAGE_WORKSPACE_UNAVAILABLE_LEAD}</p>
+            <p role="status" className="abx-sandbox-entry__unavailable-msg">{sessionUnavailable ? "We couldn’t check your workspace. Try again before signing in." : HOMEPAGE_WORKSPACE_UNAVAILABLE_LEAD}</p>
           ) : null}
           <div className="abx-sandbox-entry__actions">
             <Link
@@ -172,6 +167,7 @@ export function HomeSandboxSessionEntry() {
               {HOMEPAGE_WORKSPACE_STUDIO_CTA}
             </Link>
           </div>
+          {sessionUnavailable && <Btn size="sm" variant="secondary" disabled={sessionChecking} onClick={() => void refresh()}>Retry workspace check</Btn>}
           {demoLink}
         </div>
       ) : null}
@@ -214,7 +210,7 @@ export function HomeSandboxSessionEntry() {
           action={(
             <Btn
               size="sm"
-              disabled={busy || sandboxExecutionBlocked}
+              disabled={busy || sandboxExecutionBlocked || sessionChecking}
               loading={busy}
               onClick={() => void enrollSandbox()}
             >
@@ -228,7 +224,11 @@ export function HomeSandboxSessionEntry() {
         <HomeBeginnerIntegrationStudio beginnerStandaloneSurface />
       ) : null}
 
-      {mode !== "has_workspace" && (
+      {!executionProbeLoading && !executionReady && mode !== "native_disabled" && mode !== "native_unavailable" && (
+        <Btn size="sm" variant="secondary" onClick={retryExecutionReadiness}>Check sandbox availability again</Btn>
+      )}
+
+      {(mode !== "has_workspace" || sandboxExecutionBlocked) && (
         <p><Link href="/account/applications">Already have an application? Open your workspace</Link></p>
       )}
 

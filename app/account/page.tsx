@@ -72,7 +72,7 @@ function AccountInner() {
           <ContentCard title="We couldn’t check your account">
             <Btn size="sm" onClick={() => void retryAccount()}>Try again</Btn>
           </ContentCard>
-        ) : overview?.native_account.authenticated ? (
+        ) : overview?.native_account.authenticated && overview.native_account.account_id ? (
           <>
             <p role="status">You’re signed in to your Abraxas account.</p>
             <AccountUseCaseHub />

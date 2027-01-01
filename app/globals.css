@@ -1333,15 +1333,14 @@ details > summary::-webkit-details-marker {
 .abx-passport-tabs {
   display: flex;
   gap: 0.35rem;
-  flex-wrap: wrap;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
 }
 
-.abx-passport-tabs a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  max-width: 100%;
-  overflow-wrap: anywhere;
+.abx-passport-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .abx-passport-tab-short {

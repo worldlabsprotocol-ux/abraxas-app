@@ -3,6 +3,8 @@
 /** Customer-facing copy for sandbox enroll API codes — never expose raw internal codes in UI. */
 export function mapSandboxEnrollError(code: string | undefined): string {
   switch (code) {
+    case "account_session_changed":
+      return "Your signed-in account changed. Check the account shown before setting up the workspace.";
     case "account_session_required":
       return "Sign in with your Abraxas passkey or Solana wallet account to create a persistent workspace.";
     case "native_account_store_unavailable":

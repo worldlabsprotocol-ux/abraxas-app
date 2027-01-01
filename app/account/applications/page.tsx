@@ -100,7 +100,7 @@ export default function AccountApplicationsPage() {
           Sign in with your wallet to create a sandbox or open applications your organization has shared with you.
         </p>
         <NativeAccountSolanaPanel applicationsHub onSuccess={() => void refetch()} />
-        {overview?.native_account.authenticated && !isError && (
+        {overview?.native_account.authenticated && overview.native_account.account_id && !isError && (
           <Suspense fallback={null}><OrganizationSignInReturn /></Suspense>
         )}
       </ContentCard>

@@ -12,11 +12,9 @@ import {
 } from "@/lib/home/homepageBuilderEntryCopy";
 import { BUILD_WITH_ABRAXAS_SECTION_ID } from "@/lib/home/experienceAbraxasCopy";
 import { activateHomepageStartBuilding } from "@/lib/home/homepageStartBuilding";
-import { useSandboxExecutionReady } from "@/lib/home/useSandboxExecutionReady";
 import styles from "./HomeBuilderEntryIntro.module.css";
 
-export function HomeBuilderEntryIntro() {
-  const { loading, ready } = useSandboxExecutionReady();
+export function HomeBuilderEntryIntro({ loading, ready }: { loading: boolean; ready: boolean }) {
   const executionPaused = !loading && !ready;
 
   return (
@@ -46,7 +44,7 @@ export function HomeBuilderEntryIntro() {
         className={styles.primaryCta}
         href={`#${BUILD_WITH_ABRAXAS_SECTION_ID}`}
         aria-disabled={executionPaused || loading || undefined}
-        tabIndex={executionPaused ? -1 : undefined}
+        tabIndex={executionPaused || loading ? -1 : undefined}
         onClick={(event) => {
           if (executionPaused || loading) {
             event.preventDefault();
