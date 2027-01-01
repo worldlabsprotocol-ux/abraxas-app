@@ -27,6 +27,9 @@ import {
   ACCOUNT_HUB_TITLE,
   ACCOUNT_HOLDER_SIGN_IN_REQUIRED,
 } from "@/lib/account/accountHubCopy";
+import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
+import { useAccountOverview } from "@/lib/hooks/useAccountOverview";
+import { nativeAccountApplicationsHref } from "@/lib/account/nativeAccountSignInEntry";
 import { AccountUseCaseHub } from "@/components/account/AccountUseCaseHub";
 import { AccountSessionsNotice } from "@/components/account/AccountSessionsNotice";
 
@@ -42,6 +45,7 @@ function formatIdentityStatus(status: string | undefined): string {
 function AccountInner() {
   const { suiAddress, session, isAuthenticated } = useSuiAuth();
   const email = session?.email;
+  const { data: overview, isPending: accountLoading, isError: accountUnavailable, refetch: retryAccount } = useAccountOverview();
 
   const {
     data: trust,
@@ -61,12 +65,28 @@ function AccountInner() {
         <PageHeader
           eyebrow={ACCOUNT_HUB_EYEBROW}
           title={ACCOUNT_HUB_TITLE}
-          subtitle={ACCOUNT_HOLDER_SIGN_IN_REQUIRED}
+          subtitle="Open your applications, manage your organizations, or use your Passport."
         />
-        <ContentCard>
-          <HolderAccessPanel />
-        </ContentCard>
-        <AccountUseCaseHub emphasizeIfUnset={false} />
+        <CustomerJourneyNav />
+        {accountLoading ? <p role="status">Checking whether you’re signed in…</p> : accountUnavailable ? (
+          <ContentCard title="We couldn’t check your account">
+            <Btn size="sm" onClick={() => void retryAccount()}>Try again</Btn>
+          </ContentCard>
+        ) : overview?.native_account.authenticated ? (
+          <>
+            <p role="status">You’re signed in to your Abraxas account.</p>
+            <AccountUseCaseHub />
+          </>
+        ) : (
+          <ContentCard title="Sign in to your Abraxas account">
+            <Btn size="sm" href={nativeAccountApplicationsHref()}>Sign in with your wallet</Btn>
+            <details style={{ marginTop: "0.75rem" }}>
+              <summary>Other Passport sign-in options</summary>
+              <p>{ACCOUNT_HOLDER_SIGN_IN_REQUIRED}</p>
+              <HolderAccessPanel />
+            </details>
+          </ContentCard>
+        )}
       </RedesignPage>
     );
   }
@@ -115,6 +135,7 @@ function AccountInner() {
         subtitle={ACCOUNT_HUB_SUBHEAD}
       />
 
+      <CustomerJourneyNav />
       <div style={{ marginBottom: "1rem" }}>
         <AccountSessionsNotice />
       </div>
@@ -122,7 +143,7 @@ function AccountInner() {
       <AccountUseCaseHub />
 
       <ContentCard title="Wallet">
-        <code style={{ fontFamily: MONO, fontSize: "0.72rem", color: "var(--text-secondary)", wordBreak: "break-all" }}>
+        <code translate="no" className="notranslate" style={{ fontFamily: MONO, fontSize: "0.72rem", color: "var(--text-secondary)", wordBreak: "break-all" }}>
           {suiAddress}
         </code>
         {email && (

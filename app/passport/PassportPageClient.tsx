@@ -2,6 +2,7 @@
 
 import { Suspense } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
+import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import { AbxPageShell } from "@/components/design/AbxPageShell";
 import { PassportSolanaWalletConnection } from "@/components/passport/PassportSolanaWalletConnection";
 import { PassportSolanaSignInButton } from "@/components/passport/PassportSolanaSignInButton";
@@ -43,6 +44,7 @@ function PassportSessionRouter() {
 
   return (
     <AbxPageShell accent="passport" maxWidth={720} visualAtmosphere="calm">
+      <CustomerJourneyNav current="passport" />
       <PublicTokenCheckPanel headingLevel="h1" showPassportCue={false} />
 
       <section
@@ -56,14 +58,13 @@ function PassportSessionRouter() {
         }}
       >
         <p style={{ color: "var(--accent)", fontSize: "0.72rem", fontWeight: 700, margin: 0 }}>YOUR PASSPORT</p>
-        <h2 id="passport-wallet-heading" style={{ margin: 0 }}>Connect when you need wallet-specific features.</h2>
+        <h2 id="passport-wallet-heading" style={{ margin: 0 }}>Open your Passport with your wallet.</h2>
         <p style={{ margin: 0 }}>
           {connected
-            ? "Sign a message to authenticate this browser session. This step does not send a transaction, share a credential, or approve a partner action."
-            : "Public token checks do not create a Passport session. Connect your Solana wallet only for wallet-specific actions. Connection alone is not authentication."}
+            ? "Sign a message to open your Passport. This does not send money, share your records, or approve a request."
+            : "You can check a token without signing in. To open your Passport, connect your Solana wallet and sign a message."}
         </p>
 
-        <div><Btn href="/account/applications" variant="secondary" size="sm">Manage organization access</Btn></div>
         {sessionLoading ? (
           <p role="status" style={{ margin: 0, color: "var(--text-muted)", fontSize: "0.82rem" }}>
             Checking for an existing Passport session…
@@ -73,7 +74,7 @@ function PassportSessionRouter() {
         {sessionUnavailable ? (
           <StatusBanner
             tone="error"
-            title="Passport session service unreachable"
+            title="We couldn’t check your Passport"
             action={<Btn onClick={() => void refresh()}>Try again</Btn>}
           >
             Public Token Check still works without a session. Your wallet and records are unchanged. Retry when your connection is stable.

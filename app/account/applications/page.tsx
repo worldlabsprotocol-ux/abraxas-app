@@ -57,6 +57,12 @@ function RecoveryAwareLaunchpadPanel(props: ComponentProps<typeof PartnerLaunchp
   );
 }
 
+function OrganizationSignInReturn() {
+  const search = useSearchParams();
+  if (search.get("return_to") !== "organizations") return null;
+  return <Btn href="/account/organizations#organization-team" size="sm">Return to your organizations</Btn>;
+}
+
 export default function AccountApplicationsPage() {
   const qc = useQueryClient();
   const { data: overview, isPending, isError, refetch } = useAccountOverview({ enabled: true });
@@ -94,7 +100,10 @@ export default function AccountApplicationsPage() {
           Sign in with your wallet to create a sandbox or open applications your organization has shared with you.
         </p>
         <NativeAccountSolanaPanel applicationsHub onSuccess={() => void refetch()} />
-        </ContentCard>
+        {overview?.native_account.authenticated && !isError && (
+          <Suspense fallback={null}><OrganizationSignInReturn /></Suspense>
+        )}
+      </ContentCard>
 
       {isPending && <p role="status">Checking your application access…</p>}
       {isError && (

@@ -35,7 +35,7 @@ export default function AccountOrganizationsPage() {
       ) : !account?.account_id ? (
         <ContentCard title="Sign in to see your organizations">
           <p>Use the wallet connected to your Abraxas account to see your memberships and invitations.</p>
-          <Btn href={nativeAccountApplicationsHref()} size="sm">Sign in with your wallet</Btn>
+          <Btn href={nativeAccountApplicationsHref("organizations")} size="sm">Sign in with your wallet</Btn>
         </ContentCard>
       ) : (
         <>

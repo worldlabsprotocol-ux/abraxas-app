@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Btn } from "@/components/redesign/ui";
+import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import { AbxPageShell } from "@/components/design/AbxPageShell";
 import { PassportPageTabs } from "@/components/passport/PassportPageTabs";
 import { PassportReusableCredentialsPanel } from "@/components/passport/PassportReusableCredentialsPanel";
@@ -33,20 +33,20 @@ export function PassportSolanaWorkspace({
 
   return (
     <AbxPageShell accent="passport" maxWidth={900} visualAtmosphere="calm">
-      <PassportPageTabs active={view} />
-      <div style={{ marginBlock: "0.65rem" }}><Btn href="/account/applications" variant="secondary" size="sm">Manage organization access</Btn></div>
+      <CustomerJourneyNav current="passport" />
       <header style={{ marginBottom: "1.5rem" }}>
         <p style={{ margin: "0 0 0.4rem", color: "var(--accent)", fontSize: "0.72rem", fontWeight: 700 }}>ABRAXAS PASSPORT</p>
         <h1 style={{ margin: "0 0 0.5rem", fontSize: "clamp(1.6rem, 4vw, 2.3rem)" }}>Your Passport</h1>
-        <p style={{ margin: 0, color: "var(--text-secondary)" }}>You control what leaves.</p>
+        <p style={{ margin: 0, color: "var(--text-secondary)" }}>See your records and decide what to share when a service asks.</p>
       </header>
+      <PassportPageTabs active={view} />
       <section style={{ marginBottom: "1.5rem", display: "flex", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
         <PassportSolanaWalletConnection />
         <button
           type="button"
           disabled={signingOut}
           onClick={signOut}
-          style={{ border: "1px solid var(--border)", borderRadius: 10, background: "transparent", color: "var(--text-secondary)", padding: "0.5rem 0.8rem" }}
+          style={{ border: "1px solid var(--border)", borderRadius: 10, background: "transparent", color: "var(--text-secondary)", padding: "0.5rem 0.8rem", minHeight: 44 }}
         >
           {signingOut ? "Signing out…" : "Sign out"}
         </button>

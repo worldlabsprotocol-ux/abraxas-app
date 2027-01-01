@@ -150,7 +150,7 @@ export function HomeSandboxSessionEntry() {
     return (
       <div className="abx-sandbox-entry" data-homepage-workspace="1" data-testid="home-build-with-abraxas">
         <HomeBuilderEntryIntro />
-        <div data-testid="home-workspace-session-pending" hidden />
+        <p data-testid="home-workspace-session-pending" role="status">Checking for an existing workspace…</p>
       </div>
     );
   }
@@ -227,6 +227,10 @@ export function HomeSandboxSessionEntry() {
       {mode === "has_workspace" && !sandboxExecutionBlocked ? (
         <HomeBeginnerIntegrationStudio beginnerStandaloneSurface />
       ) : null}
+
+      {mode !== "has_workspace" && (
+        <p><Link href="/account/applications">Already have an application? Open your workspace</Link></p>
+      )}
 
       {showOptionalDiscovery ? (
         <details className="abx-home-build-with-optional">

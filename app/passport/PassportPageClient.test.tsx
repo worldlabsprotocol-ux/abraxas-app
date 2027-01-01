@@ -60,8 +60,9 @@ describe("wallet-native Passport entry", () => {
   it("offers public Token Check before wallet connect without Google setup when signed out", () => {
     render(<PassportPageClient />);
     expect(screen.getByTestId("public-token-check")).toBeVisible();
-    expect(screen.getByRole("heading", { name: /Connect when you need wallet-specific features/i })).toBeVisible();
+    expect(screen.getByRole("heading", { name: /Open your Passport with your wallet/i })).toBeVisible();
     expect(screen.getByRole("button", { name: "Connect wallet" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Applications" })).toHaveAttribute("href", "/account/applications");
     expect(screen.queryByText(/Google|setup step/i)).toBeNull();
     expect(screen.queryByTestId("private-passport")).toBeNull();
   });

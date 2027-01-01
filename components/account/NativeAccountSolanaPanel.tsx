@@ -13,10 +13,12 @@ import {
 
 type SessionState =
   | { loading: true }
-  | { loading: false; authenticated: false; authMode: "native" | "ephemeral_wallet" | null }
+  | { loading: false; unavailable: true; authenticated: false }
+  | { loading: false; unavailable?: false; authenticated: false; authMode: "native" | "ephemeral_wallet" | null }
   | {
       loading: false;
       authenticated: true;
+      unavailable?: false;
       authMode: "native" | "ephemeral_wallet";
       accountId: string | null;
       authMethod: string;
@@ -49,7 +51,8 @@ export function NativeAccountSolanaPanel({
       ).json()) as { auth_mode?: string };
       const ephemeral = enabledJson?.auth_mode === "ephemeral_wallet";
       const sessionUrl = ephemeral ? "/api/auth/wallet/session" : "/api/auth/native/session";
-      const res = await fetch(sessionUrl, { credentials: "same-origin" });
+      const res = await fetch(sessionUrl, { credentials: "same-origin", cache: "no-store" });
+      if (!res.ok) throw new Error("session_unavailable");
       const body = (await res.json()) as {
         authenticated?: boolean;
         account_id?: string;
@@ -58,6 +61,7 @@ export function NativeAccountSolanaPanel({
         solana_network?: string | null;
         session_id?: string;
       };
+      if (typeof body.authenticated !== "boolean") throw new Error("invalid_session_response");
       if (!body.authenticated) {
         setSession({
           loading: false,
@@ -77,7 +81,7 @@ export function NativeAccountSolanaPanel({
         solanaNetwork: body.solana_network ?? null,
       });
     } catch {
-      setSession({ loading: false, authenticated: false, authMode: null });
+      setSession({ loading: false, authenticated: false, unavailable: true });
     }
   }, [requirePersistentAccount]);
 
@@ -93,7 +97,7 @@ export function NativeAccountSolanaPanel({
   }, [refresh]);
 
   useEffect(() => {
-    const onOpen = (_event: Event) => {
+    const onOpen = () => {
       setSignInOpen(!!document); // pragma: allowlist secret
     };
     window.addEventListener(NATIVE_ACCOUNT_SIGN_IN_OPEN_EVENT, onOpen);
@@ -109,13 +113,34 @@ export function NativeAccountSolanaPanel({
       session.loading === false && session.authenticated && session.authMode === "ephemeral_wallet"
         ? "/api/auth/wallet/session"
         : "/api/auth/native/session";
-    await fetch(url, { method: "DELETE", credentials: "include" });
-    await refresh();
-    onSuccess?.();
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(url, { method: "DELETE", credentials: "include" });
+      if (!response.ok) throw new Error("sign_out_failed");
+      await refresh();
+      onSuccess?.();
+    } catch {
+      setError("We couldn’t sign you out. Try again before leaving this device.");
+    } finally {
+      setBusy(false);
+    }
   }, [refresh, onSuccess, session]);
 
   if (session.loading) {
-    return <p style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>Loading account…</p>;
+    return <p role="status" style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>Loading account…</p>;
+  }
+
+  if (session.unavailable) {
+    return (
+      <div>
+        <p role="alert">We couldn’t check your session. Try again before signing in.</p>
+        <Btn size="sm" onClick={() => {
+          setSession({ loading: true });
+          void refresh().then(() => onSuccess?.());
+        }}>Retry account check</Btn>
+      </div>
+    );
   }
 
   if (!session.authenticated || (applicationsHub && session.authMode === "ephemeral_wallet")) {
@@ -137,12 +162,6 @@ export function NativeAccountSolanaPanel({
           <p style={{ margin: "0 0 0.75rem", fontSize: "0.82rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
             Authorize with your Solana wallet to continue building. This temporary session does not create a
             permanent personal account.
-          </p>
-        ) : null}
-        {applicationsHub && session.authenticated && session.authMode === "ephemeral_wallet" ? (
-          <p style={{ margin: "0 0 0.75rem", fontSize: "0.75rem", color: "var(--text-muted)", lineHeight: 1.55 }}>
-            You have an ephemeral workspace wallet session only. Sign in below to create your Abraxas account for
-            operator recovery.
           </p>
         ) : null}
         <Btn size="sm" onClick={openSignIn}>
@@ -178,7 +197,7 @@ export function NativeAccountSolanaPanel({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
       <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--text-secondary)" }}>
-        <strong style={{ color: "var(--text-primary)" }}>Signed in.</strong> Solana {networkLabel} · {walletLabel}
+        <strong style={{ color: "var(--text-primary)" }}>Signed in.</strong> Solana {networkLabel} · <span translate="no" className="notranslate">{walletLabel}</span>
       </p>
       {ephemeral ? (
         <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--text-muted)" }}>
@@ -186,7 +205,7 @@ export function NativeAccountSolanaPanel({
         </p>
       ) : session.accountId ? (
         <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--text-muted)" }}>
-          Account {session.accountId.slice(0, 16)}…
+          Account <span translate="no" className="notranslate">{session.accountId.slice(0, 16)}…</span>
         </p>
       ) : null}
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
@@ -200,10 +219,11 @@ export function NativeAccountSolanaPanel({
             </Btn>
           </>
         )}
-        <Btn variant="ghost" size="sm" onClick={() => void signOut()}>
-          Sign out
+        <Btn variant="ghost" size="sm" disabled={busy} onClick={() => void signOut()}>
+          {busy ? "Signing out…" : "Sign out"}
         </Btn>
       </div>
+      {error && <p role="alert">{error}</p>}
     </div>
   );
 }
