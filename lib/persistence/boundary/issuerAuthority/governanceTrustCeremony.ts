@@ -1,7 +1,7 @@
 // Operator ceremony helpers for disposable proofs. Not used by receipt issuance.
 
 import { publicEd25519JwkFingerprint } from "@abraxas/independent-verifier";
-import { GOVERNANCE_OPERATOR_PG_URL_ENV } from "../governanceOperatorPg";
+import { GOVERNANCE_OPERATOR_PG_URL_ENV } from "../governanceOperatorPg.runtime";
 import {
   GOVERNANCE_TRUST_BOOTSTRAP_DOCUMENT,
   sha256WitnessAuthorizationHex,
