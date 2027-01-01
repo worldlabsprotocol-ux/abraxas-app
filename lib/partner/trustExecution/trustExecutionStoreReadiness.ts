@@ -88,8 +88,8 @@ export async function assessTrustExecutionStoreReadiness(
   try {
     const ping = await pool.query("select 1 as ok");
     readiness.postgres_ping = ping.rows[0]?.ok === 1;
-  } catch (e) {
-    detail.push(`PostgreSQL ping failed: ${e instanceof Error ? e.message : String(e)}`);
+  } catch {
+    detail.push("Transactional PostgreSQL did not respond to the readiness check.");
     return readiness;
   }
 

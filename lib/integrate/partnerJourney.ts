@@ -146,7 +146,7 @@ export const PARTNER_FLOW_MOBILE_RECEIPT_JUMP_LABEL = "Receipt verification (ser
 export const INDEPENDENT_VERIFY_ENTRY_COPY = {
   title: "Verify a receipt independently",
   subline:
-    "Try the teaching demo or paste your own bundle. No account needed. Production verification runs offline with your own pinned trust material.",
+    "Check a signed record to see what was approved and whether the available evidence still supports it. No account or wallet needed.",
   useDemoLabel: "Use demo receipt",
   pasteLabel: "Paste my receipt",
   footerNote: "Need server mirrors, registry lookup, or JWT demos?",
@@ -170,7 +170,7 @@ export const INDEPENDENT_VERIFY_PASTE_COPY = {
 }`,
   errors: {
     notJson:
-      "This doesn't look like a receipt bundle. Paste the complete JSON file—not commands, env vars, or a single line of text.",
+      "This doesn’t look like a receipt file. Choose the original file or paste its full contents.",
     incompleteBundle:
       "This doesn't look like a complete portable bundle. Include schema, decision_receipt, trust anchor, and signed status evidence.",
     missingTrust: "The bundle is missing trust anchor material.",

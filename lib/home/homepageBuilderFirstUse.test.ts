@@ -26,7 +26,7 @@ describe("homepage builder first-use entry", () => {
   it("allows persistent sign-in while sandbox provisioning is gated", () => {
     const entry = read("components/home/HomeSandboxSessionEntry.tsx");
     expect(entry).toMatch(/authMode === "ephemeral_wallet" \|\| sandboxExecutionBlocked[\s\S]*?<NativeAccountSolanaPanel persistentAccount/);
-    expect(entry).toContain("if (sandboxExecutionBlocked) return;");
+    expect(entry).toContain("if (enrolling.current || sandboxExecutionBlocked || sessionChecking) return;");
   });
 
   it("uses trader quick-start copy", () => {

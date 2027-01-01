@@ -48,11 +48,9 @@ describe("homepage simplification (#homepage-refinement)", () => {
     expect(shell).not.toContain("<HomeProtocolInfrastructureSection");
     const body = shell.slice(shell.indexOf("function HomeContent"));
     const heroIndex = body.indexOf("{hero}");
-    const experienceIndex = body.indexOf("<HomeExperienceAbraxas");
     const unifiedIndex = body.indexOf("<HomeUnifiedProductEntry");
     const marqueeIndex = body.indexOf("<HomeProtocolSignalMarquee");
-    expect(experienceIndex).toBeGreaterThan(heroIndex);
-    expect(unifiedIndex).toBeGreaterThan(experienceIndex);
+    expect(unifiedIndex).toBeGreaterThan(heroIndex);
     expect(marqueeIndex).toBeGreaterThan(unifiedIndex);
   });
 

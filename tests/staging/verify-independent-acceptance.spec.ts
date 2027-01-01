@@ -16,13 +16,14 @@ test.describe("Independent verification default /verify", () => {
   test("entry keeps verification as the only primary actions", async ({ page }) => {
     await page.goto("/verify");
     await expect(page.getByRole("heading", { name: "Verify a receipt independently" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Use demo receipt" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Paste my receipt" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Use demo receipt" })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Open a receipt file" })).toBeVisible();
     await expect(page.getByText("Next: verify offline", { exact: false })).toHaveCount(0);
   });
 
   test("valid demo shows verdict, receipt checks, and next action", async ({ page }) => {
     await page.goto("/verify");
+    await page.getByText("Teaching example", { exact: true }).click();
     await page.getByRole("button", { name: "Use demo receipt" }).click();
     await expect(page.getByText("Hosted teaching receipt")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("heading", { name: "Valid", exact: true })).toBeVisible();
@@ -37,6 +38,7 @@ test.describe("Independent verification default /verify", () => {
   for (const scenario of DEMO_SCENARIOS.filter((s) => s.id !== "valid")) {
     test(`teaching outcome: ${scenario.id}`, async ({ page }) => {
       await page.goto("/verify");
+      await page.getByText("Teaching example", { exact: true }).click();
       await page.getByRole("button", { name: "Use demo receipt" }).click();
       await expect(page.getByRole("heading", { name: "Valid", exact: true })).toBeVisible({ timeout: 30_000 });
       await page.getByText("Try another teaching outcome").click();
@@ -51,32 +53,34 @@ test.describe("Independent verification default /verify", () => {
 
   test("malformed paste keeps input and offers recovery", async ({ page }) => {
     await page.goto("/verify");
-    await page.getByRole("button", { name: "Paste my receipt" }).click();
-    await expect(page.getByText(/Expected shape/i)).toBeVisible();
+    await page.getByRole("button", { name: "Open a receipt file" }).click();
+    await expect(page.getByText(/Expected shape/i)).toBeHidden();
     const textarea = page.locator("textarea");
     const bad = "BUILD966_POST_MERGE=1";
     await textarea.fill(bad);
     await page.getByRole("button", { name: "Check this bundle" }).click();
-    await expect(page.getByText(/doesn't look like a receipt bundle/i)).toBeVisible();
+    await expect(page.getByText(/doesn’t look like a receipt file/i)).toBeVisible();
     await expect(textarea).toHaveValue(bad);
+    await page.getByText("Practice with a teaching receipt", { exact: true }).click();
     await page.getByRole("button", { name: "Use demo receipt instead" }).click();
     await expect(page.getByRole("heading", { name: "Valid", exact: true })).toBeVisible({ timeout: 30_000 });
   });
 
   test("load teaching sample then verify paste", async ({ page }) => {
     await page.goto("/verify");
-    await page.getByRole("button", { name: "Paste my receipt" }).click();
+    await page.getByRole("button", { name: "Open a receipt file" }).click();
+    await page.getByText("Practice with a teaching receipt", { exact: true }).click();
     await page.getByRole("button", { name: "Load teaching sample" }).click();
     await expect(page.getByText(/Teaching sample loaded/i)).toBeVisible({ timeout: 15_000 });
     await expect(page.locator("textarea")).toContainText("abraxas_portable_verification_bundle");
     await page.getByRole("button", { name: "Check this bundle" }).click();
     await expect(page.getByRole("heading", { name: "Valid", exact: true })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText("Hosted receipt check")).toBeVisible();
+    await expect(page.getByText("Hosted teaching receipt")).toBeVisible();
   });
 
   test("Trade Edge signal stays in the browser and is not sent to the hosted verifier", async ({ page }) => {
     await page.goto("/verify");
-    await page.getByRole("button", { name: "Paste my receipt" }).click();
+    await page.getByRole("button", { name: "Open a receipt file" }).click();
     let hostedCalls = 0;
     await page.route("**/api/developers/verification-first/verify-bundle", (route) => {
       hostedCalls += 1;
@@ -97,17 +101,18 @@ test.describe("Independent verification default /verify", () => {
   test("malformed paste recovery on mobile", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/verify");
-    await page.getByRole("button", { name: "Paste my receipt" }).click();
+    await page.getByRole("button", { name: "Open a receipt file" }).click();
     await page.locator("textarea").fill("{not-json");
     await page.getByRole("button", { name: "Check this bundle" }).click();
-    await expect(page.getByText(/doesn't look like a receipt bundle/i)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Load teaching sample" })).toBeVisible();
+    await expect(page.getByText(/doesn’t look like a receipt file/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Load teaching sample" })).toBeHidden();
     await expect(page.locator("textarea")).toHaveValue("{not-json");
   });
 
   test("mobile layout keeps verdict and next action visible", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/verify");
+    await page.getByText("Teaching example", { exact: true }).click();
     await page.getByRole("button", { name: "Use demo receipt" }).click();
     await expect(page.getByRole("heading", { name: "Valid", exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("What to do next", { exact: true })).toBeVisible();

@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { assessTrustExecutionStoreReadiness } from "./trustExecutionStoreReadiness";
+
+const pool = vi.hoisted(() => ({ query: vi.fn() }));
+vi.mock("@/lib/persistence/boundary/sovereignStagingPg.runtime", () => ({ getSovereignStagingPgPool: () => pool }));
 
 describe("assessTrustExecutionStoreReadiness", () => {
   it("does not expose database host or project ref in public readiness shape", async () => {
+    pool.query.mockRejectedValueOnce(new Error("Connection refused for private-db.example"));
     const readiness = await assessTrustExecutionStoreReadiness({
       ABRAXAS_SOVEREIGN_ENV_CLASS: "institutional",
       ABRAXAS_DATABASE_URL: "postgresql://postgres:secret@db.internal.example:5432/postgres",
@@ -10,6 +14,9 @@ describe("assessTrustExecutionStoreReadiness", () => {
     });
     expect(JSON.stringify(readiness)).not.toContain("db.internal.example");
     expect(JSON.stringify(readiness)).not.toContain("secret");
+    expect(pool.query).toHaveBeenCalledOnce();
+    expect(JSON.stringify(readiness)).not.toContain("private-db.example");
+    expect(readiness.postgres_ping).toBe(false);
     expect(readiness).not.toHaveProperty("transactional_host_sanitized");
     expect(readiness).not.toHaveProperty("transactional_supabase_project_ref");
   });

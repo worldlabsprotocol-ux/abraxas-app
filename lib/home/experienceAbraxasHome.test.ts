@@ -13,10 +13,10 @@ describe("experience-first homepage", () => {
   it("places Experience Abraxas before the builder section", () => {
     const shell = readFileSync(resolve("components/redesign/RedesignHome.tsx"), "utf8");
     const body = shell.slice(shell.indexOf("function HomeContent"));
-    const experienceIdx = body.indexOf("<HomeExperienceAbraxas");
     const builderIdx = body.indexOf("<HomeUnifiedProductEntry");
-    expect(experienceIdx).toBeGreaterThan(-1);
-    expect(builderIdx).toBeGreaterThan(experienceIdx);
+    expect(body.indexOf("{hero}")).toBeGreaterThan(-1);
+    expect(builderIdx).toBeGreaterThan(body.indexOf("{hero}"));
+    expect(shell).not.toContain("<HomeExperienceAbraxas");
     expect(shell).not.toContain("PublicTokenCheckPanel");
   });
 

@@ -15,12 +15,10 @@ describe("homepage journey sequence", () => {
     const shell = read("components/redesign/RedesignHome.tsx");
     const body = shell.slice(shell.indexOf("function HomeContent"));
     const heroIdx = body.indexOf("{hero}");
-    const experienceIdx = body.indexOf("<HomeExperienceAbraxas");
     const unifiedIdx = body.indexOf("<HomeUnifiedProductEntry");
     const marqueeIdx = body.indexOf("<HomeProtocolSignalMarquee");
     expect(heroIdx).toBeGreaterThan(-1);
-    expect(experienceIdx).toBeGreaterThan(heroIdx);
-    expect(unifiedIdx).toBeGreaterThan(experienceIdx);
+    expect(unifiedIdx).toBeGreaterThan(heroIdx);
     expect(marqueeIdx).toBeGreaterThan(unifiedIdx);
   });
 

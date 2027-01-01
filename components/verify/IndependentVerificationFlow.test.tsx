@@ -41,3 +41,18 @@ it("never checks a different receipt returned by the export endpoint", async () 
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("heading", { name: "Valid" })).toBeNull();
 });
+
+it("puts public receipt checking ahead of optional teaching examples", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ok: true })));
+  render(<IndependentVerificationFlow />);
+  expect(screen.getByRole("button", { name: "Open a receipt file" })).toBeTruthy();
+  expect(screen.getByText("Teaching example").closest("details")?.open).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Open a receipt file" }));
+
+  const input = screen.getByLabelText("Receipt file");
+  const read = vi.fn().mockResolvedValue('{"decision_receipt":{"id":"receipt-a"}}');
+  fireEvent.change(input, { target: { files: [{ size: 38, text: read }] } });
+  await screen.findByDisplayValue('{"decision_receipt":{"id":"receipt-a"}}');
+  expect(read).toHaveBeenCalledOnce();
+  expect(screen.getByRole("textbox", { name: "Receipt file contents" }).getAttribute("translate")).toBe("no");
+});
