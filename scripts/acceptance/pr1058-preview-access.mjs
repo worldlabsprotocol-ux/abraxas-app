@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { request } from "@playwright/test";
+import { verifyPreviewAccess } from "./verify-preview-access.mjs";
 import { isImmutablePreviewOrigin } from "./resolve-hosted-preview.mjs";
 
 const {
@@ -24,27 +25,32 @@ if (!publicUi && (!/^[a-z0-9]{20}$/.test(fixture.supabaseProjectRef)
 const client = await request.newContext();
 try {
   const identityPath = publicUi ? "/api/public/deployment" : "/api/launchpad/staging/environment";
-  const response = await client.get(new URL(identityPath, origin).href, {
-    maxRedirects: 0,
-    headers: { "x-vercel-protection-bypass": bypass, "x-vercel-set-bypass-cookie": "true" },
-  });
-  if (!response.ok()) throw new Error(`Preview identity check returned HTTP ${response.status()}`);
-  const identity = await response.json();
-  const matches = publicUi
+  const identityUrl = new URL(identityPath, origin).href;
+  const matches = identity => publicUi
     ? identity.vercel_env === "preview" && identity.git_commit_sha === sha
     : identity.deployment_environment === "preview" && identity.commit_sha === sha
       && identity.supabase_project_ref === fixture.supabaseProjectRef;
-  if (!matches) {
-    throw new Error("Preview deployment identity did not match the reviewed target");
+  const result = await verifyPreviewAccess({ client, identityUrl, bypass, matches });
+  if (result.code !== "ok") {
+    console.error(`Preview access failed: ${result.code}${result.status ? ` (HTTP ${result.status})` : ""}`);
+    process.exitCode = 1;
+  } else {
+    const browserProbe = await request.newContext({ storageState: result.state });
+    try {
+      const response = await browserProbe.get(identityUrl, { maxRedirects: 0 });
+      const identity = response.ok() ? await response.json().catch(() => null) : null;
+      if (!identity || !matches(identity)) {
+        console.error(`Preview access failed: cookie_probe_identity (HTTP ${response.status()})`);
+        process.exitCode = 1;
+      } else {
+        await writeFile(join(runnerTemp, "pr1058-preview-state.json"), JSON.stringify(result.state),
+          { mode: 0o600, flag: "wx" });
+        console.log(`Verified Preview identity at ${sha}`);
+      }
+    } finally {
+      await browserProbe.dispose();
+    }
   }
-  const state = await client.storageState();
-  const hostname = new URL(origin).hostname;
-  const cookies = state.cookies.filter(cookie =>
-    cookie.name === "__vercel_bypass" && cookie.domain === hostname && cookie.httpOnly && cookie.secure);
-  if (cookies.length !== 1) throw new Error("Vercel did not provide a secure Preview-host-only bypass cookie");
-  await writeFile(join(runnerTemp, "pr1058-preview-state.json"), JSON.stringify({ cookies, origins: [] }),
-    { mode: 0o600, flag: "wx" });
-  console.log(`Verified Preview identity at ${sha}`);
 } catch {
   // Playwright request errors can contain the request headers.
   console.error("Preview access or deployment identity check failed. No browser tests were run.");
