@@ -358,7 +358,7 @@ export function IndependentVerificationFlow({ receiptId, launchpadHref }: { rece
   return (
     <div style={{ display: "grid", gap: "1.15rem", maxWidth: 640, width: "100%", minWidth: 0, overflowWrap: "anywhere" }}>
       <CustomerJourneyNav current="verify" launchpadHref={launchpadHref} />
-      {launchpadHref ? <Link href={launchpadHref}>Back to this application in Launchpad</Link> : null}
+      {launchpadHref ? <Link href={launchpadHref} className="abx-brand-text-link">Back to this application in Launchpad</Link> : null}
       {step !== "result" && (
         <header>
           <h1
@@ -487,7 +487,7 @@ export function IndependentVerificationFlow({ receiptId, launchpadHref }: { rece
           )}
           {tradeEdgeSignal && (
             <StatusBanner tone="info" title="Use Trade Edge for this signal">
-              This file contains a token comparison. Open <Link href="/trade-edge">Trade Edge</Link> and import the original file to verify it in your browser.
+              This file contains a token comparison. Open <Link href="/trade-edge" className="abx-brand-text-link">Trade Edge</Link> and import the original file to verify it in your browser.
             </StatusBanner>
           )}
           <textarea
@@ -547,7 +547,7 @@ export function IndependentVerificationFlow({ receiptId, launchpadHref }: { rece
           }
         >
           {err}
-          {receiptId && <p><Link href="/verify">Check a downloaded receipt file</Link></p>}
+          {receiptId && <p><Link href="/verify" className="abx-brand-text-link">Check a downloaded receipt file</Link></p>}
         </StatusBanner>
       )}
 
@@ -627,7 +627,7 @@ export function IndependentVerificationFlow({ receiptId, launchpadHref }: { rece
       {step === "choose" && !result && (
         <p style={{ fontFamily: FONT, fontSize: "0.72rem", color: "var(--text-muted)", margin: 0, lineHeight: 1.5 }}>
           {INDEPENDENT_VERIFY_ENTRY_COPY.footerNote}{" "}
-          <Link href="/verify?mode=developer" style={{ color: "var(--accent)", fontWeight: 600, textDecoration: "none" }}>
+          <Link href="/verify?mode=developer" className="abx-brand-text-link">
             Developer testing tools
           </Link>
         </p>

@@ -32,10 +32,11 @@ import { useAccountOverview } from "@/lib/hooks/useAccountOverview";
 import { nativeAccountApplicationsHref } from "@/lib/account/nativeAccountSignInEntry";
 import { AccountUseCaseHub } from "@/components/account/AccountUseCaseHub";
 import { AccountSessionsNotice } from "@/components/account/AccountSessionsNotice";
+import { ABRAXAS_FONT_MONO, ABRAXAS_FONT_SANS } from "@/lib/abraxasTypography";
 
-const FONT = "'Inter',system-ui,-apple-system,sans-serif";
-const MONO = "'JetBrains Mono','SF Mono',ui-monospace,monospace";
-const ACCENT = "#10B981";
+const FONT = ABRAXAS_FONT_SANS;
+const MONO = ABRAXAS_FONT_MONO;
+const ACCENT = "var(--accent, #C4A962)";
 
 function formatIdentityStatus(status: string | undefined): string {
   if (!status) return "Not started";
@@ -218,7 +219,7 @@ function AccountInner() {
                 ? <>Provisioned · object {trust.on_chain.object_id?.slice(0, 12)}…</>
                 : "Not yet provisioned on Sui devnet."}
               {" "}
-              <Link href="/passport" style={{ color: ACCENT, fontWeight: 600 }}>Manage on Passport →</Link>
+              <Link href="/passport" className="abx-brand-text-link">Manage on Passport →</Link>
             </p>
           </ContentCard>
         </>
@@ -230,8 +231,8 @@ function AccountInner() {
 function Stat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
   return (
     <div style={{
-      padding: "1rem", borderRadius: 14,
-      background: "var(--surface)", border: "1px solid var(--border)",
+      padding: "1rem", borderRadius: 12,
+      background: "var(--surface-raised)", border: "1px solid var(--border)",
     }}>
       <div style={{
         fontFamily: FONT, fontSize: "1.25rem", fontWeight: 800,

@@ -87,15 +87,17 @@ describe("homepage clarity batch 1 static guards", () => {
     }
   });
 
-  it("exposes product navigation for Passport, workspace, docs, and verification", () => {
+  it("exposes simplified product and workspace navigation for core journeys", () => {
     const nav = read("components/redesign/RedesignNav.tsx");
     const surface = read("lib/design/publicSurface.ts");
     expect(nav).toContain("publicNavMenusForPath");
-    expect(surface).toContain('label: "Documentation"');
     expect(surface).toContain('label: "Check a proof"');
-    expect(surface).toContain('label: "Public demo"');
     expect(surface).toContain('href: "/verify"');
     expect(surface).toContain('label: "Token Check"');
+    expect(surface).toContain('label: "Account"');
+    expect(surface).toContain('label: "Workspace"');
+    expect(surface).not.toContain('label: "Public demo"');
+    expect(surface).not.toContain('label: "More"');
     expect(nav).toContain("aria-expanded={open}");
     expect(nav).toContain('id="rd-nav-mobile-drawer"');
   });
@@ -158,16 +160,17 @@ describe("RedesignNav mobile discoverability", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open navigation menu" }));
     expect(screen.getByRole("button", { name: "Open navigation menu" })).toHaveAttribute("aria-expanded", "true");
 
-    // Homepage omits Overview from Product; customer destinations stay one tap away.
+    // Simplified Product + Workspace menus; secondary paths stay out of the primary header.
     expect(screen.queryByRole("link", { name: "Overview" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Public demo" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Public demo" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "For businesses" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Documentation" })).toBeNull();
     expect(screen.getByRole("link", { name: "Passport" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Token Check" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Applications" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Documentation" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Check a proof" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Launchpad" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "For businesses" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Account" })).toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: "Get started" })
       ?? screen.queryByRole("button", { name: "Get started" }),

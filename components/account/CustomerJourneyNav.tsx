@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { customerApplicationsHref } from "@/lib/account/customerApplicationsHref";
 import { launchpadResumeHref } from "@/lib/partner/activationPath";
+import { ABRAXAS_FONT_SANS } from "@/lib/abraxasTypography";
 
 type Surface = "account" | "passport" | "applications" | "organizations" | "launchpad" | "verify";
 
@@ -20,7 +21,11 @@ export function CustomerJourneyNav({ current, applicationId, launchpadHref }: {
     { id: "verify", label: "Check a proof", href: "/verify" },
   ];
   return (
-    <nav aria-label="Customer workspace" style={{ marginBlock: "0 1rem" }}>
+    <nav
+      aria-label="Customer workspace"
+      className="abx-customer-journey-nav"
+      style={{ marginBlock: "0 1rem", fontFamily: ABRAXAS_FONT_SANS }}
+    >
       <ul style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem 0.65rem", listStyle: "none", padding: 0, margin: 0 }}>
         {links.map((link) => (
           <li key={link.id}>
@@ -31,8 +36,7 @@ export function CustomerJourneyNav({ current, applicationId, launchpadHref }: {
                 display: "inline-flex",
                 alignItems: "center",
                 minHeight: 44,
-                paddingInline: "0.35rem",
-                fontWeight: current === link.id ? 700 : undefined,
+                paddingInline: "0.55rem",
               }}
             >
               {link.label}

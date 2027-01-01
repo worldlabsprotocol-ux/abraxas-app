@@ -1530,9 +1530,9 @@ export function PartnerLaunchpadClient({
                   <p style={bodyText}>Next.js route handler</p>
                   <pre style={codeBlockStyle}>{docs.typescript_verification_example}</pre>
                   <p style={bodyText}>
-                    <Link href="/docs/partner-flow" style={{ color: "var(--accent)" }}>Partner Flow docs</Link>
+                    <Link href="/docs/partner-flow" className="abx-brand-text-link">Partner Flow docs</Link>
                     {" · "}
-                    <Link href="/docs/policy-packs" style={{ color: "var(--accent)" }}>Policy packs</Link>
+                    <Link href="/docs/policy-packs" className="abx-brand-text-link">Policy packs</Link>
                   </p>
                 </ContentCard>
               )}

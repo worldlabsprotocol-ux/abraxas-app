@@ -40,7 +40,7 @@ export function AbxPageShell({
   return (
     <RedesignShell>
       <div
-        className={`abx-page-content abx-product-shell${atmosphereTier ? " abx-product-shell--atmospheric" : ""}${className ? ` ${className}` : ""}`}
+        className={`abx-page-content abx-product-shell abx-customer-surface${atmosphereTier ? " abx-product-shell--atmospheric" : ""}${className ? ` ${className}` : ""}`}
         data-abx-accent={accent}
         data-motion-tier={motionTier}
         style={{

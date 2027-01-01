@@ -1,6 +1,21 @@
 .surface { max-width: 52rem; margin-inline: auto; padding-block: clamp(1.5rem,5vw,3.5rem); display:grid; gap:1.35rem; color:var(--text-primary,#f4f3f5); }
 .surface :is(h1,h2,p,dl,dd) { margin:0; }
-.surface a { color:inherit; text-underline-offset:.2em; }
+.surface a {
+  color: var(--text-primary, #f5f5f3);
+  text-decoration: none;
+  font-weight: 600;
+  text-underline-offset: .18em;
+}
+.surface a:hover,
+.surface a:focus-visible {
+  color: #c4a962;
+  text-decoration: underline;
+}
+.surface a:focus-visible {
+  outline: 2px solid #c4a962;
+  outline-offset: 3px;
+  border-radius: 2px;
+}
 .surface :is(a,button,input,summary):focus-visible { outline:2px solid #c6b4ff; outline-offset:4px; }
 .intro { display:grid; gap:.4rem; }
 .intro h1 { font-size:clamp(2.35rem,7vw,4rem); letter-spacing:-.065em; line-height:1.03; }

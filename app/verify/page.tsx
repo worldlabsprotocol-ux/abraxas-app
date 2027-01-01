@@ -68,7 +68,7 @@ export default function VerifyPage({ searchParams }: PageProps) {
           margin: "0 0 1rem",
           maxWidth: 640,
         }}>
-          <Link href="/verify" style={{ color: "var(--accent)", fontWeight: 700, textDecoration: "none" }}>
+          <Link href="/verify" className="abx-brand-text-link">
             ← Back to independent verify
           </Link>
         </p>

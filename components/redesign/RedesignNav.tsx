@@ -1,6 +1,6 @@
 "use client";
 // FILE: components/redesign/RedesignNav.tsx
-// Primary public header — Product · Developers · Solutions · one primary build CTA · account · language.
+// Primary public header — Product · Workspace menus · connect · language. In-product journey uses CustomerJourneyNav.
 
 import Link from "next/link";
 import styles from "./RedesignNav.module.css";
@@ -52,13 +52,11 @@ export function RedesignNav(_props: { showHomeStartBuilding?: boolean }) {
       <div className="rd-nav-spacer" style={{ flex: 1 }} />
 
       <div className="rd-nav-right rd-nav-actions" style={{ display: "none" }}>
-        <AbraxasGuideNavButton />
         <LanguageSelector />
         <PublicNavConnectButton headerPrimary />
       </div>
 
       <div className="rd-nav-mobile rd-nav-actions" style={{ display: "flex", marginLeft: "auto" }}>
-        <AbraxasGuideNavButton />
         <LanguageSelector compact />
         <PublicNavConnectButton headerPrimary compact />
         <button

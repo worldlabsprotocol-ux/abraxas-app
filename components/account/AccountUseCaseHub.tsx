@@ -53,12 +53,14 @@ export function AccountUseCaseHub() {
             <Link
               href={item.href}
               onClick={() => choose(item.id)}
+              className="abx-interactive"
               style={{
                 display: "inline-flex", alignItems: "center", minHeight: 44,
                 fontFamily: FONT, fontSize: "0.76rem", fontWeight: 700,
                 paddingInline: "0.85rem", borderRadius: 999,
                 background: primary === item.id ? "var(--btn-primary-bg)" : "var(--surface-raised)",
                 color: primary === item.id ? "var(--btn-primary-text, #101010)" : "var(--text-primary)",
+                textDecoration: "none",
               }}
             >
               {item.primaryCta}

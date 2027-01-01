@@ -49,7 +49,7 @@ export default function AccountOrganizationsPage() {
                       <span className="notranslate" translate="no">{partner_id}</span> · {role}
                       {data.partner_console.authenticated && data.partner_console.partner_id === partner_id
                         ? " · Current workspace" : ""}
-                      <div><Link href={customerApplicationsHref({ organization: partner_id })}>Open this organization’s applications</Link></div>
+                      <div><Link href={customerApplicationsHref({ organization: partner_id })} className="abx-brand-text-link">Open this organization’s applications</Link></div>
                     </li>
                   ))}
                 </ul>
@@ -58,11 +58,11 @@ export default function AccountOrganizationsPage() {
               <>
                 <p>You can accept a team invitation below, create a sandbox for testing, or request access to an existing application.</p>
                 <Btn href="/#build-with-abraxas" size="sm">Create a sandbox</Btn>
-                <p><a href="/account/applications">Request access to an existing application</a></p>
+                <p><a href="/account/applications" className="abx-brand-text-link">Request access to an existing application</a></p>
               </>
             )}
           </ContentCard>
-          <p><Link href="/account/applications#recovery-review">Check ownership recovery progress</Link></p>
+          <p><Link href="/account/applications#recovery-review" className="abx-brand-text-link">Check ownership recovery progress</Link></p>
           <OrganizationTeamPanel
             key={account.account_id}
             accountId={account.account_id}

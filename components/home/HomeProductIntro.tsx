@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { AbraxasLogo } from "@/components/brand/AbraxasLogo";
 import { Btn } from "@/components/redesign/ui";
-import { ContentCard } from "@/components/redesign/RedesignContent";
 import { BUILD_WITH_ABRAXAS_SECTION_ID, EXPERIENCE_ABRAXAS_VERIFY_ANCHOR } from "@/lib/home/experienceAbraxasCopy";
 
 const setup = "#" + BUILD_WITH_ABRAXAS_SECTION_ID;
@@ -25,7 +24,7 @@ const stages = [
     href: "/verify",
     action: "Check a proof",
   },
-];
+] as const;
 
 const tools = [
   {
@@ -46,142 +45,91 @@ const tools = [
     href: "/verify",
     action: "Verify independently",
   },
-];
+] as const;
+
+function ProductCard({
+  title,
+  description,
+  href,
+  action,
+  id,
+}: {
+  title: string;
+  description: string;
+  href: string;
+  action: string;
+  id?: string;
+}) {
+  return (
+    <li id={id} className="abx-home-product-card">
+      <h3 className="abx-home-product-card__title">{title}</h3>
+      <p className="abx-home-product-card__body">{description}</p>
+      <Link href={href} className="abx-brand-text-link abx-home-product-card__action">
+        {action}
+      </Link>
+    </li>
+  );
+}
 
 export function HomeProductIntro() {
   return (
     <>
-      <header
-        style={{
-          paddingBlock: "clamp(2.75rem, 10vw, 7.5rem)",
-          maxWidth: 820,
-          marginInline: "auto",
-          textAlign: "center",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "center",
-            marginBottom: "clamp(1.25rem, 4vw, 2rem)",
-          }}
-        >
-          <AbraxasLogo variant="lockup" emblemSize={96} href={undefined} />
+      <header className="abx-home-hero">
+        <div className="abx-home-hero__emblem">
+          <AbraxasLogo variant="emblem" emblemSize={148} href={undefined} emblemOnly />
         </div>
-        <p
-          style={{
-            margin: "0 0 0.85rem",
-            color: "var(--accent, #c6b4ff)",
-            fontSize: "0.78rem",
-            fontWeight: 700,
-            letterSpacing: "0.12em",
-            textTransform: "uppercase",
-          }}
-        >
-          Abraxas
-        </p>
-        <h1
-          style={{
-            fontSize: "clamp(2.2rem, 7vw, 4.5rem)",
-            lineHeight: 1.04,
-            margin: "0 0 1.1rem",
-            textWrap: "balance",
-          }}
-        >
-          Every important action deserves proof.
-        </h1>
-        <p
-          style={{
-            fontSize: "clamp(1.05rem, 2.2vw, 1.3rem)",
-            color: "var(--text-secondary)",
-            lineHeight: 1.65,
-            maxWidth: 640,
-            marginInline: "auto",
-          }}
-        >
+        <h1 className="abx-home-hero__title">Every important action deserves proof.</h1>
+        <p className="abx-home-hero__lead">
           Abraxas helps people and organizations approve digital actions, keep proof of those decisions, and let others verify them independently.
         </p>
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "0.75rem",
-            marginTop: "1.75rem",
-            justifyContent: "center",
-          }}
-        >
+        <div className="abx-home-hero__cta">
           <Btn href={setup}>Get started</Btn>
         </div>
-        <p
-          style={{
-            marginTop: "1rem",
-            fontSize: "0.92rem",
-            color: "var(--text-muted)",
-          }}
-        >
+        <p className="abx-home-hero__signin">
           Already have an account?{" "}
-          <Link href="/account/applications" style={{ minHeight: 44, display: "inline-flex", alignItems: "center" }}>
+          <Link href="/account/applications" className="abx-brand-text-link">
             Sign in
           </Link>
         </p>
       </header>
 
-      <section id="experience-abraxas" aria-labelledby="what-is-abraxas" style={{ marginBottom: "clamp(2rem, 6vw, 3.5rem)" }}>
-        <h2 id="what-is-abraxas" style={{ textAlign: "center", marginBottom: "0.75rem" }}>
+      <section id="experience-abraxas" aria-labelledby="what-is-abraxas" className="abx-home-section">
+        <h2 id="what-is-abraxas" className="abx-home-section__title">
           What is Abraxas?
         </h2>
-        <p style={{ textAlign: "center", maxWidth: 640, marginInline: "auto", color: "var(--text-secondary)", lineHeight: 1.65 }}>
+        <p className="abx-home-section__lead">
           People decide what to share. Teams decide who can approve. Developers and institutions give others a record they can check for themselves.
         </p>
-        <ol
-          style={{
-            listStyle: "none",
-            padding: 0,
-            margin: "1.25rem 0 0",
-            display: "grid",
-            gap: "0.85rem",
-            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 15rem), 1fr))",
-          }}
-        >
+        <ol className="abx-home-product-grid">
           {stages.map((stage) => (
-            <li key={stage.title} id={stage.title === "Prove" ? EXPERIENCE_ABRAXAS_VERIFY_ANCHOR : undefined} style={{ minWidth: 0 }}>
-              <ContentCard title={stage.title}>
-                <p>{stage.description}</p>
-                <Link href={stage.href} style={{ display: "inline-flex", minHeight: 44, alignItems: "center" }}>
-                  {stage.action}
-                </Link>
-              </ContentCard>
-            </li>
+            <ProductCard
+              key={stage.title}
+              title={stage.title}
+              description={stage.description}
+              href={stage.href}
+              action={stage.action}
+              id={stage.title === "Prove" ? EXPERIENCE_ABRAXAS_VERIFY_ANCHOR : undefined}
+            />
           ))}
         </ol>
       </section>
 
-      <section aria-labelledby="customer-tools-heading" style={{ marginBottom: "clamp(1.5rem, 5vw, 2.75rem)" }}>
-        <h2 id="customer-tools-heading" style={{ textAlign: "center", marginBottom: "0.75rem" }}>
+      <section aria-labelledby="customer-tools-heading" className="abx-home-section">
+        <h2 id="customer-tools-heading" className="abx-home-section__title">
           Tools in the same product
         </h2>
-        <p style={{ textAlign: "center", maxWidth: 640, marginInline: "auto", color: "var(--text-secondary)", lineHeight: 1.65 }}>
+        <p className="abx-home-section__lead">
           Passport, Token Check, and independent proof checking stay available beside your workspace.
         </p>
-        <ul
-          style={{
-            listStyle: "none",
-            padding: 0,
-            margin: "1.25rem 0 0",
-            display: "grid",
-            gap: "0.85rem",
-            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 15rem), 1fr))",
-          }}
-        >
+        <ul className="abx-home-product-grid">
           {tools.map((tool) => (
-            <li key={tool.title} style={{ minWidth: 0 }}>
-              <ContentCard title={tool.title}>
-                <p>{tool.description}</p>
-                <Link href={tool.href} style={{ display: "inline-flex", minHeight: 44, alignItems: "center" }}>
-                  {tool.action}
-                </Link>
-              </ContentCard>
-            </li>
+            <ProductCard
+              key={tool.title}
+              title={tool.title}
+              description={tool.description}
+              href={tool.href}
+              action={tool.action}
+            />
           ))}
         </ul>
       </section>

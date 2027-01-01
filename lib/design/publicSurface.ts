@@ -22,21 +22,19 @@ export const PUBLIC_NAV_LINKS = [
 export type PublicNavMenuLink = { href: string; label: string };
 
 export type PublicNavMenuGroup = {
-  id: "product" | "developers" | "solutions";
+  id: "product" | "developers";
   label: string;
   links: readonly PublicNavMenuLink[];
 };
 
-/** Top navigation — customer journey destinations first. */
+/** Top navigation — two menus only; secondary destinations stay in the footer. */
 export const PUBLIC_NAV_MENUS: readonly PublicNavMenuGroup[] = [
   {
     id: "product",
     label: "Product",
     links: [
-      { href: "/", label: "Overview" },
       { href: "/passport", label: "Passport" },
       { href: "/token-trust-check", label: "Token Check" },
-      { href: "/account/applications", label: "Applications" },
       { href: "/verify", label: "Check a proof" },
     ],
   },
@@ -44,30 +42,32 @@ export const PUBLIC_NAV_MENUS: readonly PublicNavMenuGroup[] = [
     id: "developers",
     label: "Workspace",
     links: [
-      { href: "/developers/launchpad", label: "Launchpad" },
+      { href: "/account", label: "Account" },
       { href: "/account/organizations", label: "Organizations" },
-      { href: "/docs", label: "Documentation" },
-    ],
-  },
-  {
-    id: "solutions",
-    label: "More",
-    links: [
-      { href: "/pricing", label: "Pricing" },
-      { href: "/integrate", label: "For businesses" },
-      { href: "/try", label: "Public demo" },
+      { href: "/account/applications", label: "Applications" },
+      { href: "/developers/launchpad", label: "Launchpad" },
     ],
   },
 ] as const;
 
-export function publicNavMenusForPath(pathname: string | null): readonly PublicNavMenuGroup[] {
-  if (pathname !== "/") return PUBLIC_NAV_MENUS;
+const CUSTOMER_JOURNEY_PATHS = [
+  "/account",
+  "/passport",
+  "/verify",
+  "/token-trust-check",
+  "/developers/launchpad",
+] as const;
 
-  return PUBLIC_NAV_MENUS.map((menu) => (
-    menu.id === "product"
-      ? { ...menu, links: menu.links.filter((link) => link.href !== "/") }
-      : menu
-  ));
+/** On customer journey pages, omit the Workspace menu — CustomerJourneyNav is the in-product journey. */
+export function publicNavMenusForPath(pathname: string | null): readonly PublicNavMenuGroup[] {
+  const path = pathname ?? "";
+  const onCustomerJourney = CUSTOMER_JOURNEY_PATHS.some(
+    (prefix) => path === prefix || path.startsWith(`${prefix}/`),
+  );
+  if (onCustomerJourney) {
+    return PUBLIC_NAV_MENUS.filter((menu) => menu.id === "product");
+  }
+  return PUBLIC_NAV_MENUS;
 }
 
 export const PUBLIC_NAV_START_BUILDING = {

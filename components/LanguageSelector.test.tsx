@@ -58,7 +58,8 @@ it("returns both selectors to English when automatic translation is unavailable"
 });
 
 it("keeps the selected application in the return link and marks the current page", () => {
-  render(<CustomerJourneyNav current="launchpad" applicationId="app-a" launchpadHref="/developers/launchpad?app=app-a" />);
+  const { container } = render(<CustomerJourneyNav current="launchpad" applicationId="app-a" launchpadHref="/developers/launchpad?app=app-a" />);
+  expect(container.querySelector(".abx-customer-journey-nav")).toBeTruthy();
   expect(screen.getByRole("link", { name: "Applications" }).getAttribute("href"))
     .toBe("/account/applications?receipt_application=app-a#workspace-applications");
   expect(screen.getByRole("link", { name: "Launchpad" }).getAttribute("aria-current")).toBe("page");
