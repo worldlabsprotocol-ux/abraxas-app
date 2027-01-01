@@ -22,7 +22,7 @@ import {
 } from "./partnerTrustExecutionJourney";
 import { authorizePartnerTrustExecution } from "./partnerTrustExecutionService";
 import { verifyTrustExecutionMaterial, buildDemoTrustAnchorFromEnv } from "./verifyTrustExecutionMaterial";
-import { loadCommittedTrustExecutionReceiptForExport } from "./loadTrustExecutionOutcomeReceipt";
+import { listCommittedCustomerReceipts, loadCommittedTrustExecutionReceiptForExport } from "./loadTrustExecutionOutcomeReceipt";
 import { verifyPortableBundle } from "@/lib/partner/portableIndependentVerification";
 import { describeConfiguredIssuerAuthority } from "@/lib/persistence/boundary/issuerAuthority/registryContinuity";
 
@@ -199,6 +199,16 @@ describeProof("Sovereign hosted handoff and evaluate continuation", () => {
     resetSovereignStagingPgPoolForTests();
     const receipt = await loadCommittedTrustExecutionReceiptForExport(receiptId);
     expect(receipt).toMatchObject({ applicationId: APP_A, record: { id: receiptId, partner_id: PARTNER, policy_id: POLICY } });
+    const scope = { partnerId: PARTNER, applicationId: APP_A, cursor: null, limit: 1 };
+    const history = await listCommittedCustomerReceipts(scope);
+    expect(history.receipts).toEqual([expect.objectContaining({
+      id: receiptId, decision: "approved", status: "recorded", environment: "sandbox",
+    })]);
+    expect(await listCommittedCustomerReceipts({
+      ...scope, cursor: history.receipts[0].challenge_id,
+    })).toEqual({ receipts: [], next_cursor: null });
+    expect((await listCommittedCustomerReceipts({ ...scope, partnerId: OTHER_PARTNER })).receipts).toEqual([]);
+    expect((await listCommittedCustomerReceipts({ ...scope, applicationId: APP_B })).receipts).toEqual([]);
     if (!receipt || !anchor || !material?.signed_issuer_authority) {
       throw new Error("Committed issuer receipt or fixture trust material unavailable");
     }
@@ -230,6 +240,9 @@ describeProof("Sovereign hosted handoff and evaluate continuation", () => {
       expect(await noSandboxAuthority.json()).toMatchObject({ error: "authoritative_validity_indeterminate" });
       await pool.query("update public.partners set allowed_environments = array['sandbox'] where partner_id = $1", [PARTNER]);
       await pool.query("update public.decision_receipts set revoked_at = now(), status = 'revoked' where id = $1", [receiptId]);
+      expect((await listCommittedCustomerReceipts(scope)).receipts).toEqual([
+        expect.objectContaining({ id: receiptId, status: "revoked" }),
+      ]);
       const revoked = await exportSameReceipt();
       revokedPortable = await revoked.json();
       if (!revoked.ok) throw new Error(`Revoked portable export failed: ${revokedPortable.error}`);

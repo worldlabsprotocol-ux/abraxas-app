@@ -1,5 +1,6 @@
 // FILE: lib/partner/trustExecution/loadTrustExecutionOutcomeReceipt.ts
 
+import type { CustomerReceiptPage, CustomerReceiptSummary } from "./customerReceiptHistory";
 import type { DecisionReceiptRecord, EvaluatedClaimRef } from "@/lib/decisionReceipts/types";
 import { mapReceiptRow } from "@/lib/decisionReceipts/mapReceiptRow";
 import { normalizeDecisionReceiptTimestamp } from "@/lib/decisionReceipts/canonical";
@@ -44,6 +45,18 @@ function mapSovereignReceiptRow(row: Record<string, unknown>): DecisionReceiptRe
 import { querySovereignStagingPg } from "@/lib/persistence/boundary/sovereignStagingPg";
 import { ScopedChallengeStoreUnavailableError } from "@/lib/auth/walletAuthorization/errors";
 
+const committedReceiptScope = `
+     from public.decision_receipts r
+     join public.wallet_scoped_trust_execution_outcomes o on o.receipt_id = r.id
+     join public.wallet_scoped_trust_challenges c on c.id = o.challenge_id
+     where r.issuance_finalized_at is not null
+           and o.partner_id = r.partner_id
+           and c.partner_id = o.partner_id and c.application_id = o.application_id
+           and c.policy_id = r.policy_id and c.policy_version = r.policy_version
+           and c.authorization_ref = o.authorization_ref and c.consumed_at is not null
+           and c.subject_pseudonym_id = r.subject_pseudonym_id
+           and o.decision_result = r.decision_result`;
+
 /** Public export reads only canonical receipts committed by a scoped execution. */
 export async function loadCommittedTrustExecutionReceiptForExport(receiptId: string): Promise<{
   record: DecisionReceiptRecord;
@@ -51,16 +64,7 @@ export async function loadCommittedTrustExecutionReceiptForExport(receiptId: str
 } | null> {
   const result = await querySovereignStagingPg<Record<string, unknown>>(
     `select r.*, o.application_id::text as export_application_id
-     from public.decision_receipts r
-     join public.wallet_scoped_trust_execution_outcomes o on o.receipt_id = r.id
-     join public.wallet_scoped_trust_challenges c on c.id = o.challenge_id
-     where r.id = $1 and r.issuance_finalized_at is not null
-           and o.partner_id = r.partner_id
-           and c.partner_id = o.partner_id and c.application_id = o.application_id
-           and c.policy_id = r.policy_id and c.policy_version = r.policy_version
-           and c.authorization_ref = o.authorization_ref and c.consumed_at is not null
-           and c.subject_pseudonym_id = r.subject_pseudonym_id
-           and o.decision_result = r.decision_result
+     ${committedReceiptScope} and r.id = $1
      limit 2`,
     [receiptId],
   );
@@ -121,4 +125,37 @@ export async function loadTrustExecutionOutcomeReceipt(input: {
   }
 
   return mapped;
+}
+
+/** Customer history shares the public export’s committed-outcome binding. */
+export async function listCommittedCustomerReceipts(input: {
+  partnerId: string;
+  applicationId: string;
+  cursor: string | null;
+  limit: number;
+}): Promise<CustomerReceiptPage> {
+  const result = await querySovereignStagingPg<CustomerReceiptSummary>(
+    `select r.id, o.challenge_id, c.action, r.decision_result as decision,
+           case when r.revoked_at is not null or r.status = 'revoked' then 'revoked'
+                when r.status = 'expired' or r.expires_at <= now() then 'expired'
+                else 'recorded' end as status,
+           to_char(o.finalized_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as recorded_at,
+           case when r.decision_context = 'sandbox_only' then 'sandbox' else 'production' end as environment
+     ${committedReceiptScope}
+     and o.partner_id = $1 and o.application_id = $2
+     and ($3::text is null or (o.finalized_at, o.challenge_id) < (
+       select pivot.finalized_at, pivot.challenge_id
+       from public.wallet_scoped_trust_execution_outcomes pivot
+       where pivot.partner_id = $1 and pivot.application_id = $2 and pivot.challenge_id = $3
+     ))
+     order by o.finalized_at desc, o.challenge_id desc
+     limit $4`,
+    [input.partnerId, input.applicationId, input.cursor, input.limit + 1],
+  );
+  if ("error" in result) throw new ScopedChallengeStoreUnavailableError(result.error);
+  const receipts = result.rows.slice(0, input.limit);
+  return {
+    receipts,
+    next_cursor: result.rows.length > input.limit ? receipts.at(-1)?.challenge_id ?? null : null,
+  };
 }

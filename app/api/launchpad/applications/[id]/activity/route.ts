@@ -2,6 +2,7 @@
 
 import { NextRequest } from "next/server";
 import {
+  enforceLaunchpadTenantRateLimit,
   launchpadError,
   launchpadJson,
   requireLaunchpadSession,
@@ -9,7 +10,8 @@ import {
 import { getLaunchpadApplicationForPartner } from "@/lib/partner/launchpad/resolveLaunchpadApplication.server";
 import { LAUNCHPAD_PUBLIC_ERRORS } from "@/lib/partner/launchpad/publicErrors";
 import { projectLaunchpadActivityEvent } from "@/lib/privacy/selectiveDisclosure";
-import { launchpadUsesSovereignPostgres } from "@/lib/partner/launchpad/launchpadPersistence";
+import { listCommittedCustomerReceipts } from "@/lib/partner/trustExecution/loadTrustExecutionOutcomeReceipt";
+import { launchpadUsesInstitutionalHarnessPostgres, launchpadUsesSovereignPostgres } from "@/lib/partner/launchpad/launchpadPersistence";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +24,31 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
   const app = await getLaunchpadApplicationForPartner(params.id, auth.session.partnerId);
   if (!app) {
     return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.application_not_found, 404);
+  }
+
+  if (req.nextUrl.searchParams.get("view") === "receipts") {
+    if (auth.session.environment !== app.environment) {
+      return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.application_not_found, 404);
+    }
+    const cursor = req.nextUrl.searchParams.get("cursor");
+    if (cursor !== null && !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(cursor)) {
+      return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.invalid_input, 400);
+    }
+    const limited = await enforceLaunchpadTenantRateLimit(req, "/api/launchpad/receipt-history", auth.session.partnerId, 60);
+    if (limited) return limited;
+    if (!launchpadUsesSovereignPostgres() && !launchpadUsesInstitutionalHarnessPostgres()) {
+      return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.not_configured, 503);
+    }
+    try {
+      const page = await listCommittedCustomerReceipts({
+        applicationId: app.id, partnerId: auth.session.partnerId, cursor, limit: 20,
+      });
+      const response = launchpadJson({ ok: true, ...page });
+      response.headers.set("Cache-Control", "private, no-store");
+      return response;
+    } catch {
+      return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.not_configured, 503);
+    }
   }
 
   const requestedLimit = Number(req.nextUrl.searchParams.get("limit") ?? 50);

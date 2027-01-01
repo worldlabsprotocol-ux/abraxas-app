@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CustomerReceiptHistory } from "./CustomerReceiptHistory";
 import { CustomerApplicationActivity } from "./CustomerApplicationActivity";
 import { Btn } from "@/components/redesign/ui";
 import { launchpadResumeHref } from "@/lib/partner/activationPath";
@@ -61,7 +62,13 @@ export function AccountLaunchpadApplications({ partnerId, canProvision }: {
               else setActivityAppId(current => current === app.id ? null : current);
             }}>
               <summary>Recent activity and receipts</summary>
-              {activityAppId === app.id && <CustomerApplicationActivity key={app.id} partnerId={partnerId} applicationId={app.id} />}
+              {activityAppId === app.id && (
+                <div key={app.id}>
+                  <CustomerReceiptHistory partnerId={partnerId} applicationId={app.id} />
+                  <h4>Recent application activity</h4>
+                  <CustomerApplicationActivity partnerId={partnerId} applicationId={app.id} />
+                </div>
+              )}
             </details>
           </li>
         )}</ul>}
