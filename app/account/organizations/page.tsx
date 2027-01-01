@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import { RedesignPage } from "@/components/redesign/RedesignPage";
 import { PageHeader, ContentCard } from "@/components/redesign/RedesignContent";
 import { Btn } from "@/components/redesign/ui";
@@ -8,6 +10,7 @@ import { useAccountOverview } from "@/lib/hooks/useAccountOverview";
 import { nativeAccountApplicationsHref } from "@/lib/account/nativeAccountSignInEntry";
 
 export default function AccountOrganizationsPage() {
+  const queryClient = useQueryClient();
   const { data, isPending, isError, refetch } = useAccountOverview();
   const account = data?.native_account;
   const memberships = account?.partner_memberships ?? [];
@@ -55,12 +58,16 @@ export default function AccountOrganizationsPage() {
               </>
             )}
           </ContentCard>
+          <p><Link href="/account/applications#recovery-review">Check ownership recovery progress</Link></p>
           <OrganizationTeamPanel
             key={account.account_id}
             accountId={account.account_id}
             memberships={memberships}
             activePartner={data.partner_console.partner_id}
-            onMembershipChange={() => void refetch()}
+            onMembershipChange={() => {
+              void queryClient.invalidateQueries({ queryKey: ["customer-workspace-invitations", account.account_id] });
+              void refetch();
+            }}
           />
         </>
       )}

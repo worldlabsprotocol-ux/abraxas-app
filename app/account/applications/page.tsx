@@ -38,11 +38,18 @@ function RecoveryAwareLaunchpadPanel(props: ComponentProps<typeof PartnerLaunchp
     && APPLICATION_ID.test(application) && PARTNER_ID.test(partner);
   const applicationId = valid ? application.toLowerCase() : undefined;
   const partnerId = valid ? partner : undefined;
+  const requestedOrganization = search?.get("organization");
+  const memberships = props.linkedMemberships ?? [];
+  const preferred = memberships.find(membership => membership.partner_id === requestedOrganization);
+  const linkedMemberships = preferred
+    ? [preferred, ...memberships.filter(membership => membership !== preferred)]
+    : memberships;
 
   return (
     <PartnerLaunchpadSessionPanel
       key={applicationId && partnerId ? applicationId + ":" + partnerId : "no-recovery-link"}
       {...props}
+      linkedMemberships={linkedMemberships}
       recoveryApplicationId={applicationId}
       recoveryPartnerId={partnerId}
     />

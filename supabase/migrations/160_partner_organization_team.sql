@@ -20,7 +20,7 @@ create table public.abraxas_partner_team_events (
   id uuid primary key default gen_random_uuid(),
   partner_id text not null,
   actor_account_id text not null,
-  action text not null check (action in ('invite','accept','change_role','revoke','cancel')),
+  action text not null check (action in ('invite','accept','decline','change_role','revoke','cancel')),
   target_account_id text not null,
   role text check (role in ('admin','operator')),
   invitation_id uuid references public.abraxas_partner_team_invites(id),
@@ -59,7 +59,7 @@ begin
   if p_action <> 'list' then
     perform pg_advisory_xact_lock(hashtextextended('abraxas_partner_team:' || p_partner,0));
   end if;
-  if p_action = 'accept' then
+  if p_action in ('accept','decline') then
     select * into invitation from public.abraxas_partner_team_invites
       where id=p_invite and partner_id=p_partner
         and target_account_id=p_actor for update;
@@ -86,6 +86,8 @@ begin
     update public.abraxas_partner_team_invites set consumed_at=clock_timestamp() where id=invitation_id;
     insert into public.abraxas_account_partner_membership_grants(account_id,partner_id,grant_method,metadata)
       values(p_actor,p_partner,'invitation',jsonb_build_object('invitation_id',invitation_id,'role',target_role));
+  elsif p_action='decline' then
+    update public.abraxas_partner_team_invites set canceled_at=clock_timestamp() where id=invitation_id;
   else
     select role into actor_role from public.abraxas_account_partner_memberships
       where partner_id=p_partner and account_id=p_actor and status='active' for update;

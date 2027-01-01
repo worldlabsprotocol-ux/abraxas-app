@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Btn } from "@/components/redesign/ui";
 import { ContentCard } from "@/components/redesign/RedesignContent";
@@ -69,7 +70,8 @@ export function RecoveryReviewPanel({ workforce = false }: { workforce?: boolean
   }
 
   if (!items?.length && !error) return null;
-  return <ContentCard title="Recovery reviews">
+  return <ContentCard id="recovery-review" title="Recovery reviews">
+      {!workforce && <p><Link href="/account/organizations#organization-team">Back to your organization team</Link></p>}
     <p>Two current independent approvals are required for review completion. Emergency ownership reassignment is disabled.</p>
     {error && <p role="alert">{error}{" "}<Btn size="sm" variant="secondary" onClick={() => void refresh()}>Refresh</Btn></p>}
     {message && <p role="status">{message}</p>}

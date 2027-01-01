@@ -38,3 +38,33 @@ it("offers account-bound invitation acceptance before the invitee has a membersh
     method: "POST", body: JSON.stringify({ action: "accept", partner: "fixture-tenant", invitation: invitation.id }),
   }));
 });
+
+it("lets the invited account decline without showing a membership handoff", async () => {
+  let pending = true;
+  const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+    if (init?.method === "POST") {
+      pending = false;
+      return Response.json({ ok: true });
+    }
+    return Response.json({ ok: true, invitations: pending ? [invitation] : [] });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  render(<OrganizationTeamPanel accountId={target} memberships={[]} onMembershipChange={() => {}} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Decline invitation" }));
+  await screen.findByText("Invitation declined.");
+  expect(fetchMock).toHaveBeenCalledWith("/api/account/organization-team", expect.objectContaining({
+    method: "POST", body: JSON.stringify({ action: "decline", partner: "fixture-tenant", invitation: invitation.id }),
+  }));
+  expect(await screen.findByText("No pending invitations.")).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Open the organization’s applications" })).toBeNull();
+});
+
+it("shows expired invitations without accept or decline buttons", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+    ok: true, invitations: [{ ...invitation, expires_at: "2000-01-01T00:00:00Z" }],
+  })));
+  render(<OrganizationTeamPanel accountId={target} memberships={[]} onMembershipChange={() => {}} />);
+  await screen.findByText(/Expired/);
+  expect(screen.queryByRole("button", { name: "Accept invitation" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Decline invitation" })).toBeNull();
+});

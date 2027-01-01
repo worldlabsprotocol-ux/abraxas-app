@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Btn } from "@/components/redesign/ui";
 import { OwnerRecoveryIntake } from "./OwnerRecoveryIntake";
@@ -42,7 +43,7 @@ export function OrganizationTeamPanel({ accountId, memberships, activePartner, o
     ?? managed.find((entry) => entry.partner_id === activePartner)?.partner_id
     ?? managed[0]?.partner_id ?? "";
   const [view, setView] = useState<{ partner: string; data: Team } | null>(null);
-  const [inbox, setInbox] = useState<Invitation[]>([]);
+  const [inbox, setInbox] = useState<Invitation[] | null>(null);
   const [target, setTarget] = useState("");
   const [role, setRole] = useState<Role>("admin");
   const [busy, setBusy] = useState(false);
@@ -50,6 +51,11 @@ export function OrganizationTeamPanel({ accountId, memberships, activePartner, o
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [revision, setRevision] = useState(0);
+  const [acceptedPartner, setAcceptedPartner] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSelection(new URLSearchParams(window.location.search).get("organization") ?? "");
+  }, []);
 
   const retry = useCallback(() => setRevision((value) => value + 1), []);
 
@@ -57,18 +63,19 @@ export function OrganizationTeamPanel({ accountId, memberships, activePartner, o
     let active = true;
     setLoading(true);
     setView(null);
+    setInbox(null);
     setError("");
-    Promise.all([
+    Promise.allSettled([
       request(endpoint),
       partner ? request(endpoint + "?partner=" + encodeURIComponent(partner)) : null,
     ]).then(([incoming, team]) => {
       if (!active) return;
-      setInbox(incoming.invitations);
-      setView(team ? { partner, data: team } : null);
-    }).catch((failure: Error) => {
-      if (active) setError(failure.message);
-    }).finally(() => {
-      if (active) setLoading(false);
+      if (incoming.status === "fulfilled") setInbox(incoming.value.invitations);
+      if (team.status === "fulfilled" && team.value) setView({ partner, data: team.value });
+      if (incoming.status === "rejected" || team.status === "rejected") {
+        setError("Some team information couldn’t be loaded. Check your access or try again.");
+      }
+      setLoading(false);
     });
     return () => { active = false; };
   }, [partner, revision]);
@@ -87,6 +94,7 @@ export function OrganizationTeamPanel({ accountId, memberships, activePartner, o
         body: JSON.stringify({ action, partner: organization, ...fields }),
       });
       if (action === "invite") setTarget("");
+      if (action === "accept") setAcceptedPartner(organization);
       setStatus(success);
       onMembershipChange();
       retry();
@@ -107,18 +115,25 @@ export function OrganizationTeamPanel({ accountId, memberships, activePartner, o
     return (
       <ul style={{ paddingInlineStart: "1.2rem", overflowWrap: "anywhere" }}>
         {items.map((item) => {
-          const expired = new Date(item.expires_at).getTime() <= Date.now();
+          const expiresAt = Date.parse(item.expires_at);
+          const expired = !Number.isFinite(expiresAt) || expiresAt <= Date.now();
           return (
             <li key={item.id} style={{ marginBlock: "0.5rem" }}>
               {incoming ? item.partner_id : item.target_account_id} · {item.role} · {expired ? "Expired" : "Expires " + new Date(item.expires_at).toLocaleString()}
-              {!expired && (incoming || canManage) && (
-                <div>
+              {!expired && (incoming ? Boolean(item.partner_id) : canManage) && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
                   <Btn size="sm" variant="secondary" disabled={busy || loading}
                     onClick={() => void mutate(incoming ? "accept" : "cancel",
                       incoming ? item.partner_id! : partner, { invitation: item.id },
-                      incoming ? "Invitation accepted. Open the organization from your operator session." : "Invitation canceled.")}>
+                      incoming ? "Invitation accepted. You can now open this organization’s applications." : "Invitation canceled.")}>
                     {incoming ? "Accept invitation" : "Cancel invitation"}
                   </Btn>
+                  {incoming && item.partner_id && (
+                    <Btn size="sm" variant="ghost" disabled={busy || loading}
+                      onClick={() => void mutate("decline", item.partner_id!, { invitation: item.id }, "Invitation declined.")}>
+                      Decline invitation
+                    </Btn>
+                  )}
                 </div>
               )}
             </li>
@@ -129,7 +144,7 @@ export function OrganizationTeamPanel({ accountId, memberships, activePartner, o
   }
 
   return (
-    <ContentCard title="Organization team">
+    <ContentCard id="organization-team" title="Organization team">
       <div style={{ display: "grid", gap: "0.75rem", overflowWrap: "anywhere" }}>
         <div>
           <p>Share your account ID with the organization owner to receive an invitation.</p>
@@ -145,9 +160,22 @@ export function OrganizationTeamPanel({ accountId, memberships, activePartner, o
         {loading && <p role="status">Loading team access…</p>}
         {error && <div><p role="alert">{error}</p><Btn size="sm" variant="secondary" onClick={retry}>Retry</Btn></div>}
         {status && <p role="status">{status}</p>}
+        {acceptedPartner && (
+          <Link href={"/account/applications?" + new URLSearchParams({ organization: acceptedPartner }) + "#workspace-applications"}>
+            Open the organization’s applications
+          </Link>
+        )}
         {managed.length > 0 && (
           <label>Organization{" "}
-            <select value={partner} disabled={busy} onChange={(event) => { setSelection(event.target.value); setTarget(""); setStatus(""); }}>
+            <select style={{ maxWidth: "100%" }} value={partner} disabled={busy} onChange={(event) => {
+              const next = event.target.value;
+              setSelection(next);
+              setTarget("");
+              setStatus("");
+              const url = new URL(window.location.href);
+              url.searchParams.set("organization", next);
+              window.history.replaceState(window.history.state, "", url);
+            }}>
               {managed.map(({ partner_id }) => <option key={partner_id} value={partner_id}>{partner_id}</option>)}
             </select>
           </label>
@@ -202,7 +230,7 @@ export function OrganizationTeamPanel({ accountId, memberships, activePartner, o
           <h3>Pending team invitations</h3>
           {invitationList(team.invitations, false)}
         </>}
-        {!loading && !error && <><h3>Your invitations</h3>{invitationList(inbox, true)}</>}
+        {!loading && inbox && <><h3>Your invitations</h3>{invitationList(inbox, true)}</>}
       </div>
     </ContentCard>
   );

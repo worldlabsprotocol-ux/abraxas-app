@@ -55,3 +55,16 @@ describe("organization team API", () => {
     expect(await response.json()).toEqual({ ok: false, code: "team_unavailable" });
   });
 });
+
+it("passes decline to the existing team authority using only the signed-in recipient", async () => {
+  vi.resetAllMocks();
+  mocks.session.mockResolvedValue({ ok: true, session: { accountId: actor } });
+  mocks.rpc.mockResolvedValue({ data: { ok: true }, error: null });
+  const invitation = "b4fa0172-077e-4dd3-94bf-7e03fd6d4aad";
+  const body = { action: "decline", partner: invite.partner, invitation, target: invite.target, role: "owner" };
+  expect((await post(body)).status).toBe(200);
+  expect(mocks.rpc).toHaveBeenCalledWith("abraxas_partner_team", {
+    p_actor: actor, p_action: "decline", p_partner: invite.partner,
+    p_target: null, p_role: null, p_invite: invitation,
+  });
+});

@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
     if (typeof invitation !== "string" || !invitationPattern.test(invitation)) return failure("invalid_input", 400);
     return execute(req, action, partner, null, null, invitation);
   }
-  if (action === "accept" || action === "cancel") {
+  if (action === "accept" || action === "decline" || action === "cancel") {
     if (typeof invitation !== "string" || !invitationPattern.test(invitation)) return failure("invalid_input", 400);
     return execute(req, action, partner, null, null, invitation);
   }
