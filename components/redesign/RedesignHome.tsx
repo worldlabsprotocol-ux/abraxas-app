@@ -39,7 +39,7 @@ export function RedesignHome({ hero }: { hero: ReactNode }) {
     <div
       data-theme="dark"
       data-motion-tier="cinematic"
-      className={`abx-institutional-shell abx-command-center abx-v2-shell ${ABX_V2_SHELL_CLASS}`}
+      className={`abx-institutional-shell abx-command-center abx-v2-shell abx-customer-surface ${ABX_V2_SHELL_CLASS}`}
       style={{ ...abxMotionCssVars(), ...abxAccentCssVars("neutral") }}
     >
       <RedesignNav />
