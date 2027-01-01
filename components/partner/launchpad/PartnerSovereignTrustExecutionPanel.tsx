@@ -59,7 +59,7 @@ export function PartnerSovereignTrustExecutionPanel({ applicationId }: { applica
         setJourney(data.journey);
       } else {
         setJourney(null);
-        setError(data.error ?? "Could not load journey status");
+        setError("We couldn’t open this request. Check your application access and try again.");
       }
     } catch {
       setError("Could not load journey status. Reload this page to retry.");
@@ -86,7 +86,7 @@ export function PartnerSovereignTrustExecutionPanel({ applicationId }: { applica
       });
       const data = await res.json() as { ok?: boolean; journey?: Journey; code?: string; error?: string };
       if (!res.ok || !data.journey) {
-        setError(data.error ?? data.code ?? "Could not start trust execution");
+        setError("We couldn’t start this request. Check the wallet address and your application access, then try again.");
         return;
       }
       setJourney(data.journey);
@@ -120,7 +120,7 @@ export function PartnerSovereignTrustExecutionPanel({ applicationId }: { applica
         error?: string;
       };
       if (!res.ok || !data.journey) {
-        setError(data.error ?? data.code ?? "Execution did not complete");
+        setError("We couldn’t confirm a decision. Refresh the request status before trying again.");
         return;
       }
       setJourney({
@@ -135,20 +135,20 @@ export function PartnerSovereignTrustExecutionPanel({ applicationId }: { applica
   }, [applicationId, journey?.challenge_id]);
 
   return (
-    <ContentCard title="Sovereign trust execution (sandbox)">
+    <ContentCard title="Run a sandbox check">
       <p style={{ marginTop: 0, color: "var(--text-secondary)", lineHeight: 1.6, fontSize: "0.875rem" }}>
-        One connected journey: partner request, hosted holder authorization, then one evaluation on that same challenge.
-        If a signature is recorded but verification does not finalize it, execute again. The first record stays for audit, and a separate receipt finalizes only after the new signature verifies.
+        Ask the wallet holder to approve the request, then run the check to save a signed receipt.
       </p>
 
       <label style={{ display: "grid", gap: "0.35rem", marginBottom: "0.75rem", fontSize: "0.875rem" }}>
-        <span>Sandbox holder wallet (Solana devnet)</span>
+        <span>Wallet to check (Solana devnet)</span>
         <input
           value={wallet}
           onChange={(e) => setWallet(e.target.value)}
           placeholder="Holder wallet address"
           style={{
             padding: "0.55rem 0.75rem",
+            minWidth: 0,
             borderRadius: 8,
             border: "1px solid var(--border)",
             background: "var(--surface-inset)",
@@ -177,8 +177,7 @@ export function PartnerSovereignTrustExecutionPanel({ applicationId }: { applica
 
       {journey && (
         <dl style={{ fontSize: "0.8125rem", display: "grid", gap: "0.35rem" }}>
-          <div><dt>Phase</dt><dd>{journey.phase}</dd></div>
-          <div><dt>Correlation</dt><dd>{journey.correlation_id}</dd></div>
+          <div><dt>Status</dt><dd>{journey.phase === "executed" ? "Decision saved" : journey.authorization_ref ? "Wallet approved" : journey.phase === "expired" ? "Request expired" : "Waiting for wallet approval"}</dd></div>
           <div>
             <dt>Holder link</dt>
             <dd>
@@ -188,7 +187,7 @@ export function PartnerSovereignTrustExecutionPanel({ applicationId }: { applica
             </dd>
           </div>
           {journey.receipt_id && (
-            <div><dt>Receipt</dt><dd>{journey.receipt_id}</dd></div>
+            <div><dt>Receipt</dt><dd style={{ overflowWrap: "anywhere" }}>{journey.receipt_id}</dd></div>
           )}
           {journey.independent_verification && (
             <div>
@@ -214,7 +213,11 @@ export function PartnerSovereignTrustExecutionPanel({ applicationId }: { applica
         </dl>
       )}
       {journey?.phase === "executed" && journey.receipt_id && (
-        <BuilderPortableReceiptExportPanel key={journey.receipt_id} receiptId={journey.receipt_id} />
+        <BuilderPortableReceiptExportPanel
+          key={journey.receipt_id}
+          receiptId={journey.receipt_id}
+          launchpadContext={{ applicationId, challengeId: journey.challenge_id }}
+        />
       )}
     </ContentCard>
   );

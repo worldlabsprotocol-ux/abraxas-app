@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Btn } from "@/components/redesign/ui";
 import {
@@ -9,7 +8,7 @@ import {
 } from "@/lib/developers/builderPortableReceiptExport";
 import { partnerSafeNextActions } from "@/lib/partner/integrationKit/trustContinuity/partnerSafeNextActions";
 
-export function BuilderPortableReceiptExportPanel({ receiptId }: { receiptId: string }) {
+export function BuilderPortableReceiptExportPanel({ receiptId, launchpadContext }: { receiptId: string; launchpadContext?: { applicationId: string; challengeId: string } }) {
   const [version, setVersion] = useState(0);
   const [attempt, setAttempt] = useState<{ receiptId: string; version: number; result: BuilderPortableExportResult }>();
   const result = attempt?.receiptId === receiptId && attempt.version === version ? attempt.result : "loading";
@@ -21,10 +20,16 @@ export function BuilderPortableReceiptExportPanel({ receiptId }: { receiptId: st
     });
     return () => controller.abort();
   }, [receiptId, version]);
+  const verifyParams = new URLSearchParams({ mode: "receipt", receipt_id: receiptId });
+  if (launchpadContext) {
+    verifyParams.set("app", launchpadContext.applicationId);
+    verifyParams.set("trust_challenge", launchpadContext.challengeId);
+  }
+
   if (result === "loading") {
     return (
-      <p className="abx-builder-portable-export" data-testid="builder-portable-export">
-        Checking whether this environment can export a portable verification bundle for your sandbox receipt…
+      <p className="abx-builder-portable-export" data-testid="builder-portable-export" role="status">
+        Getting your receipt ready to check or download…
       </p>
     );
   }
@@ -33,11 +38,10 @@ export function BuilderPortableReceiptExportPanel({ receiptId }: { receiptId: st
     return (
       <div className="abx-builder-portable-export" data-testid="builder-portable-export">
         <p>
-          <strong>Live sandbox portable bundle available.</strong> This is issuer export for receipt{" "}
-          <code>{receiptId}</code> — not the public teaching fixture.
+          <strong>Your signed receipt is ready.</strong> Check it online or download a copy to verify independently.
         </p>
         <div className="abx-builder-journey-actions">
-          <Btn size="sm" variant="secondary" href={`/verify?mode=receipt&receipt_id=${encodeURIComponent(receiptId)}`}>
+          <Btn size="sm" href={`/verify?${verifyParams.toString()}`}>
             Open hosted verify
           </Btn>
           <Btn
@@ -53,7 +57,7 @@ export function BuilderPortableReceiptExportPanel({ receiptId }: { receiptId: st
               URL.revokeObjectURL(url);
             }}
           >
-            Download portable bundle
+            Download receipt file
           </Btn>
         </div>
       </div>
@@ -66,24 +70,21 @@ export function BuilderPortableReceiptExportPanel({ receiptId }: { receiptId: st
   return (
     <div className="abx-builder-portable-export" data-testid="builder-portable-export" role="status">
       <p>
-        <strong>Portable export is not available on this environment yet.</strong> Your sandbox receipt{" "}
-        <code>{receiptId}</code> is real for this test, but issuer export returned HTTP {result.httpStatus} (
-        <code>{result.error}</code>). This is fail-closed — not a silent success.
+        <strong>We couldn’t prepare a receipt file.</strong> Try again from this application.
       </p>
-      {actions.length ? (
-        <ul className="abx-builder-portable-export__actions">
-          {actions.map((action) => (
-            <li key={action}>{action}</li>
-          ))}
-        </ul>
-      ) : null}
-      <p className="abx-builder-journey-footnote">
-        While export is blocked, practice independent verification with the{" "}
-        <Link href="/verify">synthetic teaching sample on /verify</Link> (labeled{" "}
-        <code>synthetic_sandbox_only</code> — not this live receipt).
-      </p>
+      <details>
+        <summary>Technical details</summary>
+        <p style={{ overflowWrap: "anywhere" }}>Receipt <code>{receiptId}</code> · HTTP {result.httpStatus} · <code>{result.error}</code></p>
+        {actions.length ? (
+          <ul className="abx-builder-portable-export__actions">
+            {actions.map((action) => (
+              <li key={action}>{action}</li>
+            ))}
+          </ul>
+        ) : null}
+      </details>
       <Btn size="sm" variant="secondary" onClick={() => setVersion(current => current + 1)}>
-        Retry portable export
+        Retry receipt export
       </Btn>
     </div>
   );

@@ -132,7 +132,7 @@ function SummaryBlock({ label, value }: { label: string; value: string }) {
 
 type Step = "choose" | "paste" | "result";
 
-export function IndependentVerificationFlow({ receiptId }: { receiptId?: string } = {}) {
+export function IndependentVerificationFlow({ receiptId, launchpadHref }: { receiptId?: string; launchpadHref?: string } = {}) {
   const advancedId = useId();
   const [hydrated, setHydrated] = useState(false);
   const [demoReady, setDemoReady] = useState(false);
@@ -245,7 +245,17 @@ export function IndependentVerificationFlow({ receiptId }: { receiptId?: string 
     }
   }, [running]);
 
-  const loadSavedReceipt = async () => {
+  const verifyBundle = useCallback(async (bundle: unknown) => {
+    const res = await fetch("/api/developers/verification-first/verify-bundle", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ bundle }),
+    });
+    const json = (await res.json()) as VerifyPayload & { error?: string };
+    return { ok: res.ok && json.ok && Boolean(json.plain), json };
+  }, []);
+
+  const loadSavedReceipt = async (check = false) => {
     if (!receiptId || running) return;
     setRunning(true);
     setErr(null);
@@ -258,10 +268,23 @@ export function IndependentVerificationFlow({ receiptId }: { receiptId?: string 
           : "This receipt’s portable bundle could not be loaded. Retry or paste an exported copy.");
         return;
       }
+      if (check) {
+        setStep("result");
+        const { ok, json } = await verifyBundle(outcome.bundle);
+        if (ok) applyPayload(json, false);
+        else {
+          setStep("choose");
+          setErr("We couldn’t check this receipt. Try again or open the receipt file for an independent check.");
+        }
+        return;
+      }
       setTradeEdgeSignal(false);
       setPasteRaw(JSON.stringify(outcome.bundle, null, 2));
       setPasteHint("Receipt loaded. Run the verification checks to see its current status.");
       setStep("paste");
+    } catch {
+      setStep("choose");
+      setErr("The receipt check could not finish. Check your connection and try again.");
     } finally {
       setRunning(false);
     }
@@ -292,15 +315,9 @@ export function IndependentVerificationFlow({ receiptId }: { receiptId?: string 
         setTradeEdgeSignal(true);
         return;
       }
-      const bundle = parsed as PortableVerificationBundle;
       setStep("result");
-      const res = await fetch("/api/developers/verification-first/verify-bundle", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bundle }),
-      });
-      const json = (await res.json()) as VerifyPayload & { ok: boolean; error?: string };
-      if (!res.ok || !json.ok || !json.plain) {
+      const { ok, json } = await verifyBundle(parsed);
+      if (!ok) {
         const code = json.error ?? "invalid_bundle";
         setStep("paste");
         if (code === "invalid_json" || code === "invalid_portable_bundle") {
@@ -319,7 +336,7 @@ export function IndependentVerificationFlow({ receiptId }: { receiptId?: string 
     } finally {
       setRunning(false);
     }
-  }, [applyPayload, pasteRaw, running]);
+  }, [applyPayload, pasteRaw, running, verifyBundle]);
 
   const reset = () => {
     setTradeEdgeSignal(false);
@@ -338,7 +355,8 @@ export function IndependentVerificationFlow({ receiptId }: { receiptId?: string 
   };
 
   return (
-    <div style={{ display: "grid", gap: "1.15rem", maxWidth: 640, width: "100%" }}>
+    <div style={{ display: "grid", gap: "1.15rem", maxWidth: 640, width: "100%", minWidth: 0, overflowWrap: "anywhere" }}>
+      {launchpadHref && <Link href={launchpadHref}>Back to this application in Launchpad</Link>}
       {step !== "result" && (
         <header>
           <h1
@@ -362,8 +380,15 @@ export function IndependentVerificationFlow({ receiptId }: { receiptId?: string 
 
       {receiptId && step === "choose" && (
         <div style={{ overflowWrap: "anywhere" }}>
-          <p>Saved receipt <code>{receiptId}</code></p>
-          <Btn size="md" disabled={!hydrated || running} onClick={() => void loadSavedReceipt()}>
+          <p>Check the saved receipt using the evidence included with it. For independent verification, use a trust source you obtained separately.</p>
+          <Btn size="md" disabled={!hydrated || running} onClick={() => void loadSavedReceipt(true)}>
+            {running ? "Checking receipt…" : "Check saved receipt"}
+          </Btn>
+          <details style={{ marginTop: "0.65rem" }}>
+            <summary>Receipt details</summary>
+            <p><code>{receiptId}</code></p>
+          </details>
+          <Btn size="sm" variant="secondary" disabled={!hydrated || running} onClick={() => void loadSavedReceipt()}>
             {running ? "Loading receipt…" : "Load saved receipt"}
           </Btn>
         </div>
@@ -381,7 +406,7 @@ export function IndependentVerificationFlow({ receiptId }: { receiptId?: string 
         </StatusBanner>
       )}
 
-      {step === "choose" && !result && !running && (
+      {step === "choose" && !result && !running && !receiptId && (
         <div style={{ display: "grid", gap: "0.65rem" }}>
           <Btn size="md" variant="primary" disabled={!demoReady} onClick={() => void runDemo()}>
             {INDEPENDENT_VERIFY_ENTRY_COPY.useDemoLabel}
@@ -490,13 +515,14 @@ export function IndependentVerificationFlow({ receiptId }: { receiptId?: string 
           title="Something went wrong"
           action={
             err.includes("Try again") ? (
-              <Btn size="sm" variant="secondary" disabled={running} onClick={() => void runDemo()}>
+              <Btn size="sm" variant="secondary" disabled={running} onClick={() => void (receiptId ? loadSavedReceipt(true) : runDemo())}>
                 Try again
               </Btn>
             ) : undefined
           }
         >
           {err}
+          {receiptId && <p><Link href="/verify">Check a downloaded receipt file</Link></p>}
         </StatusBanner>
       )}
 
@@ -509,9 +535,9 @@ export function IndependentVerificationFlow({ receiptId }: { receiptId?: string 
           </div>
           <SummaryBlock label="What to do next" value={result.plain.next} />
 
-          <Btn size="md" variant="primary" onClick={reset}>
-            Try another receipt
-          </Btn>
+          {receiptId ? <Btn href="/verify" size="md">Check another receipt</Btn> : (
+            <Btn size="md" onClick={reset}>Try another receipt</Btn>
+          )}
 
           {result.teaching && (
             <details>
