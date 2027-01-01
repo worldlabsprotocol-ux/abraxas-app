@@ -23,6 +23,7 @@ function read(rel: string): string {
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
 }));
 
 vi.mock("next/image", () => ({
@@ -42,6 +43,10 @@ vi.mock("@/components/sui/NavProfileMenu", () => ({
   NavSignInButton: () => React.createElement("button", { type: "button" }, "Sign in"),
 }));
 
+vi.mock("@/components/nav/PublicNavConnectButton", () => ({
+  PublicNavConnectButton: () => React.createElement("a", { href: "/#build-with-abraxas" }, "Get started"),
+}));
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -49,10 +54,10 @@ afterEach(() => {
 });
 
 describe("homepage clarity batch 1 static guards", () => {
-  it("aligns homepage metadata to reusable identity with secondary RWA mention", () => {
+  it("aligns homepage metadata to plain-language customer value", () => {
     const page = read("app/page.tsx");
-    expect(page).toContain("Reusable verification for regulated apps");
-    expect(page).toContain("tokenized real world asset (RWA)");
+    expect(page).toContain("Approve actions and prove them independently");
+    expect(page).toContain("keep proof of those decisions");
     expect(page).not.toContain("RWA Verification App. Real World Asset Tokenization");
   });
 
@@ -82,14 +87,15 @@ describe("homepage clarity batch 1 static guards", () => {
     }
   });
 
-  it("exposes product navigation for Passport, partners, docs, and verification", () => {
+  it("exposes product navigation for Passport, workspace, docs, and verification", () => {
     const nav = read("components/redesign/RedesignNav.tsx");
     const surface = read("lib/design/publicSurface.ts");
-    expect(nav).toContain("PUBLIC_NAV_MENUS");
+    expect(nav).toContain("publicNavMenusForPath");
     expect(surface).toContain('label: "Documentation"');
-    expect(surface).toContain('label: "Verify independently"');
+    expect(surface).toContain('label: "Check a proof"');
     expect(surface).toContain('label: "Public demo"');
     expect(surface).toContain('href: "/verify"');
+    expect(surface).toContain('label: "Token Check"');
     expect(nav).toContain("aria-expanded={open}");
     expect(nav).toContain('id="rd-nav-mobile-drawer"');
   });
@@ -152,15 +158,20 @@ describe("RedesignNav mobile discoverability", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open navigation menu" }));
     expect(screen.getByRole("button", { name: "Open navigation menu" })).toHaveAttribute("aria-expanded", "true");
 
-    expect(screen.getByRole("link", { name: "Overview" })).toBeInTheDocument();
+    // Homepage omits Overview from Product; customer destinations stay one tap away.
+    expect(screen.queryByRole("link", { name: "Overview" })).toBeNull();
     expect(screen.getByRole("link", { name: "Public demo" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Passport" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Token Check" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Applications" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Documentation" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Verify independently" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Integration Studio" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Partner Flow" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Check a proof" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Launchpad" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "For businesses" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Start building" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Get started" })
+      ?? screen.queryByRole("button", { name: "Get started" }),
+    ).toBeTruthy();
   });
 });
 

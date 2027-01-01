@@ -21,9 +21,9 @@ export function resolvePublicNavSignInPhase(input: {
 }
 
 export const PUBLIC_NAV_EXPLORE_HREF = "/developers/integration-studio" as const;
-export const PUBLIC_NAV_WORKSPACE_HREF = "/#start-sandbox" as const;
+export const PUBLIC_NAV_WORKSPACE_HREF = "/#build-with-abraxas" as const;
 export const PUBLIC_CONNECT_ACCOUNT_HREF = "/account/applications" as const;
 
 export const PUBLIC_SIGN_IN_UNAVAILABLE_TITLE = "Sign-in temporarily unavailable";
 export const PUBLIC_SIGN_IN_UNAVAILABLE_DESC =
-  "Solana account sign-in is offline. Explore Abraxas without signing in while service is restored.";
+  "Wallet sign-in is offline right now. You can still explore Abraxas while service is restored.";

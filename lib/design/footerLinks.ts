@@ -2,6 +2,9 @@
 // Minimal institutional footer — essentials only; product routes remain in primary nav.
 
 export const FOOTER_PRIMARY_LINKS = [
+  { label: "Passport", href: "/passport" },
+  { label: "Check a proof", href: "/verify" },
+  { label: "Applications", href: "/account/applications" },
   { label: "Pricing", href: "/pricing" },
   { label: "Documentation", href: "/docs" },
 ] as const;

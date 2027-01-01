@@ -71,15 +71,16 @@ describe("public home flow manifest", () => {
   it("keeps former top-level nav destinations one click away", () => {
     const menuLabels = PUBLIC_NAV_MENUS.flatMap((g) => g.links.map((l) => l.label));
     expect(menuLabels).toContain("Documentation");
-    expect(menuLabels).toContain("Verify independently");
+    expect(menuLabels).toContain("Check a proof");
     expect(menuLabels).toContain("Public demo");
+    expect(menuLabels).toContain("Passport");
+    expect(menuLabels).toContain("Token Check");
     expect(PUBLIC_NAV_EXPLORE_LINKS.map((link) => link.label)).toEqual([
-      "Independent verify",
+      "Check a proof",
       "Pricing",
       "Launchpad",
-      "Partner Flow",
+      "Passport",
       "Docs",
-      "Capability map",
     ]);
     expect(PUBLIC_NAV_MAP_LINKS.some((link) => link.href === "/integrate")).toBe(true);
   });

@@ -67,7 +67,7 @@ function AccountInner() {
           title={ACCOUNT_HUB_TITLE}
           subtitle="Open your applications, manage your organizations, or use your Passport."
         />
-        <CustomerJourneyNav />
+        <CustomerJourneyNav current="account" />
         {accountLoading ? <p role="status">Checking whether you’re signed in…</p> : accountUnavailable ? (
           <ContentCard title="We couldn’t check your account">
             <Btn size="sm" onClick={() => void retryAccount()}>Try again</Btn>
@@ -135,7 +135,7 @@ function AccountInner() {
         subtitle={ACCOUNT_HUB_SUBHEAD}
       />
 
-      <CustomerJourneyNav />
+      <CustomerJourneyNav current="account" />
       <div style={{ marginBottom: "1rem" }}>
         <AccountSessionsNotice />
       </div>

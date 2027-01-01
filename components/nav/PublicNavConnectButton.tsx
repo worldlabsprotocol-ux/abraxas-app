@@ -118,7 +118,7 @@ export function PublicNavConnectButton({
 
   const focusHomepageWorkspace = useCallback(() => {
     if (typeof window !== "undefined") {
-      window.location.hash = "start-sandbox";
+      window.location.hash = "build-with-abraxas";
       window.dispatchEvent(new Event("abraxas:homepage-workspace-focus"));
       window.requestAnimationFrame(() => focusHomepageBuilderWorkspace());
     }
@@ -246,7 +246,7 @@ export function PublicNavConnectButton({
         {...connectVisual}
         label={phase === "loading" ? HOMEPAGE_CTA_START_BUILDING : action.label}
         ariaLabel={action.ariaLabel}
-        href="#start-sandbox"
+        href={action.href}
         disabled={phase === "loading"}
         onClick={() => focusHomepageWorkspace()}
       />
@@ -276,7 +276,7 @@ export function PublicNavConnectButton({
           {...connectVisual}
           label={onHome ? action.label : "Workspace"}
           ariaLabel={onHome ? action.ariaLabel : "Open developer workspace"}
-          href={onHome ? "#start-sandbox" : undefined}
+          href={onHome ? action.href : undefined}
           onClick={openDeveloperWorkspace}
         />
       );

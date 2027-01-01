@@ -2,7 +2,7 @@ import Link from "next/link";
 import { customerApplicationsHref } from "@/lib/account/customerApplicationsHref";
 import { launchpadResumeHref } from "@/lib/partner/activationPath";
 
-type Surface = "passport" | "applications" | "organizations" | "launchpad" | "verify";
+type Surface = "account" | "passport" | "applications" | "organizations" | "launchpad" | "verify";
 
 export function CustomerJourneyNav({ current, applicationId, launchpadHref }: {
   current?: Surface;
@@ -12,20 +12,29 @@ export function CustomerJourneyNav({ current, applicationId, launchpadHref }: {
   const applicationsHref = customerApplicationsHref({ application: applicationId });
   const launchpad = launchpadHref?.trim() || launchpadResumeHref(applicationId);
   const links: { id: Surface; label: string; href: string }[] = [
+    { id: "account", label: "Account", href: "/account" },
     { id: "passport", label: "Passport", href: "/passport" },
-    { id: "applications", label: "Applications", href: applicationsHref },
     { id: "organizations", label: "Organizations", href: "/account/organizations" },
+    { id: "applications", label: "Applications", href: applicationsHref },
     { id: "launchpad", label: "Launchpad", href: launchpad },
     { id: "verify", label: "Check a proof", href: "/verify" },
   ];
   return (
     <nav aria-label="Customer workspace" style={{ marginBlock: "0 1rem" }}>
       <ul style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem 0.65rem", listStyle: "none", padding: 0, margin: 0 }}>
-        {links.map(link => (
+        {links.map((link) => (
           <li key={link.id}>
-            <Link href={link.href} aria-current={current === link.id ? "page" : undefined}
-              style={{ display: "inline-flex", alignItems: "center", minHeight: 44, paddingInline: "0.35rem",
-                fontWeight: current === link.id ? 700 : undefined }}>
+            <Link
+              href={link.href}
+              aria-current={current === link.id ? "page" : undefined}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                minHeight: 44,
+                paddingInline: "0.35rem",
+                fontWeight: current === link.id ? 700 : undefined,
+              }}
+            >
               {link.label}
             </Link>
           </li>

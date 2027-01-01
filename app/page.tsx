@@ -5,9 +5,9 @@ import { RedesignPageLoading } from "@/components/redesign/RedesignPageLoading";
 import { pageMetadata } from "@/lib/seo/metadata";
 
 export const metadata = pageMetadata({
-  title: "Abraxas | Independent trust and verification infrastructure",
+  title: "Abraxas | Approve actions and prove them independently",
   description:
-    "Evidence backed trust decisions with cryptographic receipts that relying parties verify independently, with privacy minimizing disclosure.",
+    "Abraxas helps people and organizations approve digital actions, keep proof of those decisions, and let others verify them independently.",
   path: "/",
 });
 

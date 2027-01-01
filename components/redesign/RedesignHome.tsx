@@ -1,9 +1,7 @@
 "use client";
 // FILE: components/redesign/RedesignHome.tsx
-// Value-first homepage — Token Check · Passport cue · optional builder · evidence.
+// Value-first homepage — one primary path into the Abraxas workspace.
 
-import Link from "next/link";
-import styles from "./RedesignHome.module.css";
 import type { CSSProperties, ReactNode } from "react";
 import { HomeUnifiedProductEntry } from "@/components/home/HomeUnifiedProductEntry";
 import { HomeProtocolSignalMarquee } from "@/components/home/HomeProtocolSignalMarquee";
@@ -29,24 +27,9 @@ function HomeContent({ hero }: { hero: ReactNode }) {
         style={SHELL}
       >
         {hero}
-
         <HomeUnifiedProductEntry />
-
-        <section className={styles.passportCue} aria-labelledby="passport-cue-heading">
-          <div>
-            <p className={styles.passportEyebrow}>Your Passport</p>
-            <h2 id="passport-cue-heading">Keep track of your verification records.</h2>
-            <p>Open your Passport to see your records and choose what to share.</p>
-          </div>
-          <Link href="/passport" className={styles.passportLink}>
-            Open Passport <span aria-hidden="true">↗</span>
-          </Link>
-        </section>
-
-        <div style={{ marginBlock: "1rem" }}><Link href="/token-trust-check">Check a token</Link></div>
       </div>
       <HomeProtocolSignalMarquee />
-
     </main>
   );
 }

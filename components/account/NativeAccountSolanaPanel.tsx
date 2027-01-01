@@ -192,7 +192,7 @@ export function NativeAccountSolanaPanel({
       : "Wallet not connected in browser";
   const networkLabel = session.solanaNetwork ?? process.env.NEXT_PUBLIC_SOLANA_NETWORK ?? "devnet";
   const ephemeral = session.authMode === "ephemeral_wallet";
-  const startHref = ephemeral ? "/#start-sandbox" : "/developers/launchpad";
+  const startHref = ephemeral ? "/#build-with-abraxas" : "/developers/launchpad";
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
@@ -212,7 +212,7 @@ export function NativeAccountSolanaPanel({
         {!applicationsHub && (
           <>
             <Btn href={startHref} size="sm">
-              Start building
+              Get started
             </Btn>
             <Btn href="/pricing" variant="secondary" size="sm">
               Integrate with my business

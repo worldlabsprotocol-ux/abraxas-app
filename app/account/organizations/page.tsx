@@ -57,7 +57,7 @@ export default function AccountOrganizationsPage() {
             ) : (
               <>
                 <p>You can accept a team invitation below, create a sandbox for testing, or request access to an existing application.</p>
-                <Btn href="/#start-sandbox" size="sm">Create a sandbox</Btn>
+                <Btn href="/#build-with-abraxas" size="sm">Create a sandbox</Btn>
                 <p><a href="/account/applications">Request access to an existing application</a></p>
               </>
             )}

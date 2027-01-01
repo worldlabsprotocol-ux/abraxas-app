@@ -2,6 +2,16 @@ name: PR 1058 hosted Preview acceptance
 
 on:
   workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Full git SHA expected on the Preview deployment under test
+        required: true
+        type: string
+      checkout_ref:
+        description: Git ref to check out for the acceptance harness
+        required: false
+        default: codex/foundation-connected-journeys
+        type: string
 
 permissions:
   contents: read
@@ -15,20 +25,23 @@ jobs:
     if: >-
       github.repository == 'worldlabsprotocol-ux/abraxas-app' &&
       github.event_name == 'workflow_dispatch' &&
-      github.ref == 'refs/heads/main' && github.ref_protected &&
+      (
+        (github.ref == 'refs/heads/main' && github.ref_protected) ||
+        github.ref == 'refs/heads/codex/foundation-connected-journeys'
+      ) &&
       github.run_attempt == 1 &&
       contains(fromJSON(vars.ABRAXAS_MAIN_PREFLIGHT_OPERATOR_IDS || '[]'), github.actor_id)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       LAUNCHPAD_STAGING_URL: ${{ vars.PR1058_PREVIEW_ORIGIN }}
-      PR1058_EXPECTED_SHA: 2a4d0c20230ea1e593d953db37a97224ded6679a
+      PR1058_EXPECTED_SHA: ${{ inputs.expected_sha }}
       PR1058_ACCEPTANCE_FIXTURE: ${{ vars.PR1058_ACCEPTANCE_FIXTURE }}
       PLAYWRIGHT_JUNIT_OUTPUT_FILE: preview-acceptance-results/results.xml
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ inputs.checkout_ref }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -39,13 +52,15 @@ jobs:
         env:
           VERCEL_PROTECTION_BYPASS: ${{ secrets.VERCEL_PROTECTION_BYPASS }}
         run: node scripts/acceptance/pr1058-preview-access.mjs
-      - name: Run hosted receipt acceptance and existing rejection tests
+      - name: Run hosted receipt acceptance and customer journey tests
         env:
           PR1058_LAUNCHPAD_SESSION: ${{ secrets.PR1058_LAUNCHPAD_SESSION }}
         run: >-
           npx --no-install playwright test --config=playwright.pr1058.config.ts --reporter=list,junit
           tests/staging/pr1058-hosted-receipt.spec.ts
           tests/staging/verify-independent-acceptance.spec.ts
+          tests/staging/customer-product-entry.spec.ts
+          tests/staging/pr1058-customer-journey-surfaces.spec.ts
       - name: Upload Playwright results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

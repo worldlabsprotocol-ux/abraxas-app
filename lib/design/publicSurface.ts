@@ -15,8 +15,8 @@ export const PUBLIC_SECTION_GAP = "clamp(2rem, 6vw, 3.25rem)";
 /** @deprecated Use PUBLIC_NAV_MENUS for header IA; retained for legacy mobile helpers. */
 export const PUBLIC_NAV_LINKS = [
   { href: "/", label: "Overview", exact: true },
-  { href: "/try", label: "Public demo" },
   { href: "/passport", label: "Passport" },
+  { href: "/token-trust-check", label: "Token Check" },
 ] as const;
 
 export type PublicNavMenuLink = { href: string; label: string };
@@ -27,33 +27,35 @@ export type PublicNavMenuGroup = {
   links: readonly PublicNavMenuLink[];
 };
 
-/** Top navigation — one interaction to primary destinations. */
+/** Top navigation — customer journey destinations first. */
 export const PUBLIC_NAV_MENUS: readonly PublicNavMenuGroup[] = [
   {
     id: "product",
     label: "Product",
     links: [
       { href: "/", label: "Overview" },
-      { href: "/try", label: "Public demo" },
       { href: "/passport", label: "Passport" },
-      { href: "/trade-edge", label: "Trade Edge" },
+      { href: "/token-trust-check", label: "Token Check" },
+      { href: "/account/applications", label: "Applications" },
+      { href: "/verify", label: "Check a proof" },
     ],
   },
   {
     id: "developers",
-    label: "Developers",
+    label: "Workspace",
     links: [
+      { href: "/developers/launchpad", label: "Launchpad" },
+      { href: "/account/organizations", label: "Organizations" },
       { href: "/docs", label: "Documentation" },
-      { href: "/verify", label: "Verify independently" },
-      { href: "/developers/integration-studio", label: "Integration Studio" },
     ],
   },
   {
     id: "solutions",
-    label: "Solutions",
+    label: "More",
     links: [
-      { href: "/docs/partner-flow", label: "Partner Flow" },
+      { href: "/pricing", label: "Pricing" },
       { href: "/integrate", label: "For businesses" },
+      { href: "/try", label: "Public demo" },
     ],
   },
 ] as const;
@@ -69,26 +71,25 @@ export function publicNavMenusForPath(pathname: string | null): readonly PublicN
 }
 
 export const PUBLIC_NAV_START_BUILDING = {
-  href: "/#experience-abraxas-verify",
-  label: "Verify proof",
+  href: "/#build-with-abraxas",
+  label: "Get started",
 } as const;
 
-export const PUBLIC_NAV_PRIMARY_CTA = { href: "/passport", label: "Launch App" } as const;
+export const PUBLIC_NAV_PRIMARY_CTA = { href: "/#build-with-abraxas", label: "Get started" } as const;
 export const PUBLIC_NAV_DOCS_CTA = { href: "/docs", label: "Developer Docs" } as const;
 
 /** Compact Explore menu — secondary destinations. */
 export const PUBLIC_NAV_EXPLORE_LINKS = [
-  { href: "/verify", label: "Independent verify" },
+  { href: "/verify", label: "Check a proof" },
   { href: "/pricing", label: "Pricing" },
   { href: "/developers/launchpad", label: "Launchpad" },
-  { href: "/docs/partner-flow", label: "Partner Flow" },
+  { href: "/passport", label: "Passport" },
   { href: "/docs", label: "Docs" },
-  { href: "/#capability-map", label: "Capability map" },
 ] as const;
 
 export const PUBLIC_NAV_MAP_LINKS = [
-  { href: "/#capability-map", label: "Capability map" },
-  { href: "/docs/partner-flow", label: "Partner Flow" },
+  { href: "/passport", label: "Passport" },
+  { href: "/account/organizations", label: "Organizations" },
   { href: "/integrate", label: "For businesses" },
 ] as const;
 

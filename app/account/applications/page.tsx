@@ -126,7 +126,7 @@ export default function AccountApplicationsPage() {
         overview.native_account.partner_memberships.length === 0 && (
           <ContentCard title="Create your first sandbox">
             <p>A sandbox lets you test with a sample application before connecting a live service.</p>
-            <Btn href="/#start-sandbox" size="sm">Create a sandbox</Btn>
+            <Btn href="/#build-with-abraxas" size="sm">Create a sandbox</Btn>
           </ContentCard>
         )}
 

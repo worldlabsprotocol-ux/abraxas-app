@@ -15,19 +15,19 @@ export function resolvePublicNavPrimaryAction(input: {
   pathname: string;
 }): PublicNavPrimaryAction {
   const onHome = input.pathname === "/";
-  const startHref = onHome ? "#experience-abraxas-verify" : PUBLIC_NAV_START_BUILDING.href;
+  const startHref = onHome ? "#build-with-abraxas" : PUBLIC_NAV_START_BUILDING.href;
 
   if (input.developerSessionAuthenticated) {
     return {
-      label: "Continue building",
+      label: "Continue",
       href: onHome ? "#build-with-abraxas" : "/developers/ephemeral-sandbox",
-      ariaLabel: onHome ? "Continue building in homepage workspace" : "Continue in Developer Workspace",
+      ariaLabel: onHome ? "Continue in your Abraxas workspace" : "Continue in your developer workspace",
     };
   }
 
   return {
     label: PUBLIC_NAV_START_BUILDING.label,
     href: startHref,
-    ariaLabel: "Verify proof — teaching receipt walkthrough without setup",
+    ariaLabel: "Get started with Abraxas",
   };
 }
