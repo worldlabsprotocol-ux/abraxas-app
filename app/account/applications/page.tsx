@@ -7,7 +7,6 @@ import { PageHeader, ContentCard } from "@/components/redesign/RedesignContent";
 import { Btn } from "@/components/redesign/ui";
 import { PartnerLaunchpadSessionPanel } from "@/components/account/PartnerLaunchpadSessionPanel";
 import { NativeAccountSolanaPanel } from "@/components/account/NativeAccountSolanaPanel";
-import { OrganizationTeamPanel } from "@/components/account/OrganizationTeamPanel";
 import { RecoveryReviewPanel } from "@/components/account/RecoveryReviewPanel";
 import { AccountSessionsNotice } from "@/components/account/AccountSessionsNotice";
 import {
@@ -51,7 +50,7 @@ function RecoveryAwareLaunchpadPanel(props: ComponentProps<typeof PartnerLaunchp
 
 export default function AccountApplicationsPage() {
   const qc = useQueryClient();
-  const { data: overview, refetch } = useAccountOverview({ enabled: true });
+  const { data: overview, isPending, isError, refetch } = useAccountOverview({ enabled: true });
   const [partnerSignedIn, setPartnerSignedIn] = useState<boolean | null>(null);
 
   const partnerActive = partnerSignedIn ?? overview?.partner_console.authenticated ?? false;
@@ -85,19 +84,27 @@ export default function AccountApplicationsPage() {
 
       <ContentCard id={NATIVE_ACCOUNT_SIGN_IN_SECTION_ID} title="Your Abraxas account">
         <p style={{ margin: "0 0 0.75rem", fontSize: "0.82rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
-          Solana wallet sign-in for Launchpad, sandbox applications, and premium integration paths. Identity verification
-          is only required when a specific application policy demands it.
+          Sign in with your wallet to create a sandbox or open applications your organization has shared with you.
         </p>
         <NativeAccountSolanaPanel applicationsHub onSuccess={() => void refetch()} />
-        <div style={{ marginTop: "0.5rem" }}>
-          <Btn href="/#start-sandbox" variant="ghost" size="sm">
-            New here? Welcome entry
-          </Btn>
-        </div>
-      </ContentCard>
+        </ContentCard>
 
-      <ContentCard title="Operator session">
-        <Suspense fallback={<p role="status">Loading operator session…</p>}>
+      {isPending && <p role="status">Checking your application access…</p>}
+      {isError && (
+        <ContentCard title="We couldn’t check your application access">
+          <Btn onClick={() => void refetch()} size="sm">Try again</Btn>
+        </ContentCard>
+      )}
+      {overview?.native_account.account_id && !partnerActive &&
+        overview.native_account.partner_memberships.length === 0 && (
+          <ContentCard title="Create your first sandbox">
+            <p>A sandbox lets you test with a sample application before connecting a live service.</p>
+            <Btn href="/#start-sandbox" size="sm">Create a sandbox</Btn>
+          </ContentCard>
+        )}
+
+      <ContentCard title="Open an application in Launchpad">
+        <Suspense fallback={<p role="status">Loading application access…</p>}>
           <RecoveryAwareLaunchpadPanel
             signedIn={partnerActive}
             partnerId={overview?.partner_console.partner_id}
@@ -111,18 +118,14 @@ export default function AccountApplicationsPage() {
       </ContentCard>
 
       {overview?.native_account.account_id && (
-        <OrganizationTeamPanel
-          key={overview.native_account.account_id}
-          accountId={overview.native_account.account_id}
-          memberships={overview.native_account.partner_memberships}
-          activePartner={overview.partner_console.partner_id}
-          onMembershipChange={() => void refetch()}
-        />
+        <p><a href="/account/organizations">Manage your organizations and invitations</a></p>
       )}
 
       {overview?.native_account.account_id && <RecoveryReviewPanel key={overview.native_account.account_id} />}
 
-      <ContentCard title="Institutional developer journey">
+      <details>
+        <summary>Developer and institutional resources</summary>
+        <ContentCard title="Developer resources">
         <p style={{ fontSize: "0.78rem", color: "var(--text-secondary)", lineHeight: 1.6, marginTop: 0 }}>
           After your operator session is attached, continue verify → connect → test in Launchpad or the integration workspace.
         </p>
@@ -145,6 +148,7 @@ export default function AccountApplicationsPage() {
           </Btn>
         </div>
       </ContentCard>
+      </details>
     </RedesignPage>
   );
 }

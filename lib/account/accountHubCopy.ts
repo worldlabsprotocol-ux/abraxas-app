@@ -28,16 +28,16 @@ export const ACCOUNT_USE_CASES: ReadonlyArray<{
   {
     id: "connect_application",
     title: "Start building",
-    summary: "Open your sandbox workspace, configure policy, run verification, and validate signed receipts.",
-    href: "/developers/launchpad",
-    primaryCta: "Open Launchpad",
+    summary: "Create a test application or open an existing one to run checks and verify signed receipts.",
+    href: "/account/applications",
+    primaryCta: "Go to applications",
   },
   {
     id: "manage_organization",
-    title: "Integrate with my business",
-    summary: "Institutional integration, pricing, and production readiness — separate from sandbox checkout.",
-    href: "/developers/institutional-integration",
-    primaryCta: "Business integration",
+    title: "Manage my organization",
+    summary: "See your memberships, respond to invitations, and manage team access.",
+    href: "/account/organizations",
+    primaryCta: "Go to organizations",
   },
   {
     id: "verify_self",
@@ -51,7 +51,7 @@ export const ACCOUNT_USE_CASES: ReadonlyArray<{
 export const ACCOUNT_APPLICATIONS_TITLE = "Applications" as const;
 
 export const ACCOUNT_APPLICATIONS_SUBHEAD =
-  "Resume Partner Launchpad with an authorized operator session, or start sandbox provisioning in Integration Studio." as const;
+  "Create a sandbox for testing, open an application you can access, or request access to an existing application." as const;
 
 export const ACCOUNT_ORGANIZATIONS_TITLE = "Organizations" as const;
 
