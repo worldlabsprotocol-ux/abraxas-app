@@ -38,18 +38,19 @@ if (!uiOnly) {
 const identityUrl = new URL("/api/launchpad/staging/environment", origin).href;
 const bypassHeader = { "x-vercel-protection-bypass": bypass };
 
-function parseSetCookieHeaders(headers) {
-  const raw = typeof headers.getAll === "function"
-    ? headers.getAll("set-cookie")
-    : (headers.arrayBuffer ? [] : []);
-  // Playwright Headers#get returns a single joined value; fall back to getAll when available.
-  const values = raw.length
-    ? raw
-    : String(headers.get("set-cookie") ?? "")
-      .split(/,(?=\s*[^;=]+=)/)
-      .map((value) => value.trim())
+function parseSetCookieHeaders(response) {
+  // Playwright APIResponse.headers() is a plain object; headersArray() preserves duplicates.
+  if (typeof response.headersArray === "function") {
+    return response.headersArray()
+      .filter((header) => header.name.toLowerCase() === "set-cookie")
+      .map((header) => header.value)
       .filter(Boolean);
-  return values;
+  }
+  const joined = response.headers?.()["set-cookie"] ?? "";
+  return String(joined)
+    .split(/,(?=\s*[^;=]+=)/)
+    .map((value) => value.trim())
+    .filter(Boolean);
 }
 
 function cookieFromSetCookie(setCookie, hostname) {
@@ -106,7 +107,7 @@ try {
     },
   });
   const hostname = new URL(origin).hostname;
-  const seeded = parseSetCookieHeaders(seed.headers())
+  const seeded = parseSetCookieHeaders(seed)
     .map((value) => cookieFromSetCookie(value, hostname))
     .filter(Boolean);
   if (seeded.length !== 1) {
