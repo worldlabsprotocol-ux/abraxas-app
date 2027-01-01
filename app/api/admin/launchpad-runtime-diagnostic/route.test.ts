@@ -69,6 +69,8 @@ describe("temporary Launchpad runtime diagnostic", () => {
     const result = await response.json();
     expect(result.readiness.relations[0].role).toBe("reader");
     expect(result.writer.relations[0].role).toBe("writer");
+    expect(result.harness_writer.relations[0].role).toBe("reader");
+    expect(result.writer_binding).toBe("institutional_readiness_pool");
     expect(result.native_storage).toEqual({
       status: "checked", backend: "postgres", tables_present: true, tables_readable: true,
       tables_insertable: true, challenge_rpc_executable: true,

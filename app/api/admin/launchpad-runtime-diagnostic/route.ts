@@ -140,17 +140,17 @@ export async function GET(req: NextRequest) {
   } catch {
     return respond({ error: "authorization_unavailable" }, 503);
   }
-  const institutionalWriter = getSovereignStagingPgPool();
   const [readiness, writer, nativeStorage] = await Promise.all([
     inspectPool(getSovereignStagingPgPool),
-    // Prefer the institutional pool harness writes already use; fall back to Abraxas pool.
-    inspectPool(institutionalWriter ? () => institutionalWriter : getAbraxasPgPool),
+    inspectPool(getAbraxasPgPool),
     inspectNativeStorage(),
   ]);
   return respond({
     readiness,
     writer,
-    writer_binding: institutionalWriter ? "institutional" : "abraxas",
+    // Harness receipt writes use the institutional readiness pool, not the Abraxas pool alone.
+    harness_writer: readiness,
+    writer_binding: readiness.status === "unconfigured" ? "abraxas_only" : "institutional_readiness_pool",
     native_storage: nativeStorage,
   });
 }
