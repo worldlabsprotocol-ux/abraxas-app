@@ -18,7 +18,7 @@ describe("institutional homepage surface (V2)", () => {
     const home = read("components/redesign/RedesignHome.tsx");
     const unified = read("components/home/HomeUnifiedProductEntry.tsx");
     const page = read("app/page.tsx");
-    expect(page).toContain("PremiumHomeHeroCarousel");
+    expect(page).toContain("HomeProductIntro");
     expect(home).toContain("HomeUnifiedProductEntry");
     expect(home).toContain("HomeProtocolSignalMarquee");
     expect(home).not.toContain("<HomeProtocolInfrastructureSection");

@@ -2125,3 +2125,115 @@
     min-height: 12rem;
   }
 }
+.abx-home-hero {
+  padding-block: clamp(2rem, 7vw, 4.5rem) clamp(1.75rem, 5vw, 3rem);
+  max-width: 760px;
+  margin-inline: auto;
+  text-align: center;
+}
+.abx-home-hero__emblem {
+  display: flex;
+  justify-content: center;
+  margin-bottom: clamp(1.5rem, 4vw, 2.25rem);
+}
+.abx-home-hero__title {
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+  font-size: clamp(1.85rem, 4.6vw, 3.15rem);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  margin: 0 0 1rem;
+  color: var(--text-primary);
+  text-wrap: balance;
+}
+.abx-home-hero__lead {
+  font-size: clamp(1rem, 2vw, 1.125rem);
+  color: var(--text-secondary);
+  line-height: 1.65;
+  max-width: 38rem;
+  margin: 0 auto;
+}
+.abx-home-hero__cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+  justify-content: center;
+}
+.abx-home-hero__signin {
+  margin-top: 1rem;
+  font-size: 0.92rem;
+  color: var(--text-muted);
+}
+.abx-home-section {
+  margin-bottom: clamp(1.75rem, 5vw, 3rem);
+}
+.abx-home-section__title {
+  text-align: center;
+  margin: 0 0 0.65rem;
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+  font-size: clamp(1.35rem, 2.8vw, 1.75rem);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+.abx-home-section__lead {
+  text-align: center;
+  max-width: 38rem;
+  margin: 0 auto 1.35rem;
+  color: var(--text-secondary);
+  line-height: 1.65;
+  font-size: 0.98rem;
+}
+.abx-home-product-grid {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 720px) {
+  .abx-home-product-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+  }
+}
+.abx-home-product-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 1.15rem 1.2rem 1.25rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+}
+.abx-home-product-card__title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+.abx-home-product-card__body {
+  margin: 0;
+  flex: 1;
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+.abx-home-product-card__action {
+  margin-top: 0.25rem;
+  align-self: flex-start;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.abx-home-hero .abx-brand-text-link,
+.abx-home-section .abx-brand-text-link {
+  color: var(--accent-text, #e8ca86);
+  text-underline-offset: 0.2em;
+}

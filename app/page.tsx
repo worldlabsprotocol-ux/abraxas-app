@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { PremiumHomeHeroCarousel } from "@/components/home/premium/PremiumHomeHeroCarousel";
+import { HomeProductIntro } from "@/components/home/HomeProductIntro";
 import { RedesignHome } from "@/components/redesign/RedesignHome";
 import { RedesignPageLoading } from "@/components/redesign/RedesignPageLoading";
 import { pageMetadata } from "@/lib/seo/metadata";
@@ -14,7 +14,7 @@ export const metadata = pageMetadata({
 export default function HomePage() {
   return (
     <Suspense fallback={<RedesignPageLoading label="Loading home…" />}>
-      <RedesignHome hero={<PremiumHomeHeroCarousel />} />
+      <RedesignHome hero={<HomeProductIntro />} />
     </Suspense>
   );
 }

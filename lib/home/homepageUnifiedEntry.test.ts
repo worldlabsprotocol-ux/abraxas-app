@@ -28,7 +28,7 @@ describe("homepage unified product entry", () => {
 
   it("wires the homepage hero carousel as the primary introduction", () => {
     const page = readFileSync(join(ROOT, "app/page.tsx"), "utf8");
-    expect(page).toContain("PremiumHomeHeroCarousel");
-    expect(page).toContain("<RedesignHome hero={<PremiumHomeHeroCarousel />} />");
+    expect(page).toContain("HomeProductIntro");
+    expect(page).toContain("<RedesignHome hero={<HomeProductIntro />} />");
   });
 });
