@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "fs";
 import { resolve } from "path";
 import { describe, expect, it } from "vitest";
+import { BUILD_WITH_ABRAXAS_SECTION_ID } from "./experienceAbraxasCopy";
 
 const ROOT = resolve(__dirname, "../..");
 
@@ -16,7 +17,9 @@ describe("welcome route continuity", () => {
     expect(welcome).toContain("WelcomeRouteContinuity");
     expect(welcome).not.toContain("ContentCard");
     const continuity = read("components/welcome/WelcomeRouteContinuity.tsx");
-    expect(continuity).toContain("/#experience-abraxas");
+    expect(BUILD_WITH_ABRAXAS_SECTION_ID).toBe("build-with-abraxas");
+    expect(continuity).toContain('const target = `/#${BUILD_WITH_ABRAXAS_SECTION_ID}`;');
+    expect(continuity).toContain("window.location.replace(target)");
   });
 
   it("embeds focused sandbox entry in unified post-hero region", () => {
