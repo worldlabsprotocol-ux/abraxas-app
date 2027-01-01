@@ -13,8 +13,12 @@ const pages = [
     await expect(page.getByRole("link", { name: "Open Passport" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Check a token" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Tools in the same product" })).toBeVisible();
-    await expect(page.locator(".abx-brand-living-sphere-mark").first()).toBeVisible();
-    const logoBox = await page.locator(".abx-brand-living-sphere-mark").first().boundingBox();
+    // Nav mark is ~32px; homepage product intro mark is emblemSize={96}.
+    // Assert the large customer-facing logo, not the first (nav) mark.
+    const heroHeading = page.getByRole("heading", { name: "Every important action deserves proof." });
+    const heroLogo = heroHeading.locator("xpath=ancestor::header[1]").locator(".abx-brand-living-sphere-mark").first();
+    await expect(heroLogo).toBeVisible();
+    const logoBox = await heroLogo.boundingBox();
     expect(logoBox?.width ?? 0).toBeGreaterThanOrEqual(72);
     expect(logoBox?.height ?? 0).toBeGreaterThanOrEqual(72);
   } },
