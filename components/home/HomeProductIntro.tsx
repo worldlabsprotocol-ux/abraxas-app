@@ -6,8 +6,8 @@ import { BUILD_WITH_ABRAXAS_SECTION_ID, EXPERIENCE_ABRAXAS_VERIFY_ANCHOR } from 
 const setup = "#" + BUILD_WITH_ABRAXAS_SECTION_ID;
 const stages = [
   { title: "Set up", description: "Connect your account and set up a workspace for yourself or your team.", href: setup, action: "Set up a workspace" },
-  { title: "Approve", description: "Choose who can act. For example, a team can let an operator request a check while its owner manages access.", href: "/account/organizations", action: "Manage team access" },
-  { title: "Prove", description: "Keep a signed record of what happened and share it so someone else can check it.", href: "/verify", action: "Check a receipt" },
+  { title: "Approve", description: "Choose who can act. For example, a team can let an operator request a check while its owner manages access.", href: "/account/applications?return_to=organizations", action: "Sign in, then manage team access" },
+  { title: "Prove", description: "Keep a signed record of what happened and share it so someone else can check it.", href: "/verify", action: "Check a proof" },
 ];
 
 export function HomeProductIntro() {

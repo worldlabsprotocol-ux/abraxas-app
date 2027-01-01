@@ -357,8 +357,8 @@ export function IndependentVerificationFlow({ receiptId, launchpadHref }: { rece
 
   return (
     <div style={{ display: "grid", gap: "1.15rem", maxWidth: 640, width: "100%", minWidth: 0, overflowWrap: "anywhere" }}>
-      {!launchpadHref && <CustomerJourneyNav current="verify" />}
-      {launchpadHref && <Link href={launchpadHref}>Back to this application in Launchpad</Link>}
+      <CustomerJourneyNav current="verify" launchpadHref={launchpadHref} />
+      {launchpadHref ? <Link href={launchpadHref}>Back to this application in Launchpad</Link> : null}
       {step !== "result" && (
         <header>
           <h1

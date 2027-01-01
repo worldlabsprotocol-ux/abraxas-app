@@ -63,6 +63,16 @@ function OrganizationSignInReturn() {
   return <Btn href="/account/organizations#organization-team" size="sm">Return to your organizations</Btn>;
 }
 
+function ApplicationsJourneyNav() {
+  const search = useSearchParams();
+  const application = search?.get("application")?.trim()
+    || search?.get("receipt_application")?.trim()
+    || search?.get("app")?.trim()
+    || "";
+  const applicationId = APPLICATION_ID.test(application) ? application.toLowerCase() : undefined;
+  return <CustomerJourneyNav current="applications" applicationId={applicationId} />;
+}
+
 export default function AccountApplicationsPage() {
   const qc = useQueryClient();
   const { data: overview, isPending, isError, refetch } = useAccountOverview({ enabled: true });
@@ -92,7 +102,9 @@ export default function AccountApplicationsPage() {
         title={ACCOUNT_APPLICATIONS_TITLE}
         subtitle={ACCOUNT_APPLICATIONS_SUBHEAD}
       />
-      <CustomerJourneyNav current="applications" />
+      <Suspense fallback={<CustomerJourneyNav current="applications" />}>
+        <ApplicationsJourneyNav />
+      </Suspense>
 
       <ContentCard id={NATIVE_ACCOUNT_SIGN_IN_SECTION_ID} title="Your Abraxas account">
         <p style={{ margin: "0 0 0.75rem", fontSize: "0.82rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>

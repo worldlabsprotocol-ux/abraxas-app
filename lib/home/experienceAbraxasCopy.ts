@@ -64,6 +64,6 @@ export const EXPERIENCE_ABRAXAS_ACTIONS = [
 
 export const EXPERIENCE_VERIFY_SUMMARY_HEADING = "Inspect the proof, not just the checkmark";
 
-export const TRUST_EXECUTION_DEGRADED_HEADLINE = "Stateful sandbox execution is unavailable";
+export const TRUST_EXECUTION_DEGRADED_HEADLINE = "Sandbox setup is temporarily unavailable";
 export const TRUST_EXECUTION_DEGRADED_DETAIL =
-  "Wallet-signed sandbox actions need a healthy transactional store, including harness receipt persistence. Teaching verification above does not use that store. Start sandbox stays off until this banner clears.";
+  "You can still check an existing proof. Creating a new sandbox and saving new proofs needs the receipt store to be ready. Get started stays off until that is fixed.";

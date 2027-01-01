@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { customerApplicationsHref } from "@/lib/account/customerApplicationsHref";
+import { launchpadResumeHref } from "@/lib/partner/activationPath";
 
 type Surface = "passport" | "applications" | "organizations" | "launchpad" | "verify";
 
@@ -9,13 +10,14 @@ export function CustomerJourneyNav({ current, applicationId, launchpadHref }: {
   launchpadHref?: string;
 }) {
   const applicationsHref = customerApplicationsHref({ application: applicationId });
+  const launchpad = launchpadHref?.trim() || launchpadResumeHref(applicationId);
   const links: { id: Surface; label: string; href: string }[] = [
     { id: "passport", label: "Passport", href: "/passport" },
     { id: "applications", label: "Applications", href: applicationsHref },
     { id: "organizations", label: "Organizations", href: "/account/organizations" },
-    { id: "verify", label: "Verify a receipt", href: "/verify" },
+    { id: "launchpad", label: "Launchpad", href: launchpad },
+    { id: "verify", label: "Check a proof", href: "/verify" },
   ];
-  if (launchpadHref) links.splice(3, 0, { id: "launchpad", label: "Launchpad", href: launchpadHref });
   return (
     <nav aria-label="Customer workspace" style={{ marginBlock: "0 1rem" }}>
       <ul style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem 0.65rem", listStyle: "none", padding: 0, margin: 0 }}>

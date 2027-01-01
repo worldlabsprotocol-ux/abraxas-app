@@ -64,6 +64,13 @@ it("keeps the selected application in the return link and marks the current page
   expect(screen.getByRole("link", { name: "Launchpad" }).getAttribute("aria-current")).toBe("page");
 });
 
+it("always includes Launchpad so customers can return to their workspace", () => {
+  render(<CustomerJourneyNav current="verify" applicationId="app-b" />);
+  expect(screen.getByRole("link", { name: "Launchpad" }).getAttribute("href"))
+    .toBe("/developers/launchpad?app=app-b");
+  expect(screen.getByRole("link", { name: "Check a proof" }).getAttribute("aria-current")).toBe("page");
+});
+
 it("does not report a language as applied when the provider does not offer it", async () => {
   const { applyGoogleTranslateLanguage } = await vi.importActual<typeof import("@/lib/i18n/googleTranslate")>("@/lib/i18n/googleTranslate");
   const combo = document.createElement("select");
