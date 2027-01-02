@@ -43,6 +43,13 @@ export async function resolveHostedPreview({ prNumber, actorId, operatorIds, get
   throw new Error("No successful immutable Vercel Preview was recorded for the current PR head");
 }
 
+export function expectedCandidateSha(suite, prNumber) {
+  if (suite !== "public-ui") return undefined;
+  const sha = publicUiCandidates.get(prNumber);
+  if (!sha) throw new Error("The public UI suite requires a candidate pinned on MAIN");
+  return sha;
+}
+
 async function main(env) {
   const { GITHUB_TOKEN, GITHUB_ACTOR_ID, GITHUB_ENV, ABRAXAS_MAIN_PREFLIGHT_OPERATOR_IDS, ACCEPTANCE_PR_NUMBER } = env;
   if (!GITHUB_TOKEN || !GITHUB_ENV) throw new Error("Trusted GitHub Actions metadata access is required");
@@ -54,12 +61,8 @@ async function main(env) {
     if (!response.ok) throw new Error(`GitHub metadata request returned HTTP ${response.status}`);
     return response.json();
   };
-  const publicUi = env.ACCEPTANCE_SUITE === "public-ui";
-  if (publicUi && ACCEPTANCE_PR_NUMBER !== "1066") {
-    throw new Error("The public UI suite is pinned to PR #1066");
-  }
   const { sha, origin } = await resolveHostedPreview({
-    expectedSha: publicUi ? expectedSha : undefined,
+    expectedSha: expectedCandidateSha(env.ACCEPTANCE_SUITE, ACCEPTANCE_PR_NUMBER),
     prNumber: ACCEPTANCE_PR_NUMBER,
     actorId: GITHUB_ACTOR_ID,
     operatorIds: ABRAXAS_MAIN_PREFLIGHT_OPERATOR_IDS,
