@@ -39,6 +39,12 @@ for (const width of [390, 1440]) {
     expect(displayFamily).toBeTruthy();
     expect(typography.family).toContain(displayFamily);
     expect(typography.loaded.some((family) => family.replace(/["']/g, "") === displayFamily)).toBe(true);
+    const simplified = process.env.PR1058_EXPECTED_SHA === "56f56cf37b980959c6b5346d20a1b27d8cc35231";
+    if (simplified) {
+      await expect(page.getByRole("link", { name: "Get started", exact: true })).toHaveCount(1);
+      await expect(page.getByRole("heading", { name: "What is Abraxas?", exact: true })).toHaveCount(1);
+      await expect(page.locator(".abx-home-proof-example details")).not.toHaveAttribute("open");
+    }
     const columns = page.locator(".abx-home-product-grid").first();
     await expect(columns.locator("li")).toHaveCount(3);
     const trackCount = await columns.evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length);
@@ -63,10 +69,10 @@ for (const width of [390, 1440]) {
 
     for (const [name, path] of [
       ["Sign in", "/account"],
-      ["Manage team access", "/account/organizations"],
+      [simplified ? "Explore organization access" : "Manage team access", "/account/organizations"],
       ["Open Passport", "/passport"],
       ["Check a token", "/token-trust-check"],
-      ["Verify independently", "/verify"],
+      [simplified ? "Verify a proof" : "Verify independently", "/verify"],
     ]) {
       await openHome();
       const link = page.locator(".abx-home-hero, .abx-home-section").getByRole("link", { name, exact: true });

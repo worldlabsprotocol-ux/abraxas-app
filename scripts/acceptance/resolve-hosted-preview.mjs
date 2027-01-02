@@ -4,6 +4,10 @@ import { pathToFileURL } from "node:url";
 const repository = "worldlabsprotocol-ux/abraxas-app";
 const shaPattern = /^[a-f0-9]{40}$/;
 const vercelBot = "vercel[bot]";
+const publicUiCandidates = new Map([
+  ["1066", "09110561f1b61a06ec190c01b9a22256be38f1da"],
+  ["1070", "56f56cf37b980959c6b5346d20a1b27d8cc35231"],
+]);
 
 export function isImmutablePreviewOrigin(value) {
   return typeof value === "string"
@@ -55,7 +59,7 @@ async function main(env) {
     throw new Error("The public UI suite is pinned to PR #1066");
   }
   const { sha, origin } = await resolveHostedPreview({
-    expectedSha: publicUi ? "09110561f1b61a06ec190c01b9a22256be38f1da" : undefined,
+    expectedSha: publicUi ? expectedSha : undefined,
     prNumber: ACCEPTANCE_PR_NUMBER,
     actorId: GITHUB_ACTOR_ID,
     operatorIds: ABRAXAS_MAIN_PREFLIGHT_OPERATOR_IDS,
