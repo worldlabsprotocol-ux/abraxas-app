@@ -7,7 +7,7 @@ const setup = "#" + BUILD_WITH_ABRAXAS_SECTION_ID;
 
 const steps = [
   { title: "Set up", description: "Connect a wallet to see your records and choose what to share.", href: "/passport", action: "Open Passport" },
-  { title: "Approve", description: "Choose who can act for your organization and manage their access.", href: "/account/organizations", action: "Manage team access" },
+  { title: "Approve", description: "Learn how organizations request access for their teams.", href: "/account/organizations", action: "Explore organization access" },
   { title: "Prove", description: "Check who approved an action and whether the proof still holds.", href: "/verify", action: "Verify a proof" },
 ] as const;
 

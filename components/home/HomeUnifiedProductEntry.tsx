@@ -4,6 +4,7 @@
 import { useEffect } from "react";
 import { LazyHomeSection } from "@/components/home/LazyHomeSection";
 import { HomeNativeSandboxChapter } from "@/components/home/HomeNativeSandboxChapter";
+import { HomeTrustExecutionAvailability } from "@/components/home/HomeTrustExecutionAvailability";
 import {
   BUILD_WITH_ABRAXAS_SECTION_ID,
   LEGACY_START_SANDBOX_HASH,
@@ -47,6 +48,7 @@ export function HomeUnifiedProductEntry() {
       aria-label="Try Abraxas"
     >
       <LazyHomeSection minHeight="10rem" eager>
+        <HomeTrustExecutionAvailability />
         <HomeNativeSandboxChapter />
       </LazyHomeSection>
     </section>

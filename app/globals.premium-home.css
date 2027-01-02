@@ -2274,3 +2274,8 @@
   max-width: 1320px;
   margin-inline: auto;
 }
+
+.abx-customer-journey-nav { margin-block: 0 1.25rem; }
+.abx-customer-journey-nav ul { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0; margin: 0; list-style: none; }
+.abx-customer-journey-nav a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 0.75rem; border-radius: 8px; color: var(--text-primary); }
+.abx-customer-journey-nav a[aria-current="page"] { color: var(--accent); background: var(--surface-inset); text-decoration: underline; }

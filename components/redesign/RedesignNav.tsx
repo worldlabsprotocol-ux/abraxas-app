@@ -52,11 +52,13 @@ export function RedesignNav({ hidePrimaryAction = false }: { showHomeStartBuildi
       <div className="rd-nav-spacer" style={{ flex: 1 }} />
 
       <div className="rd-nav-right rd-nav-actions" style={{ display: "none" }}>
+        <AbraxasGuideNavButton />
         <LanguageSelector />
         {!hidePrimaryAction && <PublicNavConnectButton headerPrimary />}
       </div>
 
       <div className="rd-nav-mobile rd-nav-actions" style={{ display: "flex", marginLeft: "auto" }}>
+        {!hidePrimaryAction && <AbraxasGuideNavButton />}
         <LanguageSelector compact />
         {!hidePrimaryAction && <PublicNavConnectButton headerPrimary compact />}
         <button

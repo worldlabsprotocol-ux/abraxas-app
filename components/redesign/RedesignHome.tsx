@@ -1,8 +1,6 @@
 "use client";
 // FILE: components/redesign/RedesignHome.tsx
-// Value-first homepage — Token Check · Passport cue · optional builder · evidence.
-
-
+// Public homepage and guided sandbox entry.
 
 import type { CSSProperties, ReactNode } from "react";
 import { HomeExperienceAbraxas } from "@/components/home/HomeExperienceAbraxas";

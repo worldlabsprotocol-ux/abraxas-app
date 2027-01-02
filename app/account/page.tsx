@@ -2,6 +2,7 @@
 // FILE: app/account/page.tsx
 // Read-only account hub — wallet, trust summary, shortcuts to Passport tools.
 
+import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useSuiAuth } from "@/components/sui/SuiAuthProvider";
@@ -27,7 +28,6 @@ import {
   ACCOUNT_HUB_TITLE,
   ACCOUNT_HOLDER_SIGN_IN_REQUIRED,
 } from "@/lib/account/accountHubCopy";
-import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import { useAccountOverview } from "@/lib/hooks/useAccountOverview";
 import { nativeAccountApplicationsHref } from "@/lib/account/nativeAccountSignInEntry";
 import { AccountUseCaseHub } from "@/components/account/AccountUseCaseHub";

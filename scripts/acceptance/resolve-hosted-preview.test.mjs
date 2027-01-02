@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isImmutablePreviewOrigin, resolveHostedPreview } from "./resolve-hosted-preview.mjs";
+import { expectedCandidateSha, isImmutablePreviewOrigin, resolveHostedPreview } from "./resolve-hosted-preview.mjs";
 
 const repository = "worldlabsprotocol-ux/abraxas-app";
 const sha = "a".repeat(40);
@@ -69,4 +69,11 @@ test("rejects a changed UI head before looking up deployments", async () => {
     return pr;
   } }), /approved UI candidate SHA/);
   assert.deepEqual(await resolve({ expectedSha: sha }), { sha, origin });
+});
+
+test("dispatch pins public UI to the exact approved #1070 commit and rejects other PRs", () => {
+  assert.equal(expectedCandidateSha("public-ui", "1070"), "c4dc0ed6d521626f2db6f70ec79d33096b08d0ed");
+  assert.equal(expectedCandidateSha("public-ui", "1066"), "09110561f1b61a06ec190c01b9a22256be38f1da");
+  assert.throws(() => expectedCandidateSha("public-ui", "1058"), /candidate pinned on MAIN/);
+  assert.equal(expectedCandidateSha("receipt", "1058"), undefined);
 });

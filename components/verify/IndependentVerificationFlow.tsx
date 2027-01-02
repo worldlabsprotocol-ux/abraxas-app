@@ -567,7 +567,7 @@ export function IndependentVerificationFlow({ receiptId, launchpadHref }: { rece
 
           {result.teaching && (
             <details>
-              <summary>Try another teaching outcome</summary>
+              <summary>Try another practice result</summary>
               <div className={styles.examples}>
                 {[
                   ["valid", "Valid example"],

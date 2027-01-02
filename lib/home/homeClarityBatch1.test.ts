@@ -54,10 +54,10 @@ afterEach(() => {
 });
 
 describe("homepage clarity batch 1 static guards", () => {
-  it("aligns homepage metadata to plain-language customer value", () => {
+  it("describes independent verification in homepage metadata", () => {
     const page = read("app/page.tsx");
-    expect(page).toContain("Approve actions and prove them independently");
-    expect(page).toContain("keep proof of those decisions");
+    expect(page).toContain("Independent trust and verification infrastructure");
+    expect(page).toContain("verify independently");
     expect(page).not.toContain("RWA Verification App. Real World Asset Tokenization");
   });
 

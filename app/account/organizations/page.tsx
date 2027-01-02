@@ -1,12 +1,12 @@
 "use client";
 
+import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import Link from "next/link";
 import { customerApplicationsHref } from "@/lib/account/customerApplicationsHref";
 import { useQueryClient } from "@tanstack/react-query";
 import { RedesignPage } from "@/components/redesign/RedesignPage";
 import { PageHeader, ContentCard } from "@/components/redesign/RedesignContent";
 import { Btn } from "@/components/redesign/ui";
-import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import { OrganizationTeamPanel } from "@/components/account/OrganizationTeamPanel";
 import { useAccountOverview } from "@/lib/hooks/useAccountOverview";
 import { nativeAccountApplicationsHref } from "@/lib/account/nativeAccountSignInEntry";

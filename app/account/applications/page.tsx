@@ -1,5 +1,6 @@
 "use client";
 
+import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import { Suspense, useCallback, useEffect, useState, type ComponentProps } from "react";
 import { useSearchParams } from "next/navigation";
 import { RedesignPage } from "@/components/redesign/RedesignPage";
@@ -8,7 +9,6 @@ import { Btn } from "@/components/redesign/ui";
 import { PartnerLaunchpadSessionPanel } from "@/components/account/PartnerLaunchpadSessionPanel";
 import { NativeAccountSolanaPanel } from "@/components/account/NativeAccountSolanaPanel";
 import { RecoveryReviewPanel } from "@/components/account/RecoveryReviewPanel";
-import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import { CustomerWorkspaceSummary } from "@/components/account/CustomerWorkspaceSummary";
 import { AccountSessionsNotice } from "@/components/account/AccountSessionsNotice";
 import {
