@@ -6,7 +6,7 @@ const shaPattern = /^[a-f0-9]{40}$/;
 const vercelBot = "vercel[bot]";
 const publicUiCandidates = new Map([
   ["1066", "09110561f1b61a06ec190c01b9a22256be38f1da"],
-  ["1070", "56f56cf37b980959c6b5346d20a1b27d8cc35231"],
+  ["1070", "c4dc0ed6d521626f2db6f70ec79d33096b08d0ed"],
 ]);
 
 export function isImmutablePreviewOrigin(value) {

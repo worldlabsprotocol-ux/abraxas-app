@@ -39,7 +39,7 @@ for (const width of [390, 1440]) {
     expect(displayFamily).toBeTruthy();
     expect(typography.family).toContain(displayFamily);
     expect(typography.loaded.some((family) => family.replace(/["']/g, "") === displayFamily)).toBe(true);
-    const simplified = process.env.PR1058_EXPECTED_SHA === "56f56cf37b980959c6b5346d20a1b27d8cc35231";
+    const simplified = process.env.PR1058_EXPECTED_SHA === "c4dc0ed6d521626f2db6f70ec79d33096b08d0ed";
     if (simplified) {
       await expect(page.getByRole("link", { name: "Get started", exact: true })).toHaveCount(1);
       await expect(page.getByRole("heading", { name: "What is Abraxas?", exact: true })).toHaveCount(1);
