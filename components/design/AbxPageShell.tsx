@@ -18,6 +18,7 @@ export interface AbxPageShellProps {
   accent?: AbxTabAccent;
   maxWidth?: number;
   withFooter?: boolean;
+  hidePrimaryAction?: boolean;
   contentStyle?: CSSProperties;
   className?: string;
   /** Subtle grid/glow continuity with homepage (calm tier on holder journeys). */
@@ -29,6 +30,7 @@ export function AbxPageShell({
   accent = "neutral",
   maxWidth = 900,
   withFooter = true,
+  hidePrimaryAction,
   contentStyle,
   className,
   visualAtmosphere = false,
@@ -38,9 +40,9 @@ export function AbxPageShell({
     visualAtmosphere === true ? "calm" : visualAtmosphere || false;
 
   return (
-    <RedesignShell>
+    <RedesignShell hidePrimaryAction={hidePrimaryAction}>
       <div
-        className={`abx-page-content abx-product-shell${atmosphereTier ? " abx-product-shell--atmospheric" : ""}${className ? ` ${className}` : ""}`}
+        className={`abx-page-content abx-product-shell abx-customer-surface${atmosphereTier ? " abx-product-shell--atmospheric" : ""}${className ? ` ${className}` : ""}`}
         data-abx-accent={accent}
         data-motion-tier={motionTier}
         style={{

@@ -23,6 +23,12 @@ describe("homepage builder first-use entry", () => {
     expect(entry).toContain("activateHomepageStartBuilding");
   });
 
+  it("allows persistent sign-in while sandbox provisioning is gated", () => {
+    const entry = read("components/home/HomeSandboxSessionEntry.tsx");
+    expect(entry).toMatch(/authMode === "ephemeral_wallet" \|\| sandboxExecutionBlocked[\s\S]*?<NativeAccountSolanaPanel persistentAccount/);
+    expect(entry).toContain("if (enrolling.current || sandboxExecutionBlocked || sessionChecking) return;");
+  });
+
   it("uses trader quick-start copy", () => {
     const copy = read("lib/home/homepageBuilderEntryCopy.ts");
     expect(copy).toContain("Connect wallet");

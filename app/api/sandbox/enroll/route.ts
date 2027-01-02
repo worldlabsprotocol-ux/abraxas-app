@@ -1,6 +1,7 @@
 // FILE: app/api/sandbox/enroll/route.ts
 // Level-1 account + tenant-scoped sandbox provisioning (no Google / wallet / IDV).
 
+import { blocksHostedPreviewPersistence } from "@/lib/persistence/hostedPreviewPolicy";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAccountSession } from "@/lib/auth/accountSession";
 import { assertNativeAuthEnabled, mapNativeStoreError } from "@/lib/auth/nativeAccount/apiGate";
@@ -11,6 +12,9 @@ import { enforceLaunchpadRateLimit } from "@/lib/partner/launchpad/apiHelpers";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
+  if (blocksHostedPreviewPersistence()) {
+    return NextResponse.json({ ok: false, code: "preview_execution_disabled" }, { status: 503 });
+  }
   const disabled = assertNativeAuthEnabled();
   if (disabled) return disabled;
 
@@ -24,9 +28,14 @@ export async function POST(req: NextRequest) {
 
   let body: Record<string, unknown> = {};
   try {
-    body = await req.json();
+    const input: unknown = await req.json();
+    if (input && typeof input === "object" && !Array.isArray(input)) body = input as Record<string, unknown>;
   } catch {
     body = {};
+  }
+
+  if (body.expected_account_id !== undefined && body.expected_account_id !== auth.session.accountId) {
+    return NextResponse.json({ ok: false, code: "account_session_changed" }, { status: 409 });
   }
 
   try {

@@ -1,5 +1,6 @@
 // Governance-operator PostgreSQL pool for Node runtimes (not the receipt runtime).
 
+import { blocksHostedPreviewPersistence } from "@/lib/persistence/hostedPreviewPolicy";
 import pg from "pg";
 import type { Pool, PoolClient } from "pg";
 import { buildSovereignStagingPoolConfig } from "./sovereignStagingPg.runtime";
@@ -24,6 +25,7 @@ export function resetGovernanceOperatorPgPoolForTests(): void {
 export function getGovernanceOperatorPgPool(
   env: Record<string, string | undefined> = process.env,
 ): Pool | null {
+  if (blocksHostedPreviewPersistence(env)) return null;
   const url = resolveGovernanceOperatorDatabaseUrl(env);
   if (!url) return null;
   if (operatorPool && operatorPoolDatabaseUrl !== url) {

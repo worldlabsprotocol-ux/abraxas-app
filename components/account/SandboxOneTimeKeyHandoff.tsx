@@ -59,7 +59,7 @@ export function SandboxOneTimeKeyHandoff({
       {key ? (
         <>
           <p style={{ margin: 0 }}>This key is shown once. Save it in your approved secret store before continuing or leaving this page.</p>
-          <code style={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap", userSelect: "all" }}>{key}</code>
+          <code translate="no" className="notranslate" style={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap", userSelect: "all" }}>{key}</code>
           <div><Btn size="sm" variant="secondary" onClick={() => void copyKey()}>Copy Key</Btn></div>
           {copyStatus && <p role="status" style={{ margin: 0 }}>{copyStatus}</p>}
           <label style={{ display: "flex", alignItems: "baseline", gap: "0.5rem" }}>

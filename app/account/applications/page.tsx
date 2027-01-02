@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import { Suspense, useCallback, useEffect, useState, type ComponentProps } from "react";
 import { useSearchParams } from "next/navigation";
@@ -8,7 +9,7 @@ import { PageHeader, ContentCard } from "@/components/redesign/RedesignContent";
 import { Btn } from "@/components/redesign/ui";
 import { PartnerLaunchpadSessionPanel } from "@/components/account/PartnerLaunchpadSessionPanel";
 import { NativeAccountSolanaPanel } from "@/components/account/NativeAccountSolanaPanel";
-import { AccountSessionsNotice } from "@/components/account/AccountSessionsNotice";
+import { RecoveryReviewPanel } from "@/components/account/RecoveryReviewPanel";
 import {
   ACCOUNT_APPLICATIONS_SUBHEAD,
   ACCOUNT_APPLICATIONS_TITLE,
@@ -16,8 +17,7 @@ import {
 } from "@/lib/account/accountHubCopy";
 import { useAccountOverview, ACCOUNT_OVERVIEW_QUERY_KEY } from "@/lib/hooks/useAccountOverview";
 import { useQueryClient } from "@tanstack/react-query";
-import { INSTITUTIONAL_INTEGRATION_WORKSPACE_HREF } from "@/lib/partner/launchpad/institutionalActivationEntry";
-import { InstitutionalDeveloperJourneyNav } from "@/components/developers/InstitutionalDeveloperJourneyNav";
+
 import {
   dispatchOpenNativeAccountSignIn,
   NATIVE_ACCOUNT_SIGN_IN_SECTION_ID,
@@ -37,101 +37,118 @@ function RecoveryAwareLaunchpadPanel(props: ComponentProps<typeof PartnerLaunchp
     && APPLICATION_ID.test(application) && PARTNER_ID.test(partner);
   const applicationId = valid ? application.toLowerCase() : undefined;
   const partnerId = valid ? partner : undefined;
+  const requestedOrganization = search?.get("organization");
+  const memberships = props.linkedMemberships ?? [];
+  const preferred = memberships.find(membership => membership.partner_id === requestedOrganization);
+  const linkedMemberships = preferred
+    ? [preferred, ...memberships.filter(membership => membership !== preferred)]
+    : memberships;
 
   return (
     <PartnerLaunchpadSessionPanel
       key={applicationId && partnerId ? applicationId + ":" + partnerId : "no-recovery-link"}
       {...props}
+      linkedMemberships={linkedMemberships}
       recoveryApplicationId={applicationId}
       recoveryPartnerId={partnerId}
     />
   );
 }
 
+function OrganizationSignInReturn() {
+  const search = useSearchParams();
+  if (search.get("return_to") !== "organizations") return null;
+  return <Btn href="/account/organizations#organization-team" size="sm">Return to your organizations</Btn>;
+}
+
+function ApplicationsJourneyNav() {
+  const search = useSearchParams();
+  const application = search?.get("application")?.trim()
+    || search?.get("receipt_application")?.trim()
+    || search?.get("app")?.trim()
+    || "";
+  const applicationId = APPLICATION_ID.test(application) ? application.toLowerCase() : undefined;
+  return <CustomerJourneyNav current="applications" applicationId={applicationId} />;
+}
+
 export default function AccountApplicationsPage() {
   const qc = useQueryClient();
-  const { data: overview, refetch } = useAccountOverview({ enabled: true });
-  const [partnerSignedIn, setPartnerSignedIn] = useState<boolean | null>(null);
+  const { data: overview, isPending, isError, refetch } = useAccountOverview({ enabled: true });
+  const [checkingOrganization, setCheckingOrganization] = useState(false);
 
-  const partnerActive = partnerSignedIn ?? overview?.partner_console.authenticated ?? false;
+  const account = !isError && overview?.native_account.authenticated ? overview.native_account : undefined;
+  const partnerActive = !isError && overview?.partner_console.authenticated === true;
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (isPending || isError || account || typeof window === "undefined") return;
     if (window.location.hash !== `#${NATIVE_ACCOUNT_SIGN_IN_SECTION_ID}`) return;
     scrollToNativeAccountSignInSection();
     dispatchOpenNativeAccountSignIn({ reason: "page_hash" });
-  }, []);
+  }, [account, isError, isPending]);
 
   const onSessionChange = useCallback(
-    (authenticated: boolean) => {
-      setPartnerSignedIn(authenticated);
-      void qc.invalidateQueries({ queryKey: [ACCOUNT_OVERVIEW_QUERY_KEY] });
-      void refetch();
+    () => {
+      setCheckingOrganization(true);
+      void qc.invalidateQueries({ queryKey: [ACCOUNT_OVERVIEW_QUERY_KEY] }).finally(() => setCheckingOrganization(false));
     },
-    [qc, refetch],
+    [qc],
   );
 
   return (
-    <RedesignPage accent="developer" maxWidth={760}>
-      <CustomerJourneyNav current="Applications" />
+    <RedesignPage hidePrimaryAction accent="developer" maxWidth={760}>
       <PageHeader
         eyebrow={ACCOUNT_HUB_EYEBROW}
         title={ACCOUNT_APPLICATIONS_TITLE}
         subtitle={ACCOUNT_APPLICATIONS_SUBHEAD}
       />
-      <div style={{ marginBottom: "1rem" }}>
-        <AccountSessionsNotice />
-      </div>
+      <Suspense fallback={<CustomerJourneyNav current="applications" />}>
+        <ApplicationsJourneyNav />
+      </Suspense>
 
-      <ContentCard id={NATIVE_ACCOUNT_SIGN_IN_SECTION_ID} title="Your Abraxas account">
-        <p style={{ margin: "0 0 0.75rem", fontSize: "0.82rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
-          Solana wallet sign-in for Launchpad, sandbox applications, and premium integration paths. Identity verification
-          is only required when a specific application policy demands it.
-        </p>
-        <NativeAccountSolanaPanel applicationsHub onSuccess={() => void refetch()} />
-        <div style={{ marginTop: "0.5rem" }}>
-          <Btn href="/#start-sandbox" variant="ghost" size="sm">
-            New here? Welcome entry
-          </Btn>
-        </div>
-      </ContentCard>
-
-      <ContentCard title="Operator session">
-        <Suspense fallback={<p role="status">Loading operator session…</p>}>
-          <RecoveryAwareLaunchpadPanel
-            signedIn={partnerActive}
-            partnerId={overview?.partner_console.partner_id}
-            environment={overview?.partner_console.environment}
-            onSessionChange={onSessionChange}
-            singlePageSignInFlow
-            linkedMemberships={overview?.native_account?.partner_memberships ?? []}
-          />
-        </Suspense>
-      </ContentCard>
-
-      <ContentCard title="Institutional developer journey">
-        <p style={{ fontSize: "0.78rem", color: "var(--text-secondary)", lineHeight: 1.6, marginTop: 0 }}>
-          After your operator session is attached, continue verify → connect → test in Launchpad or the integration workspace.
-        </p>
-        <InstitutionalDeveloperJourneyNav title="Six-step journey" currentStepId="understand_product" />
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginTop: "0.75rem" }}>
-          <Btn href="/developers/launchpad" size="sm">
-            Partner Launchpad
-          </Btn>
-          <Btn href={INSTITUTIONAL_INTEGRATION_WORKSPACE_HREF} variant="secondary" size="sm">
-            Integration workspace
-          </Btn>
-          <Btn href="/developers/integration-studio" variant="ghost" size="sm">
-            Integration Studio
-          </Btn>
-          <Btn href="/pricing" variant="ghost" size="sm">
-            Plans & pricing
-          </Btn>
-          <Btn href="/account" variant="ghost" size="sm">
-            Back to account
-          </Btn>
-        </div>
-      </ContentCard>
+      {isPending ? <p role="status">Loading applications…</p> : isError ? (
+        <ContentCard title="We couldn’t load your applications">
+          <Btn onClick={() => void refetch()} size="sm">Try again</Btn>
+        </ContentCard>
+      ) : (
+        <>
+          {!account && (
+            <ContentCard id={NATIVE_ACCOUNT_SIGN_IN_SECTION_ID} title="Sign in to see your applications">
+              <NativeAccountSolanaPanel applicationsHub hideIntro onSuccess={() => void refetch()} />
+            </ContentCard>
+          )}
+          {account && (
+            <>
+              <Suspense fallback={null}><OrganizationSignInReturn /></Suspense>
+              <p><Link href="/account/settings">Account settings</Link></p>
+            </>
+          )}
+          {account && !partnerActive && account.partner_memberships.length === 0 && (
+            <ContentCard title="No applications yet">
+              <p>Create a sandbox application to try an approval and see the proof it creates.</p>
+              <Btn href="/#build-with-abraxas" size="sm">Create application</Btn>
+            </ContentCard>
+          )}
+          {(account || partnerActive) && (
+            <section id="workspace-applications" aria-label="Your applications">
+              {checkingOrganization ? <p role="status">Checking access…</p> : (
+                <Suspense fallback={<p role="status">Loading applications…</p>}>
+                  <RecoveryAwareLaunchpadPanel
+                    signedIn={partnerActive}
+                    partnerId={overview?.partner_console.partner_id}
+                    environment={overview?.partner_console.environment}
+                    membershipRole={overview?.partner_console.membership_role}
+                    onSessionChange={onSessionChange}
+                    singlePageSignInFlow
+                    showInstitutionalShortcuts={false}
+                    linkedMemberships={account?.partner_memberships ?? []}
+                  />
+                </Suspense>
+              )}
+            </section>
+          )}
+          {account?.account_id && <RecoveryReviewPanel key={account.account_id} />}
+        </>
+      )}
     </RedesignPage>
   );
 }

@@ -5,6 +5,7 @@ import { RedesignPage } from "@/components/redesign/RedesignPage";
 import { PageHeader, ContentCard } from "@/components/redesign/RedesignContent";
 import { Btn } from "@/components/redesign/ui";
 import { useSuiAuth } from "@/components/sui/SuiAuthProvider";
+import { NativeAccountSolanaPanel } from "@/components/account/NativeAccountSolanaPanel";
 import { PartnerLaunchpadSessionPanel } from "@/components/account/PartnerLaunchpadSessionPanel";
 import { useAccountOverview, ACCOUNT_OVERVIEW_QUERY_KEY } from "@/lib/hooks/useAccountOverview";
 import { useQueryClient } from "@tanstack/react-query";
@@ -34,14 +35,20 @@ export default function AccountSettingsPage() {
   );
 
   return (
-    <RedesignPage accent="neutral" maxWidth={720}>
+    <RedesignPage hidePrimaryAction accent="neutral" maxWidth={720}>
       <PageHeader
         eyebrow={ACCOUNT_HUB_EYEBROW}
         title={ACCOUNT_SETTINGS_TITLE}
         subtitle={ACCOUNT_SETTINGS_SUBHEAD}
       />
 
-      <ContentCard title="Abraxas account session">
+      {overview?.native_account.authenticated && (
+        <ContentCard title="Your wallet account">
+          <NativeAccountSolanaPanel applicationsHub hideIntro onSuccess={() => void refetch()} />
+        </ContentCard>
+      )}
+
+      <ContentCard title="Passport sign-in">
         {auth.isAuthenticated && auth.suiAddress ? (
           <>
             <code style={{ fontFamily: MONO, fontSize: "0.72rem", wordBreak: "break-all", color: "var(--text-secondary)" }}>
@@ -72,7 +79,7 @@ export default function AccountSettingsPage() {
         )}
       </ContentCard>
 
-      <ContentCard title="Partner Launchpad operator session">
+      <ContentCard title="Organization access">
         <PartnerLaunchpadSessionPanel
           signedIn={overview?.partner_console.authenticated ?? false}
           partnerId={overview?.partner_console.partner_id}

@@ -2,7 +2,6 @@
 // FILE: components/partner/launchpad/PartnerLaunchpadClient.tsx
 // Self service Partner Launchpad — guided sandbox integration workspace.
 
-import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { RedesignPage } from "@/components/redesign/RedesignPage";
@@ -10,7 +9,6 @@ import { PageHeader, ContentCard } from "@/components/redesign/RedesignContent";
 import { Btn } from "@/components/redesign/ui";
 import { LAUNCHPAD_TEST_SCENARIOS } from "@/lib/partner/launchpad/testScenarios";
 import type { LaunchpadIntegrationDocs } from "@/lib/partner/launchpad/integrationDocs";
-import { slugifyLaunchpadApplication } from "@/lib/partner/launchpad/slug";
 import { hasProductionLaunchpadCallback, isProductionLaunchpadCallback } from "@/lib/partner/launchpad/productionCallbackReadiness";
 import { CUSTOM_LAUNCHPAD_CLAIMS, CUSTOM_LAUNCHPAD_POLICY_TEMPLATE_ID } from "@/lib/partner/launchpad/customPolicy";
 import { SANDBOX_INSTITUTIONAL_PROTOCOL_ACCESS_SEQUENCE } from "@/lib/partner/sandboxInstitutionalProtocolAccess";
@@ -28,6 +26,8 @@ import {
 import { selectLaunchpadResumeAppId } from "@/lib/partner/activationPath";
 import { launchpadErrorFromResponse } from "@/lib/partner/launchpad/publicErrorMessages";
 import { PartnerSandboxTestConsolePanel } from "@/components/partner/launchpad/PartnerSandboxTestConsolePanel";
+import { nativeAccountApplicationsHref } from "@/lib/account/nativeAccountSignInEntry";
+import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import { PartnerSovereignTrustExecutionPanel } from "@/components/partner/launchpad/PartnerSovereignTrustExecutionPanel";
 import { PartnerGoLiveReadinessPanel } from "@/components/partner/launchpad/PartnerGoLiveReadinessPanel";
 import { PartnerIntegrationHandoffPanel } from "@/components/partner/launchpad/PartnerIntegrationHandoffPanel";
@@ -124,6 +124,7 @@ interface ApplicationSummary {
 }
 
 interface Workspace {
+  can_create_application?: boolean;
   partner_id: string;
   display_name: string;
   environment: string;
@@ -180,9 +181,13 @@ export function PartnerLaunchpadClient({
   const [nativeAccountSignedIn, setNativeAccountSignedIn] = useState(false);
   const [accountResumeBusy, setAccountResumeBusy] = useState(false);
   const [showOneTimeClaim, setShowOneTimeClaim] = useState(false);
+  const provisionLock = useRef(false);
+  const pendingProvision = useRef<{ partnerId: string; body: string } | null>(null);
+  const [provisionState, setProvisionState] = useState<"idle" | "provisioning" | "retry" | "workspace">("idle");
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
   const [revealedProductionKey, setRevealedProductionKey] = useState<string | null>(null);
   const [activeAppId, setActiveAppId] = useState<string | null>(null);
+  const [workspaceAttempt, setWorkspaceAttempt] = useState(0);
   const [docs, setDocs] = useState<LaunchpadIntegrationDocs | null>(null);
   const [activity, setActivity] = useState<ActivityEvent[]>([]);
   const [testResult, setTestResult] = useState<Record<string, unknown> | null>(null);
@@ -204,7 +209,6 @@ export function PartnerLaunchpadClient({
 
   const [applicationName, setApplicationName] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [partnerId, setPartnerId] = useState("");
   const [policyTemplateId, setPolicyTemplateId] = useState("age_21_retail");
   const [returnUrl, setReturnUrl] = useState("http://localhost:3000/callback");
   const [newReturnUrl, setNewReturnUrl] = useState("");
@@ -215,7 +219,7 @@ export function PartnerLaunchpadClient({
   const [customReceiptHours, setCustomReceiptHours] = useState("24");
 
   const activeApp = useMemo(
-    () => workspace?.applications.find((app) => app.id === activeAppId) ?? workspace?.applications[0] ?? null,
+    () => workspace?.applications.find((app) => app.id === activeAppId) ?? null,
     [workspace, activeAppId],
   );
   const productionCallbackReady = activeApp
@@ -357,10 +361,12 @@ export function PartnerLaunchpadClient({
       const search = typeof window !== "undefined" ? window.location.search : "";
       const requested = parseLaunchpadApplicationIdFromSearch(search);
       const resumeId = selectLaunchpadResumeAppId(data.workspace.applications, requested);
-      if (resumeId && (!activeAppId || requested === resumeId)) {
-        setActiveAppId(resumeId);
-      } else if (!activeAppId && data.workspace.applications[0]) {
-        setActiveAppId(data.workspace.applications[0].id);
+      const applications = data.workspace.applications as ApplicationSummary[];
+      setActiveAppId((current) => applications.some((app) => app.id === current)
+        ? current
+        : requested && requested !== resumeId ? null : resumeId);
+      if (requested && requested !== resumeId) {
+        setError("This application is unavailable in your current workspace. Choose an application you can access.");
       }
       setAuthenticated(true);
       if (!initialStepResolved.current) {
@@ -371,45 +377,62 @@ export function PartnerLaunchpadClient({
           merchantJourneyStepSynced.current = true;
         }
       }
+    } else {
+      setWorkspace(null);
+      setAuthenticated(false);
+      setError("Could not load your authorized applications. Retry opening your workspace.");
     }
-  }, [activeAppId]);
+  }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
     void (async () => {
       setLoading(true);
-      const [sessionRes, policiesRes] = await Promise.all([
-        fetch("/api/launchpad/auth/session", { credentials: "include" }),
-        fetch("/api/launchpad/policies"),
-      ]);
-      const sessionData = await sessionRes.json();
-      const policiesData = await policiesRes.json();
-      if (policiesData.policies) setPolicies(policiesData.policies);
-      if (typeof window !== "undefined" && policiesData.policies?.length) {
-        const requestedTemplate = new URLSearchParams(window.location.search).get("template")
-          ?? new URLSearchParams(window.location.search).get("pack");
-        if (requestedTemplate && policiesData.policies.some((policy: PolicyTemplate) => policy.id === requestedTemplate)) {
-          setPolicyTemplateId(requestedTemplate);
-        }
-      }
-      if (sessionData.authenticated) {
-        await refreshWorkspace();
-      } else if (typeof window !== "undefined") {
-        const nativeRes = await fetch("/api/auth/native/session", { credentials: "include" });
-        const nativeData = (await nativeRes.json()) as { authenticated?: boolean };
-        setNativeAccountSignedIn(Boolean(nativeData.authenticated));
-        if (nativeData.authenticated) {
-          const appId = parseLaunchpadApplicationIdFromSearch(window.location.search);
-          const resumed = await establishLaunchpadSessionWithAccount({ applicationId: appId });
-          if (resumed.ok) {
-            await refreshWorkspace();
-          } else if (resumed.status === 403 && appId) {
-            setShowOneTimeClaim(true);
+      setError("");
+      try {
+        const [sessionRes, policiesRes] = await Promise.all([
+          fetch("/api/launchpad/auth/session", { credentials: "include", signal: controller.signal }),
+          fetch("/api/launchpad/policies", { signal: controller.signal }),
+        ]);
+        const sessionData = await sessionRes.json();
+        const policiesData = await policiesRes.json();
+        if (controller.signal.aborted) return;
+        if (policiesData.policies) setPolicies(policiesData.policies);
+        if (typeof window !== "undefined" && policiesData.policies?.length) {
+          const requestedTemplate = new URLSearchParams(window.location.search).get("template")
+            ?? new URLSearchParams(window.location.search).get("pack");
+          if (requestedTemplate && policiesData.policies.some((policy: PolicyTemplate) => policy.id === requestedTemplate)) {
+            setPolicyTemplateId(requestedTemplate);
           }
         }
+        if (sessionData.authenticated) {
+          await refreshWorkspace();
+        } else if (typeof window !== "undefined") {
+          const nativeRes = await fetch("/api/auth/native/session", { credentials: "include", signal: controller.signal });
+          const nativeData = (await nativeRes.json()) as { authenticated?: boolean };
+          if (controller.signal.aborted) return;
+          setNativeAccountSignedIn(Boolean(nativeData.authenticated));
+          if (nativeData.authenticated) {
+            const appId = parseLaunchpadApplicationIdFromSearch(window.location.search);
+            const resumed = await establishLaunchpadSessionWithAccount({ applicationId: appId });
+            if (resumed.ok) {
+              await refreshWorkspace();
+            } else if (resumed.status === 403 && appId) {
+              setShowOneTimeClaim(true);
+            }
+          }
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+        setWorkspace(null);
+        setAuthenticated(false);
+        setError("Launchpad could not load your workspace. Retry to continue.");
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
       }
-      setLoading(false);
     })();
-  }, [refreshWorkspace]);
+    return () => controller.abort();
+  }, [refreshWorkspace, workspaceAttempt]);
 
   useEffect(() => {
     if (!activeApp) return;
@@ -484,11 +507,6 @@ export function PartnerLaunchpadClient({
     setStep(merchantJourney.currentStage as WizardStep);
   }, [merchantJourney]);
 
-  useEffect(() => {
-    if (applicationName && !partnerId) {
-      setPartnerId(slugifyLaunchpadApplication(applicationName));
-    }
-  }, [applicationName, partnerId]);
 
   useEffect(() => {
     const firstReturnUrl = activeApp?.allowed_return_urls[0];
@@ -555,6 +573,9 @@ export function PartnerLaunchpadClient({
   }
 
   async function signOut() {
+    if (provisionLock.current) return;
+    pendingProvision.current = null;
+    setProvisionState("idle");
     await fetch("/api/launchpad/auth/session", { method: "DELETE", credentials: "include" });
     setAuthenticated(false);
     setWorkspace(null);
@@ -566,38 +587,72 @@ export function PartnerLaunchpadClient({
   }
 
   async function provisionApplication() {
-    setError("");
-    const res = await fetch("/api/launchpad/applications", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({
-        application_name: applicationName,
-        display_name: displayName || applicationName,
-        partner_id: partnerId,
-        policy_template_id: policyTemplateId,
-        custom_policy: policyTemplateId === CUSTOM_LAUNCHPAD_POLICY_TEMPLATE_ID ? {
-          name: customPolicyName,
-          user_explanation: customPolicyExplanation,
-          required_claim_ids: customClaimIds,
-          minimum_assurance: customAssurance,
-          receipt_lifetime_hours: Number(customReceiptHours),
-        } : undefined,
-        return_url: returnUrl,
-        idempotency_key: `launchpad-${partnerId}-${policyTemplateId}`,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setError(launchpadErrorFromResponse(data, "Provisioning failed"));
+    if (provisionLock.current) return;
+    const partnerId = workspace?.partner_id;
+    if (!workspace?.can_create_application || !partnerId) {
+      setError("An authorized organization session is required to create an application.");
       return;
     }
-    if (data.api_key) setRevealedKey(data.api_key);
-    setActiveAppId(data.application.application_id);
-    setAuthenticated(true);
-    await refreshWorkspace();
-    await refreshMerchantJourney();
-    setStep("test_app");
+    provisionLock.current = true;
+    setProvisionState("provisioning");
+    setError("");
+    const body = pendingProvision.current?.partnerId === partnerId ? pendingProvision.current.body : JSON.stringify({
+      application_name: applicationName,
+      display_name: displayName || applicationName,
+      partner_id: partnerId,
+      policy_template_id: policyTemplateId,
+      custom_policy: policyTemplateId === CUSTOM_LAUNCHPAD_POLICY_TEMPLATE_ID ? {
+        name: customPolicyName,
+        user_explanation: customPolicyExplanation,
+        required_claim_ids: customClaimIds,
+        minimum_assurance: customAssurance,
+        receipt_lifetime_hours: Number(customReceiptHours),
+      } : undefined,
+      return_url: returnUrl,
+      idempotency_key: `launchpad-${partnerId}-${policyTemplateId}`,
+    });
+    pendingProvision.current = { partnerId, body };
+    try {
+      const res = await fetch("/api/launchpad/applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const canRetry = res.status >= 500 || res.status === 408 || res.status === 429;
+        if (!canRetry) pendingProvision.current = null;
+        setProvisionState(canRetry ? "retry" : "idle");
+        setError(canRetry ? "We couldn’t confirm that the application was created. Retry the same setup."
+          : launchpadErrorFromResponse(data, "We couldn’t create the application. Check the setup and your access."));
+        return;
+      }
+      const id = data.application?.application_id;
+      if (typeof id !== "string" || !id) throw new Error("Missing application ID");
+      pendingProvision.current = null;
+      if (data.api_key) setRevealedKey(data.api_key);
+      setActiveAppId(id);
+      setAuthenticated(true);
+      const url = new URL(window.location.href);
+      url.searchParams.set("application", id);
+      url.searchParams.set("view", "test_app");
+      url.searchParams.set("step", "test_app");
+      window.history.replaceState(window.history.state, "", url);
+      setStep("test_app");
+      try {
+        await refreshWorkspace();
+        setProvisionState("idle");
+      } catch {
+        setProvisionState("workspace");
+        setError("The application was created. Reload the workspace to open it.");
+      }
+    } catch {
+      setProvisionState("retry");
+      setError("The connection was interrupted. Retry the same setup to check whether the application was created.");
+    } finally {
+      provisionLock.current = false;
+    }
   }
 
   async function runScenario(scenarioId: string) {
@@ -842,27 +897,30 @@ export function PartnerLaunchpadClient({
 
   if (loading) {
     return (
-      <RedesignPage accent="developer" maxWidth={1200}>
+      <RedesignPage hidePrimaryAction accent="developer" maxWidth={1200}>
         <PageHeader eyebrow="Abraxas" title="Launchpad" subtitle="Loading workspace…" />
       </RedesignPage>
     );
   }
 
+  const showWorkspaceSignIn = !authenticated && !workspace?.applications.length;
+
   return (
-    <RedesignPage accent="developer" maxWidth={institutionalFocus ? 1040 : 1200}>
-      <CustomerJourneyNav current="Launchpad" />
+    <RedesignPage hidePrimaryAction accent="developer" maxWidth={showWorkspaceSignIn ? 760 : institutionalFocus ? 1040 : 1200}>
       <PageHeader
         eyebrow={institutionalFocus ? "Institutional integration" : "Abraxas"}
         title="Launchpad"
         subtitle={
           institutionalFocus
-            ? "Set up your application, test how it works, and review signed results."
-            : "Test your application, check the results, and request live access when you are ready."
+            ? "Your application · sandbox setup · signed verification results"
+            : "Set up an application, run a test, and check the proof it produces. Live access requires approval."
         }
       />
 
+      <CustomerJourneyNav current="launchpad" applicationId={activeApp?.id}
+        launchpadHref={activeApp ? `/developers/launchpad?app=${encodeURIComponent(activeApp.id)}` : "/developers/launchpad"} />
       <AbxInstitutionalWorkspaceShell className="abx-launchpad-operational-shell" aria-label="Launchpad workspace">
-      <div className="abx-launchpad-operational">
+      <div className={showWorkspaceSignIn ? "abx-launchpad-operational abx-launchpad-operational--sign-in" : "abx-launchpad-operational"}>
         {workspace?.applications.length ? (
           <LaunchpadApplicationNav
             applications={workspace.applications}
@@ -872,16 +930,16 @@ export function PartnerLaunchpadClient({
               setError("");
             }}
           />
-        ) : (
+        ) : !showWorkspaceSignIn ? (
           <div className="abx-launchpad-nav abx-launchpad-nav--empty" aria-hidden />
-        )}
+        ) : null}
 
         <div
           ref={stagePanelRef}
           className="abx-launchpad-operational__center abx-launchpad-console-stage abx-launchpad-focused"
         >
 
-      {!institutionalFocus && (
+      {!institutionalFocus && (authenticated || Boolean(workspace?.applications.length)) && (
         <>
           <LaunchpadFocusedStepNav
             activeStep={focusedMerchantStep as "verify" | "test_app" | "connect" | "test" | "go_live"}
@@ -896,10 +954,10 @@ export function PartnerLaunchpadClient({
         </>
       )}
 
-      {!authenticated && !workspace?.applications.length ? (
+      {showWorkspaceSignIn ? (
         <ContentCard title="Continue your workspace">
           <p style={bodyText}>
-            Sign in to choose what your app checks.
+            Sign in to open the applications your organization has shared with you.
           </p>
           <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.75rem" }}>
             {nativeAccountSignedIn ? (
@@ -907,8 +965,8 @@ export function PartnerLaunchpadClient({
                 Continue with Abraxas account
               </Btn>
             ) : (
-              <Btn href="/account/applications" size="sm" variant="secondary">
-                Sign in to Abraxas account
+              <Btn href={nativeAccountApplicationsHref()} size="sm">
+                Sign in with your wallet
               </Btn>
             )}
           </div>
@@ -948,14 +1006,22 @@ export function PartnerLaunchpadClient({
       ) : (
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem", flexWrap: "wrap", gap: "0.5rem" }}>
           <div style={{ fontFamily: FONT, fontSize: "0.78rem", color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            {workspace?.display_name ?? partnerId}
+            {workspace?.display_name ?? "Organization"}
             <EnvironmentBadge environment={workspace?.environment ?? "sandbox"} />
           </div>
           <Btn variant="ghost" size="sm" onClick={() => void signOut()}>Sign out</Btn>
         </div>
       )}
 
+      {provisionState === "provisioning" && <p role="status">Creating your application…</p>}
+      {provisionState === "retry" && workspace?.can_create_application && (
+        <Btn size="sm" onClick={() => void provisionApplication()}>Retry application setup</Btn>
+      )}
+      {provisionState === "workspace" && <Btn size="sm" onClick={() => window.location.reload()}>Reload saved application</Btn>}
       {error && <p role="alert" style={{ color: "#ef4444", fontFamily: FONT, fontSize: "0.72rem" }}>{error}</p>}
+      {error && !workspace && (
+        <Btn size="sm" onClick={() => setWorkspaceAttempt((attempt) => attempt + 1)}>Retry workspace</Btn>
+      )}
       {copyFeedback && !error && (
         <p role="status" style={{ color: "var(--accent)", fontFamily: FONT, fontSize: "0.72rem", marginBottom: "0.65rem" }}>
           {copyFeedback}
@@ -1041,7 +1107,7 @@ export function PartnerLaunchpadClient({
                   void provisionApplication();
                 }}
                 continueLabel={activeApp ? "Continue" : "Create test app"}
-                continueDisabled={!activeApp && !applicationName.trim()}
+                continueDisabled={!activeApp && (provisionState !== "idle" || !workspace?.can_create_application || !applicationName.trim())}
               />
               {!activeApp && (
                 <div style={{ marginTop: "0.85rem", display: "grid", gap: "0.65rem" }}>
@@ -1144,14 +1210,9 @@ export function PartnerLaunchpadClient({
                 Where should customers return after verification?
                 <input value={returnUrl} onChange={(e) => setReturnUrl(e.target.value)} placeholder="https://your-site.example.com/verification-result" style={inputStyle} />
               </label>
-              <details style={{ marginBottom: "0.75rem" }}>
-                <summary style={{ fontFamily: FONT, fontSize: "0.72rem", fontWeight: 700, cursor: "pointer" }}>Advanced options</summary>
-                <label style={{ ...labelStyle, marginTop: "0.65rem" }}>
-                  Partner identifier
-                  <input value={partnerId} onChange={(e) => setPartnerId(e.target.value)} style={inputStyle} />
-                </label>
-              </details>
-              <Btn size="sm" onClick={() => void provisionApplication()}>Create test app</Btn>
+              {workspace?.can_create_application ? (
+                <Btn size="sm" disabled={provisionState !== "idle"} onClick={() => void provisionApplication()}>Create test app</Btn>
+              ) : <p role="status">Ask an organization owner or administrator to create the application.</p>}
             </>
           )}
           {activeApp && (
@@ -1176,7 +1237,7 @@ export function PartnerLaunchpadClient({
                   <p style={bodyText}>
                     <strong>This is a secret.</strong> Copy your sandbox API key now and store it server-side only. It will not be shown again. Never put API keys in browser code or client bundles.
                   </p>
-                  <pre style={codeBlockStyle}>{revealedKey}</pre>
+                  <pre style={codeBlockStyle} translate="no" className="notranslate">{revealedKey}</pre>
                   <Btn size="sm" onClick={() => copyText(revealedKey)}>Copy API key</Btn>
                   {copyFeedback && <span style={{ marginLeft: 8, fontFamily: FONT, fontSize: "0.72rem" }} role="status">{copyFeedback}</span>}
                 </div>
@@ -1240,7 +1301,7 @@ export function PartnerLaunchpadClient({
                 )}
               </ContentCard>
             )}
-            <PartnerSovereignTrustExecutionPanel applicationId={activeApp.id} />
+            <PartnerSovereignTrustExecutionPanel key={activeApp.id} applicationId={activeApp.id} partnerId={workspace?.partner_id} />
             <ContentCard title="Run a customer verification">
               <p style={bodyText}>
                 Confirm the customer experience works end to end. You should receive the eligibility result on your server, not date of birth, documents, or identity images.
@@ -1252,7 +1313,7 @@ export function PartnerLaunchpadClient({
             </ContentCard>
             <ContentCard title="Run test verification">
               <p style={bodyText}>
-                Use the integration test harness to simulate receipt verification with the same trust path used in production.
+                Use the integration test harness to check your sandbox callback and signed test receipt. For portable independent verification, complete an authorized Partner Flow execution and use its issuer decision receipt.
               </p>
               <div style={{ display: "grid", gap: "0.4rem", marginBottom: "0.75rem" }}>
                 {LAUNCHPAD_TEST_SCENARIOS.slice(0, 3).map((scenario) => (
@@ -1344,7 +1405,7 @@ export function PartnerLaunchpadClient({
             {revealedProductionKey && (
               <div style={{ marginTop: "0.85rem" }}>
                 <p style={bodyText}>A reviewer already issued a production key for this app. Copy it only if it was just revealed to you.</p>
-                <pre style={codeBlockStyle}>{revealedProductionKey}</pre>
+                <pre style={codeBlockStyle} translate="no" className="notranslate">{revealedProductionKey}</pre>
                 <Btn size="sm" variant="secondary" onClick={() => copyText(revealedProductionKey)}>Copy production API key</Btn>
               </div>
             )}
@@ -1472,9 +1533,9 @@ export function PartnerLaunchpadClient({
                   <p style={bodyText}>Next.js route handler</p>
                   <pre style={codeBlockStyle}>{docs.typescript_verification_example}</pre>
                   <p style={bodyText}>
-                    <Link href="/docs/partner-flow" style={{ color: "var(--accent)" }}>Partner Flow docs</Link>
+                    <Link href="/docs/partner-flow" className="abx-brand-text-link">Partner Flow docs</Link>
                     {" · "}
-                    <Link href="/docs/policy-packs" style={{ color: "var(--accent)" }}>Policy packs</Link>
+                    <Link href="/docs/policy-packs" className="abx-brand-text-link">Policy packs</Link>
                   </p>
                 </ContentCard>
               )}
@@ -1539,12 +1600,14 @@ export function PartnerLaunchpadClient({
 
         </div>
 
-        <LaunchpadOperationalInspector
-          applicationId={activeApp?.id ?? null}
-          activity={activity}
-          operationsItems={launchpadOperationsItems}
-          showOperationalLifecycle={!institutionalFocus}
-        />
+        {!showWorkspaceSignIn && (
+          <LaunchpadOperationalInspector
+            applicationId={activeApp?.id ?? null}
+            activity={activity}
+            operationsItems={launchpadOperationsItems}
+            showOperationalLifecycle={!institutionalFocus}
+          />
+        )}
       </div>
       </AbxInstitutionalWorkspaceShell>
     </RedesignPage>

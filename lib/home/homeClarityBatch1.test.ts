@@ -23,6 +23,7 @@ function read(rel: string): string {
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
 }));
 
 vi.mock("next/image", () => ({
@@ -40,6 +41,10 @@ vi.mock("@/components/LanguageSelector", () => ({
 vi.mock("@/components/sui/NavProfileMenu", () => ({
   NavProfileMenu: () => null,
   NavSignInButton: () => React.createElement("button", { type: "button" }, "Sign in"),
+}));
+
+vi.mock("@/components/nav/PublicNavConnectButton", () => ({
+  PublicNavConnectButton: () => React.createElement("a", { href: "/#build-with-abraxas" }, "Get started"),
 }));
 
 afterEach(() => {
@@ -82,14 +87,17 @@ describe("homepage clarity batch 1 static guards", () => {
     }
   });
 
-  it("exposes product navigation for Passport, partners, docs, and verification", () => {
+  it("exposes simplified product and workspace navigation for core journeys", () => {
     const nav = read("components/redesign/RedesignNav.tsx");
     const surface = read("lib/design/publicSurface.ts");
     expect(nav).toContain("publicNavMenusForPath");
-    expect(surface).toContain('label: "Documentation"');
-    expect(surface).toContain('label: "Verify independently"');
-    expect(surface).toContain('label: "Public demo"');
+    expect(surface).toContain('label: "Check a proof"');
     expect(surface).toContain('href: "/verify"');
+    expect(surface).toContain('label: "Token Check"');
+    expect(surface).toContain('label: "Account"');
+    expect(surface).toContain('label: "Workspace"');
+    expect(surface).not.toContain('label: "Public demo"');
+    expect(surface).not.toContain('label: "More"');
     expect(nav).toContain("aria-expanded={open}");
     expect(nav).toContain('id="rd-nav-mobile-drawer"');
   });
@@ -147,20 +155,26 @@ describe("AbraxasBootScreen accessibility and persistence", () => {
 
 describe("RedesignNav mobile discoverability", () => {
   it("shows primary menu destinations in the mobile drawer", () => {
-    render(React.createElement(RedesignNav, { hidePrimaryAction: true }));
+    render(React.createElement(RedesignNav));
 
     fireEvent.click(screen.getByRole("button", { name: "Open navigation menu" }));
     expect(screen.getByRole("button", { name: "Open navigation menu" })).toHaveAttribute("aria-expanded", "true");
 
-    expect(screen.getByRole("link", { name: "Abraxas home" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: "Public demo" })).toBeInTheDocument();
+    // Simplified Product + Workspace menus; secondary paths stay out of the primary header.
+    expect(screen.queryByRole("link", { name: "Overview" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Public demo" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "For businesses" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Documentation" })).toBeNull();
     expect(screen.getByRole("link", { name: "Passport" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Documentation" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Verify independently" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Integration Studio" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Partner Flow" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "For businesses" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Launch App" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Token Check" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Applications" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Check a proof" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Launchpad" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Account" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Get started" })
+      ?? screen.queryByRole("button", { name: "Get started" }),
+    ).toBeTruthy();
   });
 });
 

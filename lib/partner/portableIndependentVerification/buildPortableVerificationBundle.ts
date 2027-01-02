@@ -4,6 +4,7 @@
 import type { DecisionReceiptRecord } from "@/lib/decisionReceipts/types";
 import { toPublicView } from "@/lib/decisionReceipts/views";
 import { publishSignedIssuerAuthorityFromRegistry } from "@/lib/persistence/boundary/issuerAuthority/buildFromRegistry";
+import { resolveIssuerAuthorityRegistryContinuity } from "@/lib/persistence/boundary/issuerAuthority/registryContinuity";
 import { buildTrustAnchorBundleV1 } from "@/lib/persistence/boundary/trustDistribution/buildTrustAnchorBundle";
 import { publishSignedReceiptStatusFromSovereignEvaluation } from "@/lib/persistence/boundary/trustDistribution/publishSignedReceiptStatus";
 import {
@@ -16,6 +17,7 @@ import {
   type TrustAnchorBundleV1,
 } from "@abraxas/independent-verifier";
 import { assessPortableVerificationReadiness } from "./assessReadiness";
+import { ensureCommittedReceiptLaunchpadBinding } from "@/lib/partner/trustExecution/ensureCommittedReceiptLaunchpadBinding";
 
 export type PortableVerificationBundle = {
   schema: "abraxas_portable_verification_bundle/1.0.0";
@@ -86,6 +88,7 @@ function loadStatusSignerPrivateJwk(env: Record<string, string | undefined>): Js
 
 async function signStatusFromPartnerFlowTrust(input: {
   record: DecisionReceiptRecord;
+  sovereignApplicationId?: string;
   signedIssuerAuthority: SignedIssuerAuthorityStatement;
   env: Record<string, string | undefined>;
   registryVersion: number;
@@ -96,10 +99,24 @@ async function signStatusFromPartnerFlowTrust(input: {
     authoritative: true;
     status_evidence_source: PortableVerificationBundle["export_provenance"]["status_evidence_source"];
   }
-  | { ok: false; reason: string }
+  | { ok: false; reason: string; gaps?: string[] }
 > {
   const anchorPublic = loadAnchorPublicJwk(input.env);
   if (!anchorPublic) return { ok: false, reason: "trust_anchor_public_jwk_missing" };
+
+  if (input.sovereignApplicationId) {
+    const binding = await ensureCommittedReceiptLaunchpadBinding({
+      receiptId: input.record.id,
+      applicationId: input.sovereignApplicationId,
+      partnerId: input.record.partner_id,
+      policyId: input.record.policy_id,
+      policyVersion: input.record.policy_version,
+      env: input.env,
+    });
+    if (!binding.ok) {
+      return { ok: false, reason: binding.code, gaps: [binding.code] };
+    }
+  }
 
   let evaluation;
   try {
@@ -107,6 +124,7 @@ async function signStatusFromPartnerFlowTrust(input: {
       record: input.record,
       signedIssuerAuthority: input.signedIssuerAuthority,
       trustAnchorPublicJwk: anchorPublic,
+      sovereignApplicationId: input.sovereignApplicationId,
       env: input.env,
     });
   } catch {
@@ -118,9 +136,13 @@ async function signStatusFromPartnerFlowTrust(input: {
     evaluation,
     signedIssuerAuthorityEnvironment: verifierEnvironment(input.record),
     env: input.env,
+    sovereignOnly: Boolean(input.sovereignApplicationId),
   });
   if (!("payload" in sovereignStatus)) {
-    return { ok: false, reason: sovereignStatus.reason };
+    const gaps = "invalidation_reasons" in sovereignStatus
+      ? sovereignStatus.invalidation_reasons ?? []
+      : [];
+    return { ok: false, reason: sovereignStatus.reason, gaps };
   }
   return {
     ok: true,
@@ -133,6 +155,7 @@ async function signStatusFromPartnerFlowTrust(input: {
 export async function buildPortableVerificationBundle(input: {
   record: DecisionReceiptRecord;
   env?: Record<string, string | undefined>;
+  sovereignApplicationId?: string;
 }): Promise<
   | { ok: true; bundle: PortableVerificationBundle }
   | { ok: false; reason: string; gaps?: string[] }
@@ -150,9 +173,14 @@ export async function buildPortableVerificationBundle(input: {
     return { ok: false, reason: "trust_anchor_jwk_invalid" };
   }
 
-  const registryVersion = resolveRegistryVersion(env);
+  const continuity = input.sovereignApplicationId
+    ? await resolveIssuerAuthorityRegistryContinuity({ env, anchorKeyId })
+    : null;
+  if (continuity && !continuity.ok) return { ok: false, reason: continuity.reason };
+  const registryVersion = continuity?.registryVersion ?? resolveRegistryVersion(env);
   const signedIssuer = publishSignedIssuerAuthorityFromRegistry({
     registryVersion,
+    supersedesRegistryVersion: continuity?.supersedesRegistryVersion,
     anchorKeyId,
     anchorPrivateJwk: anchorPrivate,
     env,
@@ -163,12 +191,13 @@ export async function buildPortableVerificationBundle(input: {
 
   const signedStatus = await signStatusFromPartnerFlowTrust({
     record: input.record,
+    sovereignApplicationId: input.sovereignApplicationId,
     signedIssuerAuthority: signedIssuer,
     env,
     registryVersion,
   });
   if (!signedStatus.ok) {
-    return { ok: false, reason: signedStatus.reason };
+    return { ok: false, reason: signedStatus.reason, gaps: signedStatus.gaps ?? [] };
   }
 
   const bundledAnchor = buildTrustAnchorBundleV1({

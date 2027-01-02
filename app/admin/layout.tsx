@@ -13,6 +13,7 @@ import { useGoogleSignIn } from "@/lib/hooks/useGoogleSignIn";
 type Access = {
   status: "loading" | "denied" | "unavailable" | "authorized";
   strict: boolean;
+  workforceOnly?: boolean;
   method?: string | null;
   reason?: string;
 };
@@ -24,6 +25,7 @@ const buttonStyle = {
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const workforceOnly = pathname === "/admin/workforce";
   const auth = useSuiAuthOptional();
   const google = useGoogleSignIn();
   const sequence = useRef(0);
@@ -36,7 +38,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const checkAccess = useCallback(async () => {
     const request = ++sequence.current;
     try {
-      const response = await fetch("/api/admin/access", { credentials: "same-origin", cache: "no-store" });
+      const endpoint = workforceOnly ? "/api/admin/workforce?view=access" : "/api/admin/access";
+      const response = await fetch(endpoint, { credentials: "same-origin", cache: "no-store" });
       if (!response.ok) throw new Error("Admin access check unavailable");
       const data = await response.json() as {
         authorized?: boolean; strict?: boolean; method?: string | null; reason?: string;
@@ -46,11 +49,11 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         shouldUseProductionBrowserSessionAdminUi(process.env, resolveRuntimeBrowserOrigin());
       const authorized = data.authorized === true && (!strict || data.method === "email");
       if (authorized) wasAuthorized.current = true;
-      setAccess({ status: authorized ? "authorized" : "denied", strict, method: data.method, reason: data.reason });
+      setAccess({ status: authorized ? "authorized" : "denied", strict, workforceOnly, method: data.method, reason: data.reason });
     } catch {
-      if (request === sequence.current) setAccess({ status: "unavailable", strict: true });
+      if (request === sequence.current) setAccess({ status: "unavailable", strict: true, workforceOnly });
     }
-  }, []);
+  }, [workforceOnly]);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -135,9 +138,13 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     </button>
   ) : null;
 
+  if (access.workforceOnly !== workforceOnly && access.status !== "loading") {
+    return <p role="status">Checking admin access…</p>;
+  }
+
   if (access.status === "authorized") {
     return (
-      <AdminShell>
+      <AdminShell workforceOnly={workforceOnly}>
         {signOutButton && <div style={{ padding: "0.75rem 1rem", textAlign: "right" }}>{signOutButton}</div>}
         {actionError && <p role="alert" style={{ paddingInline: "1rem" }}>{actionError}</p>}
         {children}

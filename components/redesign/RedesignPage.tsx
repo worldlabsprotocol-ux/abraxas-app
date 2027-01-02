@@ -10,6 +10,7 @@ interface RedesignPageProps {
   maxWidth?: number;
   accent?: AbxTabAccent;
   withFooter?: boolean;
+  hidePrimaryAction?: boolean;
   visualAtmosphere?: boolean;
 }
 
@@ -18,10 +19,11 @@ export function RedesignPage({
   maxWidth = 900,
   accent = "neutral",
   withFooter = true,
+  hidePrimaryAction,
   visualAtmosphere = false,
 }: RedesignPageProps) {
   return (
-    <AbxPageShell accent={accent} maxWidth={maxWidth} withFooter={withFooter} visualAtmosphere={visualAtmosphere}>
+    <AbxPageShell accent={accent} maxWidth={maxWidth} withFooter={withFooter} hidePrimaryAction={hidePrimaryAction} visualAtmosphere={visualAtmosphere}>
       {children}
     </AbxPageShell>
   );

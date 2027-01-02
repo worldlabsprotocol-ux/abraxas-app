@@ -10,8 +10,9 @@ export type NativeAccountSignInOpenDetail = {
   reason?: NativeAccountSignInOpenReason;
 };
 
-export function nativeAccountApplicationsHref(): string {
-  return `/account/applications#${NATIVE_ACCOUNT_SIGN_IN_SECTION_ID}`;
+export function nativeAccountApplicationsHref(returnTo?: "organizations"): string {
+  const query = returnTo ? "?return_to=organizations" : "";
+  return `/account/applications${query}#${NATIVE_ACCOUNT_SIGN_IN_SECTION_ID}`;
 }
 
 export function scrollToNativeAccountSignInSection(): void {

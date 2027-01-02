@@ -38,7 +38,11 @@ describe("signed status after sovereign withdrawal", () => {
       record, evaluation: { ...evaluation, lifecycle_status: "invalidated" },
       signedIssuerAuthorityEnvironment: "demo", env,
     });
-    expect(result).toEqual({ ok: false, reason: "authoritative_validity_indeterminate" });
+    expect(result).toMatchObject({
+      ok: false,
+      reason: "authoritative_validity_indeterminate",
+      invalidation_reasons: ["receipt_revoked"],
+    });
   });
 
   it("does not sign status when the checkpoint write fails", async () => {

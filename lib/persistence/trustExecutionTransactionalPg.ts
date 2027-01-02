@@ -1,6 +1,7 @@
 // FILE: lib/persistence/trustExecutionTransactionalPg.ts
 // Durable wallet authorization + sandbox receipt state — institutional PG or validated Passport hybrid.
 
+import { blocksHostedPreviewPersistence } from "@/lib/persistence/hostedPreviewPolicy";
 import {
   isPassportDirectPostgresEnabled,
   resolvePassportDirectPostgresUrl,
@@ -50,6 +51,7 @@ function resolveInstitutionalOrStagingSovereignUrl(
 export function resolveTrustExecutionTransactionalPg(
   env: Record<string, string | undefined> = process.env,
 ): TrustExecutionTransactionalPgResolution | null {
+  if (blocksHostedPreviewPersistence(env)) return null;
   const sovereignUrl = resolveInstitutionalOrStagingSovereignUrl(env);
   if (sovereignUrl) {
     const envClass = parseSovereignEnvClass(env);

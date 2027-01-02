@@ -118,6 +118,8 @@ export async function evaluatePortableExportCurrentValidity(input: {
   trustAnchorPublicJwk: JsonWebKey;
   /** When set, sovereign PG enforces Launchpad receipt binding (fail closed). */
   expectedApplicationId?: string | null;
+  /** ID from the committed sovereign outcome, never from a caller parameter. */
+  sovereignApplicationId?: string;
   env?: Record<string, string | undefined>;
   now?: Date;
 }): Promise<PortableExportValidityEvaluation> {
@@ -125,7 +127,7 @@ export async function evaluatePortableExportCurrentValidity(input: {
   const now = input.now ?? new Date();
   const expectedEnvironment = verifierEnvironment(input.record);
 
-  if (persistenceUsesDirectPostgres()) {
+  if (!input.sovereignApplicationId && persistenceUsesDirectPostgres(env)) {
     const authoritative = await resolveAuthoritativeApplicationIdForIssuance({
       verificationDecisionId: input.record.verification_decision_id,
       partnerId: input.record.partner_id,
@@ -140,13 +142,13 @@ export async function evaluatePortableExportCurrentValidity(input: {
     });
   }
 
-  if (getSovereignStagingPgPool(env)) {
+  if (input.sovereignApplicationId || getSovereignStagingPgPool(env)) {
     const evaluation = await evaluateSovereignCurrentValidity({
       record: input.record,
       signedIssuerAuthority: input.signedIssuerAuthority,
       trustAnchorPublicJwk: input.trustAnchorPublicJwk,
       expectedEnvironment,
-      expectedApplicationId: input.expectedApplicationId,
+      expectedApplicationId: input.sovereignApplicationId ?? input.expectedApplicationId,
       env,
       now,
     });

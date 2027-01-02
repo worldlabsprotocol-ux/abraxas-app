@@ -74,6 +74,7 @@ export function waitForGoogleTranslateCombo(maxMs = 8000): Promise<HTMLSelectEle
 export async function applyGoogleTranslateLanguage(code: string): Promise<boolean> {
   const sel = await waitForGoogleTranslateCombo();
   if (!sel) return false;
+  if (!Array.from(sel.options).some(option => option.value === code)) return false;
   sel.value = code;
   sel.dispatchEvent(new Event("change"));
   return true;

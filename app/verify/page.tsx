@@ -14,7 +14,7 @@ import { VerifyClient } from "./VerifyClient";
 import { resolveRegistryAsset } from "@/lib/data/registryAssets";
 
 interface PageProps {
-  searchParams?: { q?: string; mode?: string };
+  searchParams?: { q?: string; mode?: string; receipt_id?: string; app?: string; trust_challenge?: string };
 }
 
 const DEVELOPER_MODES = new Set(["developer", "receipt", "registry", "credential", "policy"]);
@@ -34,20 +34,30 @@ export default function VerifyPage({ searchParams }: PageProps) {
     }
   }
 
-  const developer = isDeveloperWorkbench(searchParams?.mode);
+  const requestedReceipt = searchParams?.receipt_id;
+  const receiptId = searchParams?.mode === "receipt" && typeof requestedReceipt === "string" &&
+    /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(requestedReceipt) ? requestedReceipt : undefined;
+  const app = searchParams?.app;
+  const challenge = searchParams?.trust_challenge;
+  const contextId = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/;
+  const launchpadHref = receiptId && typeof app === "string" && typeof challenge === "string" &&
+    contextId.test(app) && contextId.test(challenge)
+    ? "/developers/launchpad?" + new URLSearchParams({ app, view: "test", trust_app: app, trust_challenge: challenge })
+    : undefined;
+  const developer = !receiptId && isDeveloperWorkbench(searchParams?.mode);
 
   if (!developer) {
     return (
-      <AbxPageShell accent="verify" maxWidth={720}>
+      <AbxPageShell hidePrimaryAction accent="verify" maxWidth={720}>
         <div style={{ padding: "clamp(1.25rem, 4vw, 2rem) clamp(1rem, 3vw, 1.5rem) clamp(2rem, 6vw, 3rem)" }}>
-          <IndependentVerificationFlow />
+          <IndependentVerificationFlow receiptId={receiptId} launchpadHref={launchpadHref} key={receiptId ?? "default"} />
         </div>
       </AbxPageShell>
     );
   }
 
   return (
-    <AbxPageShell accent="verify">
+    <AbxPageShell hidePrimaryAction accent="verify">
       <VerifyPageIntro />
       <div style={{ maxWidth: 1180, margin: "0 auto", padding: "0 clamp(1rem, 3vw, 2rem) clamp(1rem, 3vw, 2rem)" }}>
         <p style={{
@@ -58,7 +68,7 @@ export default function VerifyPage({ searchParams }: PageProps) {
           margin: "0 0 1rem",
           maxWidth: 640,
         }}>
-          <Link href="/verify" style={{ color: "var(--accent)", fontWeight: 700, textDecoration: "none" }}>
+          <Link href="/verify" className="abx-brand-text-link">
             ← Back to independent verify
           </Link>
         </p>

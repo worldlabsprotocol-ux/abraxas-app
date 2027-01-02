@@ -68,18 +68,21 @@ describe("public home flow manifest", () => {
     expect(corpus).not.toMatch(/Try the live experience/);
   });
 
-  it("keeps former top-level nav destinations one click away", () => {
+  it("keeps core customer destinations in the simplified top navigation", () => {
     const menuLabels = PUBLIC_NAV_MENUS.flatMap((g) => g.links.map((l) => l.label));
-    expect(menuLabels).toContain("Documentation");
-    expect(menuLabels).toContain("Verify independently");
-    expect(menuLabels).toContain("Public demo");
+    expect(menuLabels).toContain("Check a proof");
+    expect(menuLabels).toContain("Passport");
+    expect(menuLabels).toContain("Token Check");
+    expect(menuLabels).toContain("Launchpad");
+    expect(menuLabels).toContain("Account");
+    expect(menuLabels).not.toContain("Public demo");
+    expect(menuLabels).not.toContain("Documentation");
     expect(PUBLIC_NAV_EXPLORE_LINKS.map((link) => link.label)).toEqual([
-      "Independent verify",
+      "Check a proof",
       "Pricing",
       "Launchpad",
-      "Partner Flow",
+      "Passport",
       "Docs",
-      "Capability map",
     ]);
     expect(PUBLIC_NAV_MAP_LINKS.some((link) => link.href === "/integrate")).toBe(true);
   });

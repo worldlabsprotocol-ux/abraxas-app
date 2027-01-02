@@ -2,6 +2,8 @@
  * Sovereign native account persistence — real PostgreSQL (no Supabase SDK).
  * CI: sovereign-native-account-pg job. Local: ABRAXAS_DATABASE_URL + apply migrations script.
  */
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { resetAbraxasPgPoolForTests } from "@/lib/persistence/pgPool";
@@ -165,4 +167,44 @@ describe.runIf(integrationEnabled && Boolean(databaseUrl))("sovereign native acc
       expect(workspace?.applications.length).toBeGreaterThan(0);
     },
   );
+  it("only allows the intended recipient to decline a live invitation without creating membership", async () => {
+    const migration = await readFile(new URL("../../../supabase/migrations/160_partner_organization_team.sql", import.meta.url), "utf8");
+    const owner = "abx_ac_" + randomUUID().replaceAll("-", "");
+    const recipient = "abx_ac_" + randomUUID().replaceAll("-", "");
+    const other = "abx_ac_" + randomUUID().replaceAll("-", "");
+    const partner = "decline-invitation-fixture";
+    await admin.query("begin");
+    try {
+      await admin.query(`do $roles$ begin
+        if not exists (select 1 from pg_roles where rolname='anon') then create role anon; end if;
+        if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated; end if;
+        if not exists (select 1 from pg_roles where rolname='service_role') then create role service_role; end if;
+      end $roles$`);
+      await admin.query(migration.replace(/^begin;\s*$/m, "").replace(/^commit;\s*$/m, ""));
+      await admin.query("insert into public.abraxas_accounts (account_id) values ($1), ($2), ($3)", [owner, recipient, other]);
+      await admin.query("insert into public.abraxas_account_partner_memberships (account_id,partner_id,role) values ($1,$2,'owner')", [owner, partner]);
+      const execute = async (actor: string, action: string, target: string | null, invite: string | null, organization = partner) =>
+        (await admin.query("select public.abraxas_partner_team($1,$2,$3,$4,$5,$6) as result",
+          [actor, action, organization, target, action === "invite" ? "operator" : null, invite])).rows[0].result;
+      expect(await execute(owner, "invite", recipient, null)).toEqual({ ok: true });
+      const inbox = await execute(recipient, "inbox", null, null);
+      const id = inbox.invitations[0].id;
+      const unavailable = { ok: false, code: "invitation_unavailable" };
+      expect(await execute(other, "decline", null, id)).toEqual(unavailable);
+      expect(await execute(recipient, "decline", null, id, "other-tenant")).toEqual(unavailable);
+      expect(await execute(recipient, "decline", null, id)).toEqual({ ok: true });
+      expect(await execute(recipient, "accept", null, id)).toEqual(unavailable);
+      expect(await execute(recipient, "decline", null, id)).toEqual(unavailable);
+      expect((await execute(recipient, "inbox", null, null)).invitations).toEqual([]);
+      expect((await admin.query("select action from public.abraxas_partner_team_events where invitation_id=$1 and actor_account_id=$2", [id, recipient])).rows).toEqual([{ action: "decline" }]);
+      expect((await admin.query("select 1 from public.abraxas_account_partner_memberships where account_id=$1", [recipient])).rowCount).toBe(0);
+      expect((await admin.query("select 1 from public.abraxas_account_partner_membership_grants where account_id=$1", [recipient])).rowCount).toBe(0);
+      expect(await execute(owner, "invite", recipient, null)).toEqual({ ok: true });
+      const renewed = (await execute(recipient, "inbox", null, null)).invitations[0].id;
+      await admin.query("update public.abraxas_partner_team_invites set expires_at=now()-interval '1 hour' where id=$1", [renewed]);
+      expect(await execute(recipient, "decline", null, renewed)).toEqual(unavailable);
+    } finally {
+      await admin.query("rollback");
+    }
+  });
 });

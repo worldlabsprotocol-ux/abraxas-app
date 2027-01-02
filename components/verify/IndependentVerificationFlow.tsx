@@ -3,6 +3,7 @@
 // Default /verify experience — plain language, two choices, no tab maze.
 
 import Link from "next/link";
+import { fetchBuilderPortableExport } from "@/lib/developers/builderPortableReceiptExport";
 import styles from "./IndependentVerificationFlow.module.css";
 import { useCallback, useEffect, useId, useState } from "react";
 import { Btn } from "@/components/redesign/ui";
@@ -19,6 +20,7 @@ import {
   INDEPENDENT_VERIFY_PASTE_COPY,
   VERIFICATION_FIRST_PARTNER_PATH,
 } from "@/lib/integrate/partnerJourney";
+import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import { VerificationFirstPartnerPathCard } from "@/components/verify/VerificationFirstPartnerPathCard";
 
 const FONT = "'Inter',system-ui,sans-serif";
@@ -131,8 +133,9 @@ function SummaryBlock({ label, value }: { label: string; value: string }) {
 
 type Step = "choose" | "paste" | "result";
 
-export function IndependentVerificationFlow() {
+export function IndependentVerificationFlow({ receiptId, launchpadHref }: { receiptId?: string; launchpadHref?: string } = {}) {
   const advancedId = useId();
+  const [hydrated, setHydrated] = useState(false);
   const [demoReady, setDemoReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
@@ -149,6 +152,8 @@ export function IndependentVerificationFlow() {
   const [tradeEdgeSignal, setTradeEdgeSignal] = useState(false);
 
   useEffect(() => {
+    setHydrated(true);
+    if (receiptId) return;
     let cancelled = false;
     (async () => {
       try {
@@ -163,7 +168,7 @@ export function IndependentVerificationFlow() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [receiptId]);
 
   const applyPayload = useCallback((json: VerifyPayload, teaching: boolean) => {
     setResult({
@@ -241,6 +246,51 @@ export function IndependentVerificationFlow() {
     }
   }, [running]);
 
+  const verifyBundle = useCallback(async (bundle: unknown) => {
+    const res = await fetch("/api/developers/verification-first/verify-bundle", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ bundle }),
+    });
+    const json = (await res.json()) as VerifyPayload & { error?: string };
+    return { ok: res.ok && json.ok && Boolean(json.plain), json };
+  }, []);
+
+  const loadSavedReceipt = async (check = false) => {
+    if (!receiptId || running) return;
+    setRunning(true);
+    setErr(null);
+    setPasteHint(null);
+    try {
+      const outcome = await fetchBuilderPortableExport(receiptId);
+      if (!outcome.ok) {
+        setErr(outcome.error === "receipt_not_found"
+          ? "We could not find a shareable proof for this ID. Check the ID or open the proof file. If it came from a test run, check it in Launchpad."
+          : "This receipt’s portable bundle could not be loaded. Retry or paste an exported copy.");
+        return;
+      }
+      if (check) {
+        setStep("result");
+        const { ok, json } = await verifyBundle(outcome.bundle);
+        if (ok) applyPayload(json, false);
+        else {
+          setStep("choose");
+          setErr("We couldn’t check this receipt. Try again or open the receipt file for an independent check.");
+        }
+        return;
+      }
+      setTradeEdgeSignal(false);
+      setPasteRaw(JSON.stringify(outcome.bundle, null, 2));
+      setPasteHint("Receipt loaded. Run the verification checks to see its current status.");
+      setStep("paste");
+    } catch {
+      setStep("choose");
+      setErr("The receipt check could not finish. Check your connection and try again.");
+    } finally {
+      setRunning(false);
+    }
+  };
+
   const runPaste = useCallback(async () => {
     setTradeEdgeSignal(false);
     if (running) return;
@@ -266,15 +316,9 @@ export function IndependentVerificationFlow() {
         setTradeEdgeSignal(true);
         return;
       }
-      const bundle = parsed as PortableVerificationBundle;
       setStep("result");
-      const res = await fetch("/api/developers/verification-first/verify-bundle", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bundle }),
-      });
-      const json = (await res.json()) as VerifyPayload & { ok: boolean; error?: string };
-      if (!res.ok || !json.ok || !json.plain) {
+      const { ok, json } = await verifyBundle(parsed);
+      if (!ok) {
         const code = json.error ?? "invalid_bundle";
         setStep("paste");
         if (code === "invalid_json" || code === "invalid_portable_bundle") {
@@ -286,14 +330,14 @@ export function IndependentVerificationFlow() {
         }
         return;
       }
-      applyPayload(json, false);
+      applyPayload(json, pasteHint === INDEPENDENT_VERIFY_PASTE_COPY.sampleLoadedHint);
     } catch {
       setStep("paste");
       setErr("Could not reach the receipt verifier. Your paste is still here. Try again when connected.");
     } finally {
       setRunning(false);
     }
-  }, [applyPayload, pasteRaw, running]);
+  }, [applyPayload, pasteHint, pasteRaw, running, verifyBundle]);
 
   const reset = () => {
     setTradeEdgeSignal(false);
@@ -312,7 +356,9 @@ export function IndependentVerificationFlow() {
   };
 
   return (
-    <div style={{ display: "grid", gap: "1.15rem", maxWidth: 640, width: "100%" }}>
+    <div style={{ display: "grid", gap: "1.15rem", maxWidth: 640, width: "100%", minWidth: 0, overflowWrap: "anywhere" }}>
+      <CustomerJourneyNav current="verify" launchpadHref={launchpadHref} />
+      {launchpadHref ? <Link href={launchpadHref} className="abx-brand-text-link">Back to this application in Launchpad</Link> : null}
       {step !== "result" && (
         <header>
           <h1
@@ -334,10 +380,20 @@ export function IndependentVerificationFlow() {
         </header>
       )}
 
-      {loadError && step === "choose" && (
-        <StatusBanner tone="error" title="Demo unavailable">
-          {loadError}
-        </StatusBanner>
+      {receiptId && step === "choose" && (
+        <div style={{ overflowWrap: "anywhere" }}>
+          <p>Check the evidence included with this saved receipt. For an independent check, use a trusted source you obtained separately.</p>
+          <Btn size="md" disabled={!hydrated || running} onClick={() => void loadSavedReceipt(true)}>
+            {running ? "Checking receipt…" : "Check saved receipt"}
+          </Btn>
+          <details style={{ marginTop: "0.65rem" }}>
+            <summary>Receipt details</summary>
+            <p><code translate="no" className="notranslate">{receiptId}</code></p>
+            <Btn size="sm" variant="secondary" disabled={!hydrated || running} onClick={() => void loadSavedReceipt()}>
+              {running ? "Loading receipt…" : "Load saved receipt"}
+            </Btn>
+          </details>
+        </div>
       )}
 
       {running && step === "result" && !result && (
@@ -346,23 +402,49 @@ export function IndependentVerificationFlow() {
         </StatusBanner>
       )}
 
-      {step === "choose" && !result && !running && (
+      {step === "choose" && !result && !running && !receiptId && (
         <div style={{ display: "grid", gap: "0.65rem" }}>
-          <Btn size="md" variant="primary" disabled={!demoReady} onClick={() => void runDemo()}>
-            {INDEPENDENT_VERIFY_ENTRY_COPY.useDemoLabel}
-          </Btn>
-          <Btn size="md" variant="secondary" onClick={openPaste}>
-            {INDEPENDENT_VERIFY_ENTRY_COPY.pasteLabel}
-          </Btn>
+
+          <Btn size="md" onClick={openPaste}>Open a receipt file</Btn>
+          <details>
+            <summary>Practice example</summary>
+            <p>Practice with a sample receipt made for learning.</p>
+            {loadError && <p role="status">{loadError}</p>}
+            <Btn size="sm" variant="secondary" disabled={!demoReady} onClick={() => void runDemo()}>
+              {INDEPENDENT_VERIFY_ENTRY_COPY.useDemoLabel}
+            </Btn>
+          </details>
         </div>
       )}
 
       {step === "paste" && !result && (
         <div style={{ display: "grid", gap: "0.65rem" }}>
           <p style={{ fontFamily: FONT, fontSize: "0.82rem", color: "var(--text-secondary)", margin: 0, lineHeight: 1.5 }}>
-            {INDEPENDENT_VERIFY_PASTE_COPY.lead}
+            Choose the receipt file you downloaded or paste its contents below. You don’t need a wallet or an account.
           </p>
-          <div>
+          <label style={{ display: "grid", gap: "0.35rem", minWidth: 0 }}>
+            Receipt file
+            <input type="file" accept=".json,application/json" disabled={running}
+              style={{ maxWidth: "100%" }}
+              onChange={event => {
+                const file = event.currentTarget.files?.[0];
+                if (!file) return;
+                event.currentTarget.value = "";
+                setPasteHint(null);
+                setTradeEdgeSignal(false);
+                setErr(null);
+                if (file.size > 5 * 1024 * 1024) {
+                  setErr("Choose a receipt file smaller than 5 MB.");
+                  return;
+                }
+                setRunning(true);
+                void file.text().then(content => setPasteRaw(content))
+                  .catch(() => setErr("We couldn’t open that file. Try selecting it again."))
+                  .finally(() => setRunning(false));
+              }} />
+          </label>
+          <details>
+            <summary>Technical format and teaching samples</summary>
             <p
               style={{
                 fontFamily: FONT,
@@ -392,11 +474,11 @@ export function IndependentVerificationFlow() {
             >
               {INDEPENDENT_VERIFY_PASTE_COPY.exampleJson}
             </pre>
-          </div>
+          </details>
           {err && (
-            <StatusBanner tone="error" title={INDEPENDENT_VERIFY_PASTE_COPY.errorTitle}>
+            <div id="paste-bundle-error"><StatusBanner tone="error" title="We couldn’t check this receipt">
               {err}
-            </StatusBanner>
+            </StatusBanner></div>
           )}
           {pasteHint && !err && (
             <StatusBanner tone="info" title="Sample ready">
@@ -405,17 +487,21 @@ export function IndependentVerificationFlow() {
           )}
           {tradeEdgeSignal && (
             <StatusBanner tone="info" title="Use Trade Edge for this signal">
-              This file contains a token comparison. Open <Link href="/trade-edge">Trade Edge</Link> and import the original file to verify it in your browser.
+              This file contains a token comparison. Open <Link href="/trade-edge" className="abx-brand-text-link">Trade Edge</Link> and import the original file to verify it in your browser.
             </StatusBanner>
           )}
           <textarea
+            translate="no"
+            className="notranslate"
+            aria-label="Receipt file contents"
             value={pasteRaw}
             onChange={(e) => {
               setPasteRaw(e.target.value);
+              setPasteHint(null);
               if (tradeEdgeSignal) setTradeEdgeSignal(false);
               if (err) setErr(null);
             }}
-            placeholder={INDEPENDENT_VERIFY_PASTE_COPY.placeholder}
+            placeholder="Or paste the receipt file contents here"
             rows={7}
             disabled={running}
             aria-invalid={err ? true : undefined}
@@ -435,17 +521,16 @@ export function IndependentVerificationFlow() {
           <Btn size="md" variant="primary" disabled={running || !pasteRaw.trim()} onClick={() => void runPaste()}>
             {running ? "Checking…" : INDEPENDENT_VERIFY_PASTE_COPY.checkLabel}
           </Btn>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
+          <details>
+            <summary>Practice with a teaching receipt</summary>
             <Btn size="sm" variant="ghost" disabled={running} onClick={() => void loadTeachingSample()}>
               {INDEPENDENT_VERIFY_PASTE_COPY.loadSampleLabel}
             </Btn>
             <Btn size="sm" variant="ghost" disabled={running || !demoReady} onClick={() => void runDemo()}>
               {INDEPENDENT_VERIFY_PASTE_COPY.useDemoInsteadLabel}
             </Btn>
-            <Btn size="sm" variant="ghost" disabled={running} onClick={() => setStep("choose")}>
-              Back
-            </Btn>
-          </div>
+          </details>
+          <Btn size="sm" variant="ghost" disabled={running} onClick={() => setStep("choose")}>Back</Btn>
         </div>
       )}
 
@@ -455,28 +540,30 @@ export function IndependentVerificationFlow() {
           title="Something went wrong"
           action={
             err.includes("Try again") ? (
-              <Btn size="sm" variant="secondary" disabled={running} onClick={() => void runDemo()}>
+              <Btn size="sm" variant="secondary" disabled={running} onClick={() => void (receiptId ? loadSavedReceipt(true) : runDemo())}>
                 Try again
               </Btn>
             ) : undefined
           }
         >
           {err}
+          {receiptId && <p><Link href="/verify" className="abx-brand-text-link">Check a downloaded receipt file</Link></p>}
         </StatusBanner>
       )}
 
       {result && (
         <div className={styles.result}>
           <VerdictHero plain={result.plain} teaching={result.teaching} />
+          {!result.teaching && <p>Online checks use the evidence included in the file. To verify independently, check the file with a trust source you received separately.</p>}
           <ReceiptChecks verification={result.verification} />
           <div className={styles.limitations}>
             <SummaryBlock label="Trust boundary" value={result.plain.limitations} />
           </div>
           <SummaryBlock label="What to do next" value={result.plain.next} />
 
-          <Btn size="md" variant="primary" onClick={reset}>
-            Try another receipt
-          </Btn>
+          {receiptId ? <Btn href="/verify" size="md">Check another receipt</Btn> : (
+            <Btn size="md" onClick={reset}>Try another receipt</Btn>
+          )}
 
           {result.teaching && (
             <details>
@@ -540,7 +627,7 @@ export function IndependentVerificationFlow() {
       {step === "choose" && !result && (
         <p style={{ fontFamily: FONT, fontSize: "0.72rem", color: "var(--text-muted)", margin: 0, lineHeight: 1.5 }}>
           {INDEPENDENT_VERIFY_ENTRY_COPY.footerNote}{" "}
-          <Link href="/verify?mode=developer" style={{ color: "var(--accent)", fontWeight: 600, textDecoration: "none" }}>
+          <Link href="/verify?mode=developer" className="abx-brand-text-link">
             Developer testing tools
           </Link>
         </p>

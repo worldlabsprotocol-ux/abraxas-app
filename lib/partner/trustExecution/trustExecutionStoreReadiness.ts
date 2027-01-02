@@ -1,6 +1,7 @@
 // FILE: lib/partner/trustExecution/trustExecutionStoreReadiness.ts
 // Read-only operational readiness for wallet authorization + receipt finalize stores.
 
+import { blocksHostedPreviewPersistence } from "@/lib/persistence/hostedPreviewPolicy";
 import { launchpadDurableExecutionStoreReady } from "@/lib/partner/launchpad/launchpadPersistence";
 import { getSovereignStagingPgPool } from "@/lib/persistence/boundary/sovereignStagingPg.runtime";
 import {
@@ -72,6 +73,11 @@ export async function assessTrustExecutionStoreReadiness(
     detail.push(`Passport hybrid binding rejected: ${hybridBinding.code}`);
   }
 
+  if (blocksHostedPreviewPersistence(env)) {
+    detail.push("Hosted Preview does not open operational database connections.");
+    return readiness;
+  }
+
   if (!resolved) {
     detail.push(
       "No durable trust-execution PostgreSQL binding. Configure institutional sovereign PostgreSQL or validated Passport hybrid (ABRAXAS_PASSPORT_TRANSACTION_PG + ABRAXAS_PASSPORT_DATABASE_URL).",
@@ -88,8 +94,8 @@ export async function assessTrustExecutionStoreReadiness(
   try {
     const ping = await pool.query("select 1 as ok");
     readiness.postgres_ping = ping.rows[0]?.ok === 1;
-  } catch (e) {
-    detail.push(`PostgreSQL ping failed: ${e instanceof Error ? e.message : String(e)}`);
+  } catch {
+    detail.push("Transactional PostgreSQL did not respond to the readiness check.");
     return readiness;
   }
 
@@ -199,17 +205,17 @@ export async function assessTrustExecutionStoreReadiness(
   }
   if (!readiness.launchpad_verification_requests_table) {
     detail.push(
-      `Missing public.partner_launchpad_verification_requests — required before harness receipts (dependency-ordered ${LAUNCHPAD_PERSISTENCE_SUPPLEMENT}).`,
+      `public.partner_launchpad_verification_requests is not visible to the readiness probe. Verify writer access and schema against ${LAUNCHPAD_PERSISTENCE_SUPPLEMENT}.`,
     );
   }
   if (!readiness.harness_receipt_table) {
     detail.push(
-      `Missing public.partner_launchpad_harness_receipts — apply dependency-ordered ${LAUNCHPAD_PERSISTENCE_SUPPLEMENT} on the transactional database (not the deprecated harness-only supplement).`,
+      `public.partner_launchpad_harness_receipts is not visible to the readiness probe. Verify writer access and schema against ${LAUNCHPAD_PERSISTENCE_SUPPLEMENT}.`,
     );
   }
   if (!readiness.launchpad_usage_events_table) {
     detail.push(
-      `Missing public.partner_launchpad_usage_events — required for recordSovereignVerificationRun (${LAUNCHPAD_PERSISTENCE_SUPPLEMENT}).`,
+      `public.partner_launchpad_usage_events is not visible to the readiness probe. Verify writer access and schema against ${LAUNCHPAD_PERSISTENCE_SUPPLEMENT}.`,
     );
   }
   if (

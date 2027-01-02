@@ -1,10 +1,14 @@
 "use client";
 // FILE: components/partner/launchpad/PartnerSovereignTrustExecutionPanel.tsx
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { customerApplicationsHref } from "@/lib/account/customerApplicationsHref";
+import type { PartnerTrustExecutionJourneyPhase } from "@/lib/partner/trustExecution/partnerTrustExecutionJourney";
+import { trustExecutionAttemptMessage } from "@/lib/partner/trustExecution/trustExecutionRecoveryCopy";
 import { ContentCard } from "@/components/redesign/RedesignContent";
 import { Btn } from "@/components/redesign/ui";
+import { BuilderPortableReceiptExportPanel } from "@/components/developers/BuilderPortableReceiptExportPanel";
 
 type IndependentVerificationView =
   | { currently_acceptable?: string; cryptographically_authentic?: boolean }
@@ -26,7 +30,7 @@ function resolveIndependentVerification(iv: IndependentVerificationView): {
 }
 
 type Journey = {
-  phase: string;
+  phase: PartnerTrustExecutionJourneyPhase;
   challenge_id: string;
   correlation_id: string;
   holder_url: string;
@@ -39,152 +43,164 @@ type Journey = {
   independent_verification?: IndependentVerificationView;
 };
 
-export function PartnerSovereignTrustExecutionPanel({ applicationId }: { applicationId: string }) {
+type Operation = "load" | "start" | "execute";
+type Failure = { message: string; code?: string; checkStatus?: boolean; access?: boolean };
+
+const statusLabels: Record<PartnerTrustExecutionJourneyPhase, string> = {
+  awaiting_holder_authorization: "Waiting for wallet approval",
+  authorized_pending_execution: "Ready to run",
+  executed: "Decision saved",
+  expired: "Request expired",
+  failed: "Check failed",
+};
+
+export function PartnerSovereignTrustExecutionPanel({ applicationId, partnerId }: { applicationId: string; partnerId?: string }) {
   const [wallet, setWallet] = useState("");
   const [journey, setJourney] = useState<Journey | null>(null);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [challengeId, setChallengeId] = useState<string | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const [operation, setOperation] = useState<Operation | null>(null);
+  const lock = useRef<Operation | null>(null);
+  const endpoint = `/api/launchpad/applications/${encodeURIComponent(applicationId)}/sovereign-trust-execution`;
 
-  const poll = useCallback(async (challengeId: string) => {
-    const res = await fetch(
-      `/api/launchpad/applications/${applicationId}/sovereign-trust-execution?challenge_id=${encodeURIComponent(challengeId)}`,
-      { credentials: "include" },
-    );
-    const data = await res.json() as { ok?: boolean; journey?: Journey; error?: string };
-    if (data.journey) setJourney(data.journey);
-    if (!res.ok) setError(data.error ?? "Could not load journey status");
-  }, [applicationId]);
-
-  const start = useCallback(async () => {
-    setBusy(true);
-    setError("");
+  const run = useCallback(async (kind: Operation, id?: string, address?: string) => {
+    if (lock.current) return;
+    lock.current = kind;
+    setOperation(kind);
+    setFailure(null);
     try {
-      const res = await fetch(`/api/launchpad/applications/${applicationId}/sovereign-trust-execution`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ holder_wallet_address: wallet.trim(), solana_network: "devnet" }),
-      });
-      const data = await res.json() as { ok?: boolean; journey?: Journey; code?: string; error?: string };
-      if (!res.ok || !data.journey) {
-        setError(data.error ?? data.code ?? "Could not start trust execution");
-        return;
-      }
-      setJourney(data.journey);
-    } finally {
-      setBusy(false);
-    }
-  }, [applicationId, wallet]);
-
-  const execute = useCallback(async () => {
-    if (!journey?.challenge_id) return;
-    setBusy(true);
-    setError("");
-    try {
-      const res = await fetch(`/api/launchpad/applications/${applicationId}/sovereign-trust-execution`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ execute: true, challenge_id: journey.challenge_id }),
-      });
+      const res = kind === "load"
+        ? await fetch(`${endpoint}?challenge_id=${encodeURIComponent(id!)}`, { credentials: "include", cache: "no-store" })
+        : await fetch(endpoint, {
+          method: "POST",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(kind === "execute"
+            ? { execute: true, challenge_id: id }
+            : { holder_wallet_address: address, solana_network: "devnet" }),
+        });
       const data = await res.json() as {
-        ok?: boolean;
         journey?: Journey;
-        independent_verification?: Journey["independent_verification"];
         code?: string;
-        error?: string;
+        independent_verification?: Journey["independent_verification"];
       };
-      if (!res.ok || !data.journey) {
-        setError(data.error ?? data.code ?? "Execution did not complete");
+      if (res.ok && data.journey?.challenge_id && (!id || data.journey.challenge_id === id)) {
+        const next = data.journey;
+        setJourney({ ...next, independent_verification: data.independent_verification ?? next.independent_verification });
+        setChallengeId(next.challenge_id);
+        if (kind === "start") {
+          const url = new URL(window.location.href);
+          url.searchParams.set("trust_app", applicationId);
+          url.searchParams.set("trust_challenge", next.challenge_id);
+          window.history.replaceState(window.history.state, "", url);
+        }
         return;
       }
-      setJourney({
-        ...data.journey,
-        independent_verification: data.independent_verification ?? data.journey.independent_verification,
+
+      if (res.status === 401 || (kind === "load" && [403, 404].includes(res.status))) {
+        setJourney(null);
+        setFailure({ message: "This request isn’t available with your current access. Open Applications to check your organization access.", code: data.code, access: true });
+      } else if (kind === "start") {
+        setFailure({ message: "We couldn’t start this request. Check the wallet address and your application access, then try again.", code: data.code });
+      } else {
+        setFailure({
+          message: kind === "load" ? "We couldn’t load this request. Check its status again."
+            : data.code && trustExecutionAttemptMessage(data.code) ||
+              "We couldn’t confirm the decision. Check the saved request before trying to run it again.",
+          code: data.code, checkStatus: true,
+        });
+      }
+    } catch {
+      setFailure({
+        message: kind === "start" ? "We couldn’t confirm that the wallet request was created. Check your connection and try again."
+          : "The connection was interrupted. Check the saved request before trying again.",
+        checkStatus: kind !== "start",
       });
     } finally {
-      setBusy(false);
+      lock.current = null;
+      setOperation(null);
     }
-  }, [applicationId, journey?.challenge_id]);
+  }, [applicationId, endpoint]);
+
+  useEffect(() => {
+    const search = new URLSearchParams(window.location.search);
+    const id = search.get("trust_challenge");
+    if (search.get("trust_app") === applicationId && id) {
+      setChallengeId(id);
+      void run("load", id);
+    }
+  }, [applicationId, run]);
+
+  const phase = journey?.phase;
+  const check = journey?.independent_verification ? resolveIndependentVerification(journey.independent_verification) : null;
+  const recoveryHref = partnerId
+    ? "/account/applications?" + new URLSearchParams({ recover_application: applicationId, recover_partner: partnerId }) + "#workspace-applications"
+    : "/account/applications#workspace-applications";
+  const completed = phase === "executed" && Boolean(journey?.receipt_id);
+  const canStart = !challengeId || phase === "expired";
+  const busy = operation !== null;
+  const status = operation === "load" ? "Checking saved request…" : operation === "start" ? "Creating wallet request…"
+    : operation === "execute" ? "Running the check…" : failure?.access ? "Access required"
+    : failure ? "Action interrupted" : phase ? statusLabels[phase] : "Draft";
 
   return (
-    <ContentCard title="Sovereign trust execution (sandbox)">
-      <p style={{ marginTop: 0, color: "var(--text-secondary)", lineHeight: 1.6, fontSize: "0.875rem" }}>
-        One connected journey: partner request, hosted holder authorization, then one evaluation on that same challenge.
-        If a signature is recorded but verification does not finalize it, execute again. The first record stays for audit, and a separate receipt finalizes only after the new signature verifies.
-      </p>
+    <ContentCard title="Run a sandbox check">
+      <p>Ask the wallet holder to approve the request, then check the application’s rules and save a signed receipt.</p>
+      <p role="status"><strong>{status}</strong></p>
+      {failure && (
+        <>
+          <p role="alert">{failure.message}</p>
+          {failure.code && <details><summary>Technical details</summary><code style={{ overflowWrap: "anywhere" }}>{failure.code}</code></details>}
+        </>
+      )}
 
-      <label style={{ display: "grid", gap: "0.35rem", marginBottom: "0.75rem", fontSize: "0.875rem" }}>
-        <span>Sandbox holder wallet (Solana devnet)</span>
-        <input
-          value={wallet}
-          onChange={(e) => setWallet(e.target.value)}
-          placeholder="Holder wallet address"
-          style={{
-            padding: "0.55rem 0.75rem",
-            borderRadius: 8,
-            border: "1px solid var(--border)",
-            background: "var(--surface-inset)",
-            color: "var(--text-primary)",
-          }}
-        />
-      </label>
-
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginBottom: "1rem" }}>
-        <Btn disabled={busy || !wallet.trim()} onClick={() => void start()}>
-          Request trust decision
-        </Btn>
-        {journey?.challenge_id && (
-          <Btn variant="secondary" disabled={busy} onClick={() => void poll(journey.challenge_id)}>
-            Refresh status
+      {failure?.access ? (
+        <Btn href={recoveryHref} size="sm">Check application access</Btn>
+      ) : failure?.checkStatus && challengeId ? (
+        <Btn disabled={busy} onClick={() => void run("load", challengeId)}>Check saved request</Btn>
+      ) : canStart ? (
+        <>
+          {phase === "expired" && <p>The wallet holder needs a new approval request.</p>}
+          <label style={{ display: "grid", gap: "0.35rem", marginBottom: "0.75rem", fontSize: "0.875rem" }}>
+            <span>Wallet to check (Solana devnet)</span>
+            <input
+              value={wallet}
+              onChange={(event) => setWallet(event.target.value)}
+              placeholder="Holder wallet address"
+              style={{ padding: "0.55rem 0.75rem", minWidth: 0, borderRadius: 8, border: "1px solid var(--border)",
+                background: "var(--surface-inset)", color: "var(--text-primary)" }}
+            />
+          </label>
+          <Btn disabled={busy || !wallet.trim()} onClick={() => void run("start", undefined, wallet.trim())}>
+            {phase === "expired" ? "Request new wallet approval" : "Request trust decision"}
           </Btn>
-        )}
-        {journey?.authorization_ref && journey.phase !== "executed" && (
-          <Btn disabled={busy} onClick={() => void execute()}>
-            Execute signed decision
-          </Btn>
-        )}
-      </div>
+        </>
+      ) : journey && phase === "awaiting_holder_authorization" ? (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+          <Btn href={journey.holder_url} newTab>Open holder authorization</Btn>
+          <Btn variant="secondary" disabled={busy} onClick={() => void run("load", journey.challenge_id)}>Refresh status</Btn>
+        </div>
+      ) : journey && phase === "authorized_pending_execution" && journey.authorization_ref ? (
+        <Btn disabled={busy} onClick={() => void run("execute", journey.challenge_id)}>Execute signed decision</Btn>
+      ) : challengeId && !completed && !busy ? (
+        <Btn onClick={() => void run("load", challengeId)}>Check saved request</Btn>
+      ) : null}
 
-      {error && <p style={{ color: "var(--danger, #f87171)", fontSize: "0.875rem" }}>{error}</p>}
-
-      {journey && (
-        <dl style={{ fontSize: "0.8125rem", display: "grid", gap: "0.35rem" }}>
-          <div><dt>Phase</dt><dd>{journey.phase}</dd></div>
-          <div><dt>Correlation</dt><dd>{journey.correlation_id}</dd></div>
-          <div>
-            <dt>Holder link</dt>
-            <dd>
-              <Link href={journey.holder_url} target="_blank" rel="noreferrer">
-                Open holder authorization
-              </Link>
-            </dd>
-          </div>
-          {journey.receipt_id && (
-            <div><dt>Receipt</dt><dd>{journey.receipt_id}</dd></div>
+      {journey && completed && journey.receipt_id && (
+        <>
+          <p>{journey.decision_result === "approved" ? "Approved" : journey.decision_result === "denied" ? "Declined" : "Decision recorded"} · <code style={{ overflowWrap: "anywhere" }}>{journey.receipt_id}</code></p>
+          <BuilderPortableReceiptExportPanel key={journey.receipt_id} receiptId={journey.receipt_id}
+            launchpadContext={{ applicationId, challengeId: journey.challenge_id }} />
+          <p><Link href={customerApplicationsHref({ organization: partnerId, application: applicationId })}>Find this application’s receipt history</Link></p>
+          {check && (
+            <details>
+              <summary>Technical check details</summary>
+              <p>{check.disclaimer ?? "Launchpad check details"}</p>
+              <p>Signature authentic: {String(check.result.cryptographically_authentic)}
+                {" · "}Acceptable: {check.result.currently_acceptable}</p>
+            </details>
           )}
-          {journey.independent_verification && (
-            <div>
-              <dt>Illustrative verifier (Launchpad)</dt>
-              <dd>
-                {(() => {
-                  const { disclaimer, result } = resolveIndependentVerification(
-                    journey.independent_verification!,
-                  );
-                  return (
-                    <>
-                      {disclaimer && (
-                        <p style={{ margin: "0 0 0.35rem", color: "var(--text-secondary)" }}>{disclaimer}</p>
-                      )}
-                      authentic={String(result.cryptographically_authentic)} · acceptable=
-                      {result.currently_acceptable}
-                    </>
-                  );
-                })()}
-              </dd>
-            </div>
-          )}
-        </dl>
+        </>
       )}
     </ContentCard>
   );

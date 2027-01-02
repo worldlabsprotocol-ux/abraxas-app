@@ -1,6 +1,7 @@
 // FILE: lib/persistence/boundary/trustDistribution/statusVersionCheckpoint.ts
 // Monotonic status_version for signed status statements — sovereign PG or Demo operational Postgres.
 
+import { blocksHostedPreviewPersistence } from "@/lib/persistence/hostedPreviewPolicy";
 import { supabaseProjectRefFromPostgresUrl } from "@/lib/supabase/projectRefs";
 import { querySovereignStagingPg } from "../sovereignStagingPg.runtime";
 import pg from "pg";
@@ -29,6 +30,7 @@ function resolveOperationalDemoDatabaseUrl(
 }
 
 function getOperationalDemoPgPool(env: Record<string, string | undefined>): Pool | null {
+  if (blocksHostedPreviewPersistence(env)) return null;
   const url = resolveOperationalDemoDatabaseUrl(env);
   if (!url) return null;
   if (!operationalPool) {
@@ -99,10 +101,11 @@ async function bumpCheckpointOnPool(
 export async function nextSignedStatusVersion(input: {
   receiptId: string;
   env?: Record<string, string | undefined>;
+  sovereignOnly?: boolean;
 }): Promise<number | { error: string }> {
   const env = input.env ?? process.env;
 
-  if (persistenceUsesDirectPostgres(env)) {
+  if (!input.sovereignOnly && persistenceUsesDirectPostgres(env)) {
     try {
       const { queryAbraxasPg } = await import("@/lib/persistence/pgPool");
       const { rows } = await queryAbraxasPg<{ status_version: number }>(
@@ -131,6 +134,7 @@ export async function nextSignedStatusVersion(input: {
   if (!("error" in sovereign)) {
     return sovereign.rows[0]?.status_version ?? 1;
   }
+  if (input.sovereignOnly) return { error: "status_checkpoint_unavailable" };
 
   const demoPool = getOperationalDemoPgPool(env);
   if (demoPool) {

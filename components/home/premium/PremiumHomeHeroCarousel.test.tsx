@@ -40,6 +40,6 @@ describe("homepage introduction", () => {
       .mockResolvedValueOnce({ json: async () => ({ auth_mode: "ephemeral_wallet" }) })
       .mockResolvedValueOnce({ json: async () => ({ authenticated: true }) }));
     render(<PremiumHomeHeroCarousel />);
-    await waitFor(() => expect(screen.getByRole("link", { name: "Continue building" })).toHaveAttribute("href", "#build-with-abraxas"));
+    await waitFor(() => expect(screen.getByRole("link", { name: "Continue" })).toHaveAttribute("href", "#build-with-abraxas"));
   });
 });

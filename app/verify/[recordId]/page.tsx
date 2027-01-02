@@ -49,7 +49,7 @@ export default function VerifyRecordPage({ params }: PageProps) {
   if (!asset) notFound();
 
   return (
-    <AbxPageShell accent="verify">
+    <AbxPageShell hidePrimaryAction accent="verify">
       <VerifyRecordStatic recordId={asset.abxId} />
     </AbxPageShell>
   );

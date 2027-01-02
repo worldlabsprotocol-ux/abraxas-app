@@ -28,12 +28,14 @@ import {
   ACCOUNT_HUB_TITLE,
   ACCOUNT_HOLDER_SIGN_IN_REQUIRED,
 } from "@/lib/account/accountHubCopy";
+import { useAccountOverview } from "@/lib/hooks/useAccountOverview";
+import { nativeAccountApplicationsHref } from "@/lib/account/nativeAccountSignInEntry";
 import { AccountUseCaseHub } from "@/components/account/AccountUseCaseHub";
-import { AccountSessionsNotice } from "@/components/account/AccountSessionsNotice";
+import { ABRAXAS_FONT_MONO, ABRAXAS_FONT_SANS } from "@/lib/abraxasTypography";
 
-const FONT = "'Inter',system-ui,-apple-system,sans-serif";
-const MONO = "'JetBrains Mono','SF Mono',ui-monospace,monospace";
-const ACCENT = "#10B981";
+const FONT = ABRAXAS_FONT_SANS;
+const MONO = ABRAXAS_FONT_MONO;
+const ACCENT = "var(--accent, #C4A962)";
 
 function formatIdentityStatus(status: string | undefined): string {
   if (!status) return "Not started";
@@ -43,6 +45,7 @@ function formatIdentityStatus(status: string | undefined): string {
 function AccountInner() {
   const { suiAddress, session, isAuthenticated } = useSuiAuth();
   const email = session?.email;
+  const { data: overview, isPending: accountLoading, isError: accountUnavailable, refetch: retryAccount } = useAccountOverview();
 
   const {
     data: trust,
@@ -58,17 +61,32 @@ function AccountInner() {
 
   if (!isAuthenticated || !suiAddress) {
     return (
-      <RedesignPage accent="neutral" maxWidth={720}>
-      <CustomerJourneyNav current="Account" />
+      <RedesignPage hidePrimaryAction accent="neutral" maxWidth={720}>
         <PageHeader
           eyebrow={ACCOUNT_HUB_EYEBROW}
           title={ACCOUNT_HUB_TITLE}
-          subtitle={ACCOUNT_HOLDER_SIGN_IN_REQUIRED}
+          subtitle="Open your applications, manage your organizations, or use your Passport."
         />
-        <ContentCard>
-          <HolderAccessPanel />
-        </ContentCard>
-        <AccountUseCaseHub emphasizeIfUnset={false} />
+        <CustomerJourneyNav current="account" />
+        {accountLoading ? <p role="status">Checking whether you’re signed in…</p> : accountUnavailable ? (
+          <ContentCard title="We couldn’t check your account">
+            <Btn size="sm" onClick={() => void retryAccount()}>Try again</Btn>
+          </ContentCard>
+        ) : overview?.native_account.authenticated && overview.native_account.account_id ? (
+          <>
+            <p role="status">You’re signed in to your Abraxas account.</p>
+            <AccountUseCaseHub />
+          </>
+        ) : (
+          <ContentCard title="Sign in to your Abraxas account">
+            <Btn size="sm" href={nativeAccountApplicationsHref()}>Sign in with your wallet</Btn>
+            <details style={{ marginTop: "0.75rem" }}>
+              <summary>Other Passport sign-in options</summary>
+              <p>{ACCOUNT_HOLDER_SIGN_IN_REQUIRED}</p>
+              <HolderAccessPanel />
+            </details>
+          </ContentCard>
+        )}
       </RedesignPage>
     );
   }
@@ -110,21 +128,19 @@ function AccountInner() {
     : null;
 
   return (
-    <RedesignPage accent="neutral" maxWidth={720}>
+    <RedesignPage hidePrimaryAction accent="neutral" maxWidth={720}>
       <PageHeader
         eyebrow={ACCOUNT_HUB_EYEBROW}
         title={ACCOUNT_HUB_TITLE}
         subtitle={ACCOUNT_HUB_SUBHEAD}
       />
 
-      <div style={{ marginBottom: "1rem" }}>
-        <AccountSessionsNotice />
-      </div>
+      <CustomerJourneyNav current="account" />
 
       <AccountUseCaseHub />
 
       <ContentCard title="Wallet">
-        <code style={{ fontFamily: MONO, fontSize: "0.72rem", color: "var(--text-secondary)", wordBreak: "break-all" }}>
+        <code translate="no" className="notranslate" style={{ fontFamily: MONO, fontSize: "0.72rem", color: "var(--text-secondary)", wordBreak: "break-all" }}>
           {suiAddress}
         </code>
         {email && (
@@ -175,31 +191,24 @@ function AccountInner() {
             />
           </div>
 
-          <ContentCard title="Passport shortcuts">
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-              <Btn href="/passport" size="sm">Open Passport →</Btn>
-              <Btn href="/account/credentials" variant="secondary" size="sm">
-                Credentials hub
-              </Btn>
-              <Btn href={HOLDER_VERIFY_DEFAULT_PATH} variant="secondary" size="sm">
-                Registry lookup
-              </Btn>
-              <Btn href={HOLDER_VERIFY_CREDENTIAL_PATH} variant="ghost" size="sm">
-                Test credential JWT
-              </Btn>
-              <Btn href="/account/applications" variant="ghost" size="sm">
-                Applications
-              </Btn>
-            </div>
+          <ContentCard title="Your credentials">
+            <Btn href="/account/credentials" size="sm">View credentials</Btn>
+            <details style={{ marginTop: "0.75rem" }}>
+              <summary>Advanced Passport checks</summary>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginTop: "0.5rem" }}>
+                <Btn href={HOLDER_VERIFY_DEFAULT_PATH} variant="secondary" size="sm">Look up a record</Btn>
+                <Btn href={HOLDER_VERIFY_CREDENTIAL_PATH} variant="secondary" size="sm">Check a credential file</Btn>
+              </div>
+            </details>
           </ContentCard>
 
-          <ContentCard title="On chain passport (devnet)">
+          <ContentCard title="Passport test network">
             <p style={{ fontFamily: FONT, fontSize: "0.82rem", color: "var(--text-secondary)", lineHeight: 1.7, margin: 0 }}>
               {trust.on_chain.provisioned
                 ? <>Provisioned · object {trust.on_chain.object_id?.slice(0, 12)}…</>
-                : "Not yet provisioned on Sui devnet."}
+                : "No Passport record has been created on the Sui test network."}
               {" "}
-              <Link href="/passport" style={{ color: ACCENT, fontWeight: 600 }}>Manage on Passport →</Link>
+              <Link href="/passport" className="abx-brand-text-link">Manage in Passport</Link>
             </p>
           </ContentCard>
         </>
@@ -211,8 +220,8 @@ function AccountInner() {
 function Stat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
   return (
     <div style={{
-      padding: "1rem", borderRadius: 14,
-      background: "var(--surface)", border: "1px solid var(--border)",
+      padding: "1rem", borderRadius: 12,
+      background: "var(--surface-raised)", border: "1px solid var(--border)",
     }}>
       <div style={{
         fontFamily: FONT, fontSize: "1.25rem", fontWeight: 800,

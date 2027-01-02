@@ -16,7 +16,7 @@ vi.mock("@/lib/partner/launchpad/apiHelpers", async () => {
   };
 });
 
-vi.mock("@/lib/partner/launchpad/resolveLaunchpadApplication", () => ({
+vi.mock("@/lib/partner/launchpad/resolveLaunchpadApplication.server", () => ({
   getLaunchpadApplicationForPartner: (...args: unknown[]) => getAppMock(...args),
 }));
 

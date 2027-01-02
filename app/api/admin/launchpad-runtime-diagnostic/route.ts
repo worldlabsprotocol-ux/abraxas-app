@@ -145,5 +145,12 @@ export async function GET(req: NextRequest) {
     inspectPool(getAbraxasPgPool),
     inspectNativeStorage(),
   ]);
-  return respond({ readiness, writer, native_storage: nativeStorage });
+  return respond({
+    readiness,
+    writer,
+    // Harness receipt writes use the institutional readiness pool, not the Abraxas pool alone.
+    harness_writer: readiness,
+    writer_binding: readiness.status === "unconfigured" ? "abraxas_only" : "institutional_readiness_pool",
+    native_storage: nativeStorage,
+  });
 }

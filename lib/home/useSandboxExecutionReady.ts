@@ -1,42 +1,32 @@
-// FILE: lib/home/useSandboxExecutionReady.ts
-
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { isTrustExecutionSandboxDegraded, type TrustExecutionStoreHealth } from "@/lib/home/trustExecutionHealth";
 
-type SandboxExecutionReadyState = {
-  loading: boolean;
-  /** False while loading or when persistence / challenge store is not ready for real execution. */
-  ready: boolean;
-};
-
-export function useSandboxExecutionReady(): SandboxExecutionReadyState {
-  const [loading, setLoading] = useState(!0);
-  const [ready, setReady] = useState(!1);
+export function useSandboxExecutionReady() {
+  const [attempt, setAttempt] = useState(0);
+  const [status, setStatus] = useState<{ attempt: number; ready: boolean } | null>(null);
+  const retry = useCallback(() => setAttempt(current => current + 1), []);
 
   useEffect(() => {
-    let cancelled = !1;
+    const controller = new AbortController();
     void (async () => {
       try {
-        const res = await fetch("/api/sovereign/health", { cache: "no-store" });
+        const res = await fetch("/api/sovereign/health", { cache: "no-store", signal: controller.signal });
         const json = (await res.json()) as { trust_execution_store?: TrustExecutionStoreHealth };
-        const degraded = isTrustExecutionSandboxDegraded(json.trust_execution_store);
-        if (!cancelled) {
-          setReady(degraded ? !1 : !0);
-          setLoading(!1);
+        if (!controller.signal.aborted) {
+          setStatus({ attempt, ready: !isTrustExecutionSandboxDegraded(json.trust_execution_store) });
         }
       } catch {
-        if (!cancelled) {
-          setReady(!1);
-          setLoading(!1);
-        }
+        if (!controller.signal.aborted) setStatus({ attempt, ready: false });
       }
     })();
-    return () => {
-      cancelled = !0;
-    };
-  }, []);
+    return () => controller.abort();
+  }, [attempt]);
 
-  return { loading, ready };
+  return {
+    loading: status?.attempt !== attempt,
+    ready: status?.attempt === attempt && status.ready,
+    retry,
+  };
 }

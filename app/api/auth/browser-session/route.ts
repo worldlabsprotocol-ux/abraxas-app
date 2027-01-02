@@ -7,9 +7,10 @@ import { createClient } from "@supabase/supabase-js";
 import {
   attachBrowserSessionCookie,
   BROWSER_SESSION_COOKIE,
-  issueBrowserSessionToken,
+  issueBrowserSessionFromInput,
   resolveBrowserSession,
 } from "@/lib/auth/browserSession";
+import { workforceIdForGoogleSubject } from "@/lib/admin/workforceIdentity";
 import { verifyGoogleZkLoginIdToken } from "@/lib/auth/verifyZkLoginIdToken";
 
 const NO_STORE_HEADERS = {
@@ -95,7 +96,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "sui_address required when database is not configured" }, { status: 400, headers: NO_STORE_HEADERS });
   }
 
-  const token = await issueBrowserSessionToken(sui);
+  const token = await issueBrowserSessionFromInput({
+    legacySuiAddress: sui,
+    authMethod: "oauth",
+    ...(sbUrl && sbKey ? { googleWorkforceId: workforceIdForGoogleSubject(verified.sub) } : {}),
+  });
   if (!token) {
     return NextResponse.json({ error: "Session signing unavailable" }, { status: 503, headers: NO_STORE_HEADERS });
   }

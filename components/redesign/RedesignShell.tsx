@@ -7,11 +7,11 @@
 import { AbxAtmosphericBackground } from "@/components/design/AbxAtmosphericBackground";
 import { RedesignNav } from "./RedesignNav";
 
-export function RedesignShell({ children }: { children: React.ReactNode }) {
+export function RedesignShell({ children, hidePrimaryAction }: { children: React.ReactNode; hidePrimaryAction?: boolean }) {
   return (
     <div data-theme="dark" className="abx-institutional-shell">
       <AbxAtmosphericBackground />
-      <RedesignNav />
+      <RedesignNav hidePrimaryAction={hidePrimaryAction} />
       <main style={{ position: "relative", zIndex: 1 }}>
         {children}
       </main>

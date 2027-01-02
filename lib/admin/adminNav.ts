@@ -14,6 +14,13 @@ export interface AdminNavItem {
 /** Protocol console routes shown in the Phase 3b sidebar. */
 export const ADMIN_PROTOCOL_NAV_ITEMS: readonly AdminNavItem[] = [
   {
+    id: "workforce",
+    href: "/admin/workforce",
+    label: "Company workforce",
+    description: "Company roles, invitations, and administrative audit",
+    section: "operations",
+  },
+  {
     id: "dashboard",
     href: "/admin/dashboard",
     label: "Needs attention",

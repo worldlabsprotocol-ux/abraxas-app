@@ -7,7 +7,6 @@ import { useSuiAuthOptional } from "@/components/sui/SuiAuthProvider";
 import { PUBLIC_FONT_SANS, PUBLIC_NAV_PRIMARY_CTA } from "@/lib/design/publicSurface";
 import {
   PUBLIC_LAUNCH_APP_DEFAULT_HREF,
-  PUBLIC_LAUNCH_APP_LABEL,
   resolvePublicLaunchAppHref,
 } from "@/lib/nav/publicLaunchAppHref";
 
@@ -38,8 +37,6 @@ export function PublicNavLaunchAppLink() {
     holderPassportSignedIn: holderSignedIn,
   });
 
-  const label = PUBLIC_NAV_PRIMARY_CTA.label === "Launch App" ? PUBLIC_LAUNCH_APP_LABEL : PUBLIC_NAV_PRIMARY_CTA.label;
-
   return (
     <Link
       href={href || PUBLIC_LAUNCH_APP_DEFAULT_HREF}
@@ -55,7 +52,7 @@ export function PublicNavLaunchAppLink() {
         whiteSpace: "nowrap",
       }}
     >
-      {label}
+      {PUBLIC_NAV_PRIMARY_CTA.label}
     </Link>
   );
 }

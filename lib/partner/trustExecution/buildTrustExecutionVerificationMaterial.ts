@@ -67,6 +67,7 @@ export async function buildAuthoritativeVerificationMaterial(input: {
     evaluation,
     signedIssuerAuthorityEnvironment: signedIssuer.payload.environment,
     env: input.env,
+    sovereignOnly: true,
   });
   if (!("payload" in signedStatus)) {
     return { ok: false, code: signedStatus.reason };

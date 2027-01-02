@@ -22,6 +22,10 @@ describe("nativeAccountSignInEntry", () => {
     expect(nativeAccountApplicationsHref()).toBe(`/account/applications#${NATIVE_ACCOUNT_SIGN_IN_SECTION_ID}`);
   });
 
+  it("keeps the approved organization return destination on the sign-in link", () => {
+    expect(nativeAccountApplicationsHref("organizations")).toBe(`/account/applications?return_to=organizations#${NATIVE_ACCOUNT_SIGN_IN_SECTION_ID}`);
+  });
+
   it("dispatches open event when beginning journey", () => {
     const handler = vi.fn();
     window.addEventListener(NATIVE_ACCOUNT_SIGN_IN_OPEN_EVENT, handler);

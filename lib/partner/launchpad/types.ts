@@ -64,6 +64,7 @@ export interface LaunchpadApplicationRow {
 }
 
 export interface LaunchpadWorkspaceView {
+  can_create_application?: boolean;
   partner_id: string;
   display_name: string;
   environment: LaunchpadEnvironment;

@@ -61,7 +61,7 @@ export function PassportPageTabs({ active }: { active: PassportPageView }) {
 
   return (
     <nav aria-label="Passport sections" className="abx-passport-tabs" style={{
-      padding: "0.25rem", borderRadius: 999, marginBottom: "1.25rem",
+      padding: "0.25rem", borderRadius: 16, marginBottom: "1.25rem", flexWrap: "wrap", overflow: "visible",
       background: "var(--surface-inset)", border: "1px solid var(--border)",
     }}>
       {tabs.map(tab => (
@@ -74,7 +74,7 @@ export function PassportPageTabs({ active }: { active: PassportPageView }) {
             fontFamily: FONT, fontSize: "0.78rem", fontWeight: 700,
             background: active === tab.id ? ACCENT : "transparent",
             color: active === tab.id ? "#04130C" : "var(--text-secondary)",
-            flexShrink: 0,
+            display: "inline-flex", alignItems: "center", minHeight: 44, maxWidth: "100%", overflowWrap: "anywhere",
           }}
         >
           <span className="abx-passport-tab-long">{tab.label}</span>

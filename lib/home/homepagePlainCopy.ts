@@ -4,7 +4,7 @@
 export const HOMEPAGE_HERO_LEAD =
   "Your application can check a signed yes-or-no answer without receiving someone's personal documents.";
 
-export const HOMEPAGE_HERO_CTA_PRIMARY = "Start building";
+export const HOMEPAGE_HERO_CTA_PRIMARY = "Get started";
 export const HOMEPAGE_HERO_CTA_SECONDARY = "See how it works";
 
 export const HOMEPAGE_WORKSPACE_HEADING = "Create your test workspace";
@@ -38,7 +38,7 @@ export const HOMEPAGE_CLOSE_HEADING = "Ready to build?";
 export const HOMEPAGE_CLOSE_LEAD =
   "Create a workspace to test verification in your application.";
 
-export const HOMEPAGE_CTA_START_BUILDING = "Start building";
+export const HOMEPAGE_CTA_START_BUILDING = "Get started";
 export const HOMEPAGE_CTA_OPEN_WORKSPACE = "Open workspace";
 export const HOMEPAGE_CTA_SET_UP_WORKSPACE = "Set up workspace";
 export const HOMEPAGE_CTA_DEVELOPER_GUIDES = "Developer guides";

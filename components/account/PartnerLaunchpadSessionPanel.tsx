@@ -22,6 +22,7 @@ import {
   establishLaunchpadSessionWithAccount,
   establishLaunchpadSessionWithApiKey,
 } from "@/lib/partner/launchpad/launchpadSessionClient";
+import { AccountLaunchpadApplications } from "./AccountLaunchpadApplications";
 import { PartnerMembershipRecoveryPanel } from "@/components/account/PartnerMembershipRecoveryPanel";
 
 const FONT = ABRAXAS_FONT_SANS;
@@ -31,6 +32,7 @@ export function PartnerLaunchpadSessionPanel({
   signedIn,
   partnerId,
   environment,
+  membershipRole,
   applicationId,
   onSessionChange,
   showInstitutionalShortcuts = true,
@@ -42,6 +44,7 @@ export function PartnerLaunchpadSessionPanel({
   signedIn: boolean;
   partnerId?: string | null;
   environment?: "sandbox" | "production" | null;
+  membershipRole?: "owner" | "admin" | "operator" | null;
   applicationId?: string | null;
   onSessionChange: (authenticated: boolean) => void;
   showInstitutionalShortcuts?: boolean;
@@ -60,9 +63,13 @@ export function PartnerLaunchpadSessionPanel({
   const deferSignInToAccountCard = singlePageSignInFlow && onApplicationsPage;
 
   const refreshNativeSession = useCallback(async () => {
-    const res = await fetch("/api/auth/native/session", { credentials: "include" });
-    const data = (await res.json()) as { authenticated?: boolean };
-    setNativeAccountSignedIn(Boolean(data.authenticated));
+    try {
+      const res = await fetch("/api/auth/native/session", { credentials: "include", cache: "no-store" });
+      const data = (await res.json()) as { authenticated?: boolean; account_id?: string };
+      setNativeAccountSignedIn(res.ok && Boolean(data.authenticated && data.account_id));
+    } catch {
+      setNativeAccountSignedIn(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -78,7 +85,7 @@ export function PartnerLaunchpadSessionPanel({
     try {
       const result = await establishLaunchpadSessionWithApiKey(apiKeyInput);
       if (!result.ok) {
-        setError(result.error ?? "Could not attach Launchpad session");
+        setError("We couldn’t open Launchpad. Check the key or try again.");
         onSessionChange(false);
         return;
       }
@@ -98,22 +105,20 @@ export function PartnerLaunchpadSessionPanel({
       setError("");
       try {
         const result = await establishLaunchpadSessionWithAccount({
-          applicationId: input?.applicationId ?? applicationId,
+          applicationId: input ? input.applicationId : applicationId,
           partnerId: input?.partnerId ?? partnerId,
         });
         if (!result.ok) {
           if (result.status === 403) {
-            setError("Partner membership required. Request authorized access below or use a one-time API key.");
+            setError("Your account doesn’t have access to that organization. Check your invitations or request access below.");
           } else {
-            setError(result.error ?? "Could not attach Launchpad session");
+            setError("We couldn’t open that organization. Check your sign-in and try again.");
           }
-          onSessionChange(false);
           return;
         }
         onSessionChange(true);
       } catch {
-        setError("Could not attach Launchpad session");
-        onSessionChange(false);
+        setError("We couldn’t open that organization. Check your connection and try again.");
       } finally {
         setBusy(false);
       }
@@ -146,8 +151,11 @@ export function PartnerLaunchpadSessionPanel({
     setBusy(true);
     setError("");
     try {
-      await fetch("/api/launchpad/auth/session", { method: "DELETE", credentials: "include" });
+      const response = await fetch("/api/launchpad/auth/session", { method: "DELETE", credentials: "include" });
+      if (!response.ok) throw Error("session_end_failed");
       onSessionChange(false);
+    } catch {
+      setError("We couldn’t close organization access. Try again.");
     } finally {
       setBusy(false);
     }
@@ -155,35 +163,60 @@ export function PartnerLaunchpadSessionPanel({
 
   return (
     <div style={{ display: "grid", gap: "0.75rem" }}>
-      <div>
-        <div style={{ fontFamily: FONT, fontSize: "0.88rem", fontWeight: 800, color: "var(--text-primary)" }}>
-          {ACCOUNT_PARTNER_SESSION_TITLE}
+      {!singlePageSignInFlow && (
+        <div>
+          <div style={{ fontFamily: FONT, fontSize: "0.88rem", fontWeight: 800, color: "var(--text-primary)" }}>
+            {ACCOUNT_PARTNER_SESSION_TITLE}
+          </div>
+          <p style={{ fontFamily: FONT, fontSize: "0.78rem", color: "var(--text-secondary)", lineHeight: 1.6, margin: "0.35rem 0 0" }}>
+            {ACCOUNT_PARTNER_SESSION_BODY}
+          </p>
         </div>
-        <p style={{ fontFamily: FONT, fontSize: "0.78rem", color: "var(--text-secondary)", lineHeight: 1.6, margin: "0.35rem 0 0" }}>
-          {ACCOUNT_PARTNER_SESSION_BODY}
+      )}
+
+      {error && (
+        <p style={{ fontFamily: FONT, fontSize: "0.72rem", color: "#EF4444", margin: 0 }} role="alert">
+          {error}
         </p>
-      </div>
+      )}
 
       {signedIn ? (
+        <>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "center" }}>
           <span style={{ fontFamily: MONO, fontSize: "0.68rem", color: "var(--text-primary)" }}>
-            Operator session active
+            Organization access confirmed
             {partnerId ? ` · ${partnerId}` : ""}
+            {membershipRole ? ` · Role: ${membershipRole}` : ""}
             {environment ? ` · ${environment}` : ""}
           </span>
-          <Btn href={launchpadResumeHref(applicationId ?? undefined)} size="sm">
-            Open Launchpad
-          </Btn>
+          {(!onApplicationsPage || !partnerId) && (
+            <Btn href={launchpadResumeHref(applicationId ?? undefined)} size="sm">Open Launchpad</Btn>
+          )}
           <Btn size="sm" variant="secondary" disabled={busy} onClick={() => void signOutPartnerSession()}>
-            End operator session
+            Close organization access
           </Btn>
         </div>
+        {onApplicationsPage && partnerId && !busy && (
+          <AccountLaunchpadApplications key={partnerId} partnerId={partnerId}
+            canProvision={membershipRole === "owner" || membershipRole === "admin"} />
+        )}
+        {onApplicationsPage && nativeAccountSignedIn && linkedMemberships.some(m => m.partner_id !== partnerId) && (
+          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }} aria-label="Switch organization">
+            {linkedMemberships.filter(m => m.partner_id !== partnerId).map(m => (
+              <Btn key={m.partner_id} size="sm" variant="secondary" disabled={busy}
+                onClick={() => void signInWithAccount({ partnerId: m.partner_id })}>
+                Switch to {m.partner_id}
+              </Btn>
+            ))}
+          </div>
+        )}
+        </>
       ) : (
         <>
           {nativeAccountSignedIn && linkedMemberships.length > 0 ? (
             <div style={{ display: "grid", gap: "0.45rem" }}>
               <div style={{ fontFamily: FONT, fontSize: "0.78rem", fontWeight: 700, color: "var(--text-primary)" }}>
-                {ACCOUNT_PARTNER_LINKED_MEMBERSHIPS_TITLE}
+                {singlePageSignInFlow ? "Your organizations" : ACCOUNT_PARTNER_LINKED_MEMBERSHIPS_TITLE}
               </div>
               {linkedMemberships.map((m) => (
                 <div key={m.partner_id} style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "center" }}>
@@ -193,9 +226,12 @@ export function PartnerLaunchpadSessionPanel({
                   <Btn
                     size="sm"
                     disabled={busy}
-                    onClick={() => void signInWithAccount({ partnerId: m.partner_id, applicationId: recoveryApplicationId })}
+                    onClick={() => void signInWithAccount({
+                      partnerId: m.partner_id,
+                      applicationId: recoveryPartnerId === m.partner_id ? recoveryApplicationId : undefined,
+                    })}
                   >
-                    Resume Launchpad
+                    Open applications
                   </Btn>
                 </div>
               ))}
@@ -212,12 +248,12 @@ export function PartnerLaunchpadSessionPanel({
                 margin: 0,
               }}
             >
-              {ACCOUNT_OPERATOR_SIGN_IN_FIRST_OPERATOR}
+              {singlePageSignInFlow ? "Sign in above to see which applications you can open or recover." : ACCOUNT_OPERATOR_SIGN_IN_FIRST_OPERATOR}
             </p>
           ) : (
             <>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-                {nativeAccountSignedIn ? (
+                {nativeAccountSignedIn && (!singlePageSignInFlow || recoveryApplicationId || recoveryPartnerId) ? (
                   <Btn
                     size="sm"
                     disabled={busy}
@@ -228,13 +264,13 @@ export function PartnerLaunchpadSessionPanel({
                       })
                     }
                   >
-                    Resume Launchpad with account
+                    Open requested application
                   </Btn>
-                ) : (
+                ) : !nativeAccountSignedIn ? (
                   <Btn href={nativeAccountApplicationsHref()} size="sm" variant="secondary">
                     {ACCOUNT_OPERATOR_NATIVE_SIGN_IN_CTA}
                   </Btn>
-                )}
+                ) : null}
               </div>
 
               <PartnerMembershipRecoveryPanel
@@ -301,12 +337,6 @@ export function PartnerLaunchpadSessionPanel({
             ) : null}
           </div>
           ) : null}
-
-          {error && (
-            <p style={{ fontFamily: FONT, fontSize: "0.72rem", color: "#EF4444", margin: 0 }} role="alert">
-              {error}
-            </p>
-          )}
 
           {showInstitutionalShortcuts && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>

@@ -3,6 +3,7 @@
 
 import { NextRequest } from "next/server";
 import {
+  canProvisionLaunchpadApplication,
   enforceLaunchpadRateLimit,
   enforceLaunchpadTenantRateLimit,
   launchpadError,
@@ -36,10 +37,13 @@ export async function GET(req: NextRequest) {
     return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.not_configured, 503);
   }
 
-  return launchpadJson({
+  const response = launchpadJson({
     ok: true,
-    workspace: withPolicyChangeControlUiFlag(workspace, policyChangeControlAvailable),
+    workspace: { ...withPolicyChangeControlUiFlag(workspace, policyChangeControlAvailable),
+      can_create_application: canProvisionLaunchpadApplication(auth.session) },
   });
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
 }
 
 export async function POST(req: NextRequest) {
@@ -47,7 +51,17 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
 
   const sessionAuth = await requireLaunchpadSession(req);
-  const sessionPartnerId = sessionAuth.ok ? sessionAuth.session.partnerId : null;
+  if (!sessionAuth.ok) return sessionAuth.response;
+  const session = sessionAuth.session;
+  const sessionPartnerId = session.partnerId;
+  const accountSession = session.authKind === "account" || Boolean(session.accountId);
+  if (!canProvisionLaunchpadApplication(session)) {
+    return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.forbidden, 403);
+  }
+  const origin = req.headers.get("origin");
+  if (origin && origin !== req.nextUrl.origin) {
+    return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.forbidden, 403);
+  }
 
   let body: Record<string, unknown>;
   try {
@@ -77,18 +91,13 @@ export async function POST(req: NextRequest) {
   if (!partnerId) {
     return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.invalid_input, 400, "partner_id required");
   }
-  if (sessionPartnerId && partnerId !== sessionPartnerId) {
+  if (partnerId !== sessionPartnerId) {
     return launchpadError(LAUNCHPAD_PUBLIC_ERRORS.forbidden, 403);
   }
-  if (sessionPartnerId) {
-    const tenantLimited = await enforceLaunchpadTenantRateLimit(
-      req,
-      "/api/launchpad/applications",
-      sessionPartnerId,
-      5,
-    );
-    if (tenantLimited) return tenantLimited;
-  }
+  const tenantLimited = await enforceLaunchpadTenantRateLimit(
+    req, "/api/launchpad/applications", sessionPartnerId, 5,
+  );
+  if (tenantLimited) return tenantLimited;
 
   const result = await provisionLaunchpadSandbox({
     applicationName: String(body.application_name ?? ""),
@@ -137,7 +146,7 @@ export async function POST(req: NextRequest) {
     api_key: result.apiKey ?? null,
   });
 
-  if (result.apiKey && result.result.api_key_id) {
+  if (!accountSession && result.apiKey && result.result.api_key_id) {
     const token = await issuePartnerConsoleSessionToken({
       partnerId: result.result.partner_id,
       apiKeyId: result.result.api_key_id,
@@ -148,5 +157,6 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  res.headers.set("Cache-Control", "private, no-store");
   return res;
 }

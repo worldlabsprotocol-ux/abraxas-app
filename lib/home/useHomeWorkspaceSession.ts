@@ -1,7 +1,7 @@
 "use client";
 // FILE: lib/home/useHomeWorkspaceSession.ts
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export type WorkspaceOverview = {
   native_account: {
@@ -29,7 +29,7 @@ export type WorkspaceSessionMode =
   | "has_workspace";
 
 export function hasPersistentAccountSession(overview: WorkspaceOverview): boolean {
-  return Boolean(overview.native_account.account_id);
+  return overview.native_account.authenticated && Boolean(overview.native_account.account_id);
 }
 
 export function resolveWorkspaceSessionMode(input: {
@@ -61,39 +61,46 @@ export function resolveWorkspaceSessionMode(input: {
 }
 
 export function useHomeWorkspaceSession() {
-  const [nativeFlagEnabled, setNativeFlagEnabled] = useState<boolean | null>(null);
-  const [nativeOperational, setNativeOperational] = useState<boolean | null>(null);
-  const [authMode, setAuthMode] = useState<NativeAuthMode>(null);
-  const [overview, setOverview] = useState<WorkspaceOverview | null>(null);
+  const [snapshot, setSnapshot] = useState<Parameters<typeof resolveWorkspaceSessionMode>[0] | null>(null);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
+  const [sessionChecking, setSessionChecking] = useState(true);
+  const newestRequest = useRef(0);
 
   const refresh = useCallback(async () => {
-    const [enabledRes, overviewRes] = await Promise.all([
-      fetch("/api/auth/native/enabled", { credentials: "same-origin" }),
-      fetch("/api/account/overview", { credentials: "include" }),
-    ]);
-    const enabledJson = (await enabledRes.json()) as {
-      enabled?: boolean;
-      operational?: boolean;
-      auth_mode?: string;
-    };
-    const flagEnabled = Boolean(enabledJson.enabled);
-    const operational =
-      typeof enabledJson.operational === "boolean" ? enabledJson.operational : flagEnabled;
-    setNativeFlagEnabled(flagEnabled);
-    setNativeOperational(operational);
-    setAuthMode(enabledJson.auth_mode === "ephemeral_wallet" ? "ephemeral_wallet" : "native");
-    if (overviewRes.ok) {
-      setOverview((await overviewRes.json()) as WorkspaceOverview);
-    } else {
-      setOverview({
-        native_account: { authenticated: false, account_id: null, partner_membership_count: 0 },
-        partner_console: { authenticated: false, partner_id: null, environment: null },
+    const request = ++newestRequest.current;
+    setSessionChecking(true);
+    try {
+      const [enabledRes, overviewRes] = await Promise.all([
+        fetch("/api/auth/native/enabled", { credentials: "same-origin", cache: "no-store" }),
+        fetch("/api/account/overview", { credentials: "include", cache: "no-store" }),
+      ]);
+      if (!enabledRes.ok || !overviewRes.ok) throw new Error("workspace_session_unavailable");
+      const enabled = (await enabledRes.json()) as { enabled?: boolean; operational?: boolean; auth_mode?: string };
+      const overview = (await overviewRes.json()) as WorkspaceOverview;
+      if (typeof enabled.enabled !== "boolean" || !overview.native_account || !overview.partner_console) {
+        throw new Error("invalid_workspace_session");
+      }
+
+      if (request !== newestRequest.current) return;
+      setSnapshot({
+        nativeFlagEnabled: enabled.enabled,
+        nativeOperational: typeof enabled.operational === "boolean" ? enabled.operational : enabled.enabled,
+        authMode: enabled.auth_mode === "ephemeral_wallet" ? "ephemeral_wallet" : "native",
+        overview,
       });
+      setSessionUnavailable(false);
+    } catch {
+      if (request !== newestRequest.current) return;
+      setSnapshot(null);
+      setSessionUnavailable(true);
+    } finally {
+      if (request === newestRequest.current) setSessionChecking(false);
     }
   }, []);
 
   useEffect(() => {
     void refresh();
+    return () => { newestRequest.current += 1; };
   }, [refresh]);
 
   useEffect(() => {
@@ -106,12 +113,10 @@ export function useHomeWorkspaceSession() {
     };
   }, [refresh]);
 
-  const mode = resolveWorkspaceSessionMode({
-    nativeFlagEnabled,
-    nativeOperational,
-    authMode,
-    overview,
-  });
+  const { authMode, nativeFlagEnabled, nativeOperational, overview } = snapshot ?? {
+    authMode: null, nativeFlagEnabled: null, nativeOperational: null, overview: null,
+  };
+  const mode = sessionUnavailable ? "native_unavailable" : snapshot ? resolveWorkspaceSessionMode(snapshot) : "loading";
 
   const walletOnlyWithoutAccount =
     Boolean(overview?.wallet_auth?.authenticated) && !hasPersistentAccountSession(overview!);
@@ -127,6 +132,8 @@ export function useHomeWorkspaceSession() {
     overview,
     mode,
     walletOnlyWithoutAccount,
+    sessionChecking,
+    sessionUnavailable,
     refresh,
   };
 }

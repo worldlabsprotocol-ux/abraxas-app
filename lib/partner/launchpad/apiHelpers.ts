@@ -49,6 +49,13 @@ export async function requireLaunchpadSession(req: NextRequest) {
   return { ok: true as const, session: session.session };
 }
 
+export function canProvisionLaunchpadApplication(session: PartnerConsoleSession): boolean {
+  if (session.authKind === "account" || session.accountId) {
+    return session.membershipRole === "owner" || session.membershipRole === "admin";
+  }
+  return Boolean(session.apiKeyId);
+}
+
 /** Session-scoped operator id for settlement selection binding (API key or native account). */
 export function requireLaunchpadSessionKeyId(session: PartnerConsoleSession) {
   const sessionKeyId = resolvePartnerConsoleSessionKeyId(session);

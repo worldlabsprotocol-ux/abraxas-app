@@ -3,7 +3,10 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
+import { Keypair } from "@solana/web3.js";
+import nacl from "tweetnacl";
 import { NextRequest } from "next/server";
+import { encodeAccountSolanaSignInMessage } from "@/lib/auth/nativeAccount/solanaAuth/message";
 import { generateTestSigningKeyPair } from "@/lib/decisionReceipts/signing";
 import { resetAbraxasPgPoolForTests } from "@/lib/persistence/pgPool";
 import { resetSovereignStagingPgPoolForTests } from "@/lib/persistence/boundary/sovereignStagingPg";
@@ -34,6 +37,8 @@ const testEnv: Record<string, string> =
         ABRAXAS_NATIVE_ACCOUNT_AUTH_ENABLED: "1",
         ABRAXAS_ACCOUNT_SESSION_SECRET: "ci-sovereign-integration-session-secret-32",
         ABRAXAS_BROWSER_SESSION_SECRET: "ci-sovereign-browser-session-secret-32",
+        NEXT_PUBLIC_APP_URL: "http://localhost:3000",
+        NEXT_PUBLIC_SOLANA_NETWORK: "devnet",
         NODE_ENV: "test",
         VITEST: "true",
       }
@@ -43,14 +48,22 @@ function partnerCookie(token: string): string {
   return `abraxas_partner_console_session=${token}`;
 }
 
+const accountOrigin = "http://localhost:3000";
+
+function accountPost(path: string, body: object, cookie = "") {
+  return new NextRequest(`${accountOrigin}${path}`, {
+    method: "POST",
+    headers: { origin: accountOrigin, cookie, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
 describe.runIf(integrationEnabled && sandboxEnabled && Boolean(databaseUrl))(
   "sovereign launchpad HTTP routes",
   () => {
-    const accountId = `abx_ac_${"c".repeat(32)}`;
     const otherAccountId = `abx_ac_${"d".repeat(32)}`;
     let admin: pg.Client;
     let applicationId = "";
-    let partnerId = "";
     let consoleToken = "";
     let apiKeyRaw = "";
 
@@ -66,25 +79,10 @@ describe.runIf(integrationEnabled && sandboxEnabled && Boolean(databaseUrl))(
       await admin.connect();
       await purgeSovereignLaunchpadPartnerData(
         admin,
-        sandboxPartnerIdForAccount(accountId),
-        accountId,
-      );
-      await purgeSovereignLaunchpadPartnerData(
-        admin,
         sandboxPartnerIdForAccount(otherAccountId),
         otherAccountId,
       );
 
-      await insertNativeAccount(accountId);
-      const enrolled = await enrollSandboxForAccount({
-        accountId,
-        applicationName: "HTTP Route Integration App",
-      });
-      if (!enrolled.ok) throw new Error(`enroll failed: ${enrolled.code}`);
-      partnerId = enrolled.partnerId;
-      applicationId = String(enrolled.application.application_id);
-      consoleToken = enrolled.operatorSessionToken ?? "";
-      apiKeyRaw = enrolled.apiKeyShownOnce ?? "";
     });
 
     afterAll(async () => {
@@ -96,6 +94,50 @@ describe.runIf(integrationEnabled && sandboxEnabled && Boolean(databaseUrl))(
     });
 
     it("exercises launchpad HTTP routes with real authorization", async () => {
+      const { POST: challenge } = await import("@/app/api/auth/native/solana/challenge/route");
+      const { POST: verify } = await import("@/app/api/auth/native/solana/verify/route");
+      const { GET: getSession } = await import("@/app/api/auth/native/session/route");
+      const { POST: enroll } = await import("@/app/api/sandbox/enroll/route");
+      const wallet = Keypair.generate();
+      const walletInput = { wallet_address: wallet.publicKey.toBase58(), solana_network: "devnet" };
+      const challengePath = "/api/auth/native/solana/challenge";
+      const verifyPath = "/api/auth/native/solana/verify";
+      const enrollPath = "/api/sandbox/enroll";
+      const challengeRes = await challenge(accountPost(challengePath, walletInput));
+      expect(challengeRes.status).toBe(200);
+      const { challenge: issued } = await challengeRes.json();
+      const context = challengeRes.headers.get("set-cookie")?.split(";")[0] ?? "";
+      const signature = Buffer.from(nacl.sign.detached(
+        encodeAccountSolanaSignInMessage(issued.message), wallet.secretKey,
+      )).toString("base64");
+      const verifyInput = { ...walletInput, challenge_id: issued.challenge_id, signature };
+      const verifyRes = await verify(accountPost(verifyPath, verifyInput, context));
+      expect(verifyRes.status).toBe(200);
+      const accountId = (await verifyRes.json()).account_id;
+      const sessionCookie = verifyRes.cookies.get("abraxas_account_session");
+      expect(sessionCookie?.value).toBeTruthy();
+      const accountCookie = `abraxas_account_session=${sessionCookie?.value}`;
+      expect((await verify(accountPost(verifyPath, verifyInput, context))).status).toBe(409);
+
+      resetAbraxasPgPoolForTests();
+      const sessionRes = await getSession(new NextRequest(`${accountOrigin}/api/auth/native/session`, {
+        headers: { cookie: accountCookie },
+      }));
+      expect(await sessionRes.json()).toMatchObject({ authenticated: true, account_id: accountId });
+      expect((await enroll(accountPost(enrollPath, {}))).status).toBe(401);
+      const enrollRes = await enroll(accountPost(enrollPath, { application_name: "HTTP Route Integration App" }, accountCookie));
+      expect(enrollRes.status).toBe(200);
+      expect(enrollRes.headers.get("cache-control")).toBe("private, no-store");
+      const enrollment = await enrollRes.json();
+      applicationId = enrollment.application.application_id;
+      consoleToken = enrollRes.cookies.get("abraxas_partner_console_session")?.value ?? "";
+      apiKeyRaw = enrollment.api_key_shown_once;
+      const enrollmentReplay = await enroll(accountPost(enrollPath, {}, accountCookie));
+      expect(enrollmentReplay.status).toBe(200);
+      expect(await enrollmentReplay.json()).toMatchObject({
+        api_key_shown_once: null,
+        application: { application_id: applicationId },
+      });
       expect(consoleToken).toBeTruthy();
       expect(apiKeyRaw).toBeTruthy();
 
@@ -108,7 +150,10 @@ describe.runIf(integrationEnabled && sandboxEnabled && Boolean(databaseUrl))(
       expect(listRes.status).toBe(200);
       const listBody = await listRes.json();
       expect(listBody.ok).toBe(true);
-      expect(listBody.workspace.applications.length).toBeGreaterThan(0);
+      expect(listBody.workspace.partner_id).toBe(enrollment.partner_id);
+      expect(listBody.workspace.applications).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: applicationId }),
+      ]));
 
       const { GET: getApp, PATCH: patchApp } = await import(
         `@/app/api/launchpad/applications/[id]/route`
@@ -164,17 +209,39 @@ describe.runIf(integrationEnabled && sandboxEnabled && Boolean(databaseUrl))(
       const { GET: validateReceipt } = await import(
         `@/app/api/launchpad/applications/[id]/receipts/validate/route`
       );
-      const validateRes = await validateReceipt(
+      const validate = () => validateReceipt(
         new NextRequest(
           `http://localhost/api/launchpad/applications/${applicationId}/receipts/validate?receipt_id=${encodeURIComponent(receiptId)}`,
           { headers: { cookie: partnerCookie(consoleToken) } },
         ),
         { params: { id: applicationId } },
       );
+      resetAbraxasPgPoolForTests();
+      const validateRes = await validate();
       expect(validateRes.status).toBe(200);
       const validateBody = await validateRes.json();
       expect(validateBody.signature_valid).toBe(true);
       expect(validateBody.harness_verification_ok).toBe(true);
+      expect(validateBody.currently_valid).toBe(true);
+
+      const { GET: exportPortable } = await import("@/app/api/receipts/[receiptId]/portable-verification/route");
+      const portable = await exportPortable(
+        new NextRequest(`http://localhost/api/receipts/${encodeURIComponent(receiptId)}/portable-verification`),
+        { params: Promise.resolve({ receiptId }) },
+      );
+      expect(portable.status).toBe(503);
+      expect(portable.headers.get("cache-control")).toBe("no-store");
+      expect(await portable.json()).toEqual({ ok: false, error: "portable_receipt_store_unavailable" });
+
+      await admin.query("update public.partner_launchpad_harness_receipts set expires_at = now() - interval '1 second' where receipt_id = $1", [receiptId]);
+      expect(await (await validate()).json()).toMatchObject({
+        signature_valid: true, currently_valid: false, validity: "expired", harness_verification_ok: false,
+      });
+      await admin.query("update public.partner_launchpad_harness_receipts set expires_at = $2, revoked_at = now() where receipt_id = $1",
+        [receiptId, validateBody.expires_at]);
+      expect(await (await validate()).json()).toMatchObject({
+        signature_valid: true, currently_valid: false, validity: "access_revoked", harness_verification_ok: false,
+      });
 
       const { GET: activity } = await import(
         `@/app/api/launchpad/applications/[id]/activity/route`
@@ -282,7 +349,7 @@ describe.runIf(integrationEnabled && sandboxEnabled && Boolean(databaseUrl))(
         ),
       );
       expect(verifyConfigRes.status).toBe(200);
-    });
+    }, 20_000);
   },
 );
 

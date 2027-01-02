@@ -2,86 +2,78 @@
 
 import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import Link from "next/link";
+import { customerApplicationsHref } from "@/lib/account/customerApplicationsHref";
+import { useQueryClient } from "@tanstack/react-query";
 import { RedesignPage } from "@/components/redesign/RedesignPage";
-import { PageHeader, ContentCard, BulletList } from "@/components/redesign/RedesignContent";
+import { PageHeader, ContentCard } from "@/components/redesign/RedesignContent";
 import { Btn } from "@/components/redesign/ui";
-import { useSuiAuth } from "@/components/sui/SuiAuthProvider";
-import { HolderAccessPanel } from "@/components/sui/HolderAccessPanel";
-import {
-  ACCOUNT_HOLDER_SIGN_IN_REQUIRED,
-  ACCOUNT_HUB_EYEBROW,
-  ACCOUNT_ORGANIZATIONS_SUBHEAD,
-  ACCOUNT_ORGANIZATIONS_TITLE,
-} from "@/lib/account/accountHubCopy";
-import { PARTNER_APPLICATION_PATH } from "@/lib/integrate/partnerJourney";
-import { INSTITUTIONAL_INTEGRATION_WORKSPACE_HREF } from "@/lib/partner/launchpad/institutionalActivationEntry";
-import { ABRAXAS_FONT_SANS } from "@/lib/abraxasTypography";
-
-const FONT = ABRAXAS_FONT_SANS;
+import { OrganizationTeamPanel } from "@/components/account/OrganizationTeamPanel";
+import { useAccountOverview } from "@/lib/hooks/useAccountOverview";
+import { nativeAccountApplicationsHref } from "@/lib/account/nativeAccountSignInEntry";
 
 export default function AccountOrganizationsPage() {
-  const { isAuthenticated } = useSuiAuth();
+  const queryClient = useQueryClient();
+  const { data, isPending, isError, refetch } = useAccountOverview();
+  const account = data?.native_account;
+  const memberships = account?.partner_memberships ?? [];
 
   return (
-    <RedesignPage accent="developer" maxWidth={760}>
-      <CustomerJourneyNav current="Organizations" />
+    <RedesignPage hidePrimaryAction accent="developer" maxWidth={760}>
       <PageHeader
-        eyebrow={ACCOUNT_HUB_EYEBROW}
-        title={ACCOUNT_ORGANIZATIONS_TITLE}
-        subtitle={ACCOUNT_ORGANIZATIONS_SUBHEAD}
+        eyebrow="Account"
+        title="Organizations"
+        subtitle="Open an organization to see its applications. Review invitations and manage access below."
       />
 
-      {!isAuthenticated ? (
-        <ContentCard title="Sign in">
-          <p style={{ fontFamily: FONT, fontSize: "0.82rem", color: "var(--text-secondary)", lineHeight: 1.6, margin: "0 0 0.75rem" }}>
-            {ACCOUNT_HOLDER_SIGN_IN_REQUIRED}
-          </p>
-          <HolderAccessPanel />
+      <CustomerJourneyNav current="organizations" />
+
+      {isPending ? (
+        <p role="status">Loading your organizations…</p>
+      ) : isError ? (
+        <ContentCard title="We couldn’t load your organizations">
+          <Btn onClick={() => void refetch()} size="sm">Try again</Btn>
         </ContentCard>
-      ) : null}
-
-      <ContentCard title="Organization eligibility">
-        <p style={{ fontFamily: FONT, fontSize: "0.78rem", color: "var(--text-secondary)", lineHeight: 1.6, marginTop: 0 }}>
-          Private organization and authorized-signer eligibility is policy-bound and partner-scoped. Abraxas stores opaque references — not legal names or KYB files — and never grants organization access from wallet or email alone.
-        </p>
-        <BulletList
-          items={[
-            "Complete institutional verification flows from Launchpad when your sandbox policy requires organization eligibility.",
-            "Design partner enrollment is reviewed manually; production access is not automatic.",
-            "If you lack authorization, use the recovery action shown in Launchpad or contact your operator.",
-          ]}
-        />
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginTop: "0.75rem" }}>
-          <Btn href={INSTITUTIONAL_INTEGRATION_WORKSPACE_HREF} size="sm">
-            Integration workspace
-          </Btn>
-          <Btn href="/developers/institutional-verification" variant="secondary" size="sm">
-            Verification SDK
-          </Btn>
-          <Btn href="/account/applications" variant="ghost" size="sm">
-            Attach Launchpad session
-          </Btn>
-        </div>
-      </ContentCard>
-
-      <ContentCard title="Design partner program">
-        <p style={{ fontFamily: FONT, fontSize: "0.78rem", color: "var(--text-secondary)", lineHeight: 1.6, marginTop: 0 }}>
-          Apply when you meet program criteria. Approval may provision partner resources through operator review — not through this account page.
-        </p>
-        <Btn href="/design-partner" size="sm">
-          Design partner hub
-        </Btn>
-        <p style={{ fontFamily: FONT, fontSize: "0.72rem", color: "var(--text-muted)", margin: "0.75rem 0 0" }}>
-          General partner application:{" "}
-          <Link href={PARTNER_APPLICATION_PATH} style={{ color: "var(--accent)", fontWeight: 600 }}>
-            Apply as relying party
-          </Link>
-        </p>
-      </ContentCard>
-
-      <Btn href="/account" variant="ghost" size="sm">
-        Back to account
-      </Btn>
+      ) : !account?.account_id ? (
+        <ContentCard title="Sign in to see your organizations">
+          <Btn href={nativeAccountApplicationsHref("organizations")} size="sm">Sign in with your wallet</Btn>
+        </ContentCard>
+      ) : (
+        <>
+          <ContentCard title="Your organizations">
+            {memberships.length ? (
+              <>
+                <ul>
+                  {memberships.map(({ partner_id, role }) => (
+                    <li key={partner_id} style={{ overflowWrap: "anywhere" }}>
+                      <span className="notranslate" translate="no">{partner_id}</span> · {role}
+                      {data.partner_console.authenticated && data.partner_console.partner_id === partner_id
+                        ? " · Current workspace" : ""}
+                      <div><Link href={customerApplicationsHref({ organization: partner_id })} className="abx-brand-text-link">Open this organization’s applications</Link></div>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <>
+                <p>You can accept a team invitation below, create a sandbox for testing, or request access to an existing application.</p>
+                <Btn href="/#build-with-abraxas" size="sm">Create a sandbox</Btn>
+                <p><Link href="/account/applications" className="abx-brand-text-link">Request access to an existing application</Link></p>
+              </>
+            )}
+          </ContentCard>
+          <p><Link href="/account/applications#recovery-review" className="abx-brand-text-link">Check ownership recovery progress</Link></p>
+          <OrganizationTeamPanel
+            key={account.account_id}
+            accountId={account.account_id}
+            memberships={memberships}
+            activePartner={data.partner_console.partner_id}
+            onMembershipChange={() => {
+              void queryClient.invalidateQueries({ queryKey: ["customer-workspace-invitations", account.account_id] });
+              void refetch();
+            }}
+          />
+        </>
+      )}
     </RedesignPage>
   );
 }

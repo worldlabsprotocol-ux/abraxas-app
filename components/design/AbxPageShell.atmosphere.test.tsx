@@ -21,6 +21,7 @@ describe("AbxPageShell visualAtmosphere", () => {
       </AbxPageShell>,
     );
     expect(container.querySelector(".abx-product-shell--atmospheric")).toBeTruthy();
+    expect(container.querySelector(".abx-customer-surface")).toBeTruthy();
     expect(container.querySelector(".abx-product-atmosphere--calm")).toBeTruthy();
     expect(screen.getByText("Passport content")).toBeTruthy();
   });

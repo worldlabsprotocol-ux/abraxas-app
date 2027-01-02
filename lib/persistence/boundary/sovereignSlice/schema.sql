@@ -5,7 +5,8 @@ create extension if not exists pgcrypto;
 
 create table if not exists public.partners (
   partner_id text primary key,
-  status text not null default 'active' check (status in ('active', 'suspended'))
+  status text not null default 'active' check (status in ('active', 'pilot', 'suspended')),
+  allowed_environments text[] not null default '{}'::text[]
 );
 
 create table if not exists public.partner_policies (

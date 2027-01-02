@@ -1,6 +1,8 @@
 // FILE: lib/partner/launchpad/sovereign/launchpadPgStore.ts
 import "server-only";
 
+import { querySovereignStagingPg } from "@/lib/persistence/boundary/sovereignStagingPg.runtime";
+import { launchpadUsesInstitutionalHarnessPostgres } from "@/lib/partner/launchpad/launchpadPersistence";
 import { queryAbraxasPg } from "@/lib/persistence/pgPool";
 import type { LaunchpadApplicationRow } from "@/lib/partner/launchpad/types";
 
@@ -202,7 +204,8 @@ export async function pgGetSignedReceiptForApplication(input: {
   request_status: string | null;
   idempotency_key: string | null;
 } | null> {
-  const { rows } = await queryAbraxasPg<{
+  const query = launchpadUsesInstitutionalHarnessPostgres() ? querySovereignStagingPg : queryAbraxasPg;
+  const result = await query<{
     receipt_id: string;
     policy_id: string;
     policy_version: number;
@@ -222,7 +225,8 @@ export async function pgGetSignedReceiptForApplication(input: {
       limit 1`,
     [input.receiptId, input.applicationId, input.partnerId],
   );
-  return rows[0] ?? null;
+  if ("error" in result) throw new Error("harness_persistence_unavailable");
+  return result.rows[0] ?? null;
 }
 
 export async function pgLookupPartnerApiKeyByHash(keyHash: string): Promise<{

@@ -106,8 +106,8 @@ describe("command-center homepage contract", () => {
     expect(nav).toContain("aria-expanded={open}");
     expect(PUBLIC_NAV_LINKS.map((link) => link.label)).toEqual([
       "Overview",
-      "Public demo",
       "Passport",
+      "Token Check",
     ]);
   });
 });

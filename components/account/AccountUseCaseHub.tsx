@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ContentCard } from "@/components/redesign/RedesignContent";
 import { ABRAXAS_FONT_SANS } from "@/lib/abraxasTypography";
 import {
@@ -15,20 +14,18 @@ import { useEffect, useState } from "react";
 
 const FONT = ABRAXAS_FONT_SANS;
 
-export function AccountUseCaseHub({ emphasizeIfUnset = true }: { emphasizeIfUnset?: boolean }) {
-  const router = useRouter();
+export function AccountUseCaseHub() {
   const [saved, setSaved] = useState<AccountUseCaseId | null>(null);
 
   useEffect(() => {
     setSaved(readAccountUseCasePreference());
   }, []);
 
-  const showEmphasis = emphasizeIfUnset && !saved;
+  const primary = saved ?? "connect_application";
 
-  function choose(id: AccountUseCaseId, href: string) {
+  function choose(id: AccountUseCaseId) {
     writeAccountUseCasePreference(id);
     setSaved(id);
-    router.push(href);
   }
 
   return (
@@ -43,7 +40,7 @@ export function AccountUseCaseHub({ emphasizeIfUnset = true }: { emphasizeIfUnse
             style={{
               padding: "0.85rem 0.9rem",
               borderRadius: 12,
-              border: showEmphasis ? "1px solid var(--border)" : "1px solid var(--border)",
+              border: "1px solid var(--border)",
               background: saved === item.id ? "var(--surface-inset)" : "var(--surface)",
             }}
           >
@@ -53,31 +50,21 @@ export function AccountUseCaseHub({ emphasizeIfUnset = true }: { emphasizeIfUnse
             <p style={{ fontFamily: FONT, fontSize: "0.74rem", color: "var(--text-muted)", margin: "0.35rem 0 0.65rem", lineHeight: 1.55 }}>
               {item.summary}
             </p>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "center" }}>
-              <button
-                type="button"
-                onClick={() => choose(item.id, item.href)}
-                style={{
-                  fontFamily: FONT,
-                  fontSize: "0.76rem",
-                  fontWeight: 700,
-                  padding: "0.45rem 0.85rem",
-                  borderRadius: 999,
-                  border: "none",
-                  background: "#10B981",
-                  color: "#04130C",
-                  cursor: "pointer",
-                }}
-              >
-                {item.primaryCta}
-              </button>
-              <Link
-                href={item.href}
-                style={{ fontFamily: FONT, fontSize: "0.72rem", fontWeight: 600, color: "var(--text-secondary)" }}
-              >
-                View details
-              </Link>
-            </div>
+            <Link
+              href={item.href}
+              onClick={() => choose(item.id)}
+              className="abx-interactive"
+              style={{
+                display: "inline-flex", alignItems: "center", minHeight: 44,
+                fontFamily: FONT, fontSize: "0.76rem", fontWeight: 700,
+                paddingInline: "0.85rem", borderRadius: 999,
+                background: primary === item.id ? "var(--btn-primary-bg)" : "var(--surface-raised)",
+                color: primary === item.id ? "var(--btn-primary-text, #101010)" : "var(--text-primary)",
+                textDecoration: "none",
+              }}
+            >
+              {item.primaryCta}
+            </Link>
           </div>
         ))}
       </div>

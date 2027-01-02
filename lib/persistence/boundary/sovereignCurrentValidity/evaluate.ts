@@ -27,7 +27,7 @@ export type SovereignCurrentValidityResult = SovereignFreshnessEvaluation & {
   lifecycle_status: "active" | "expired" | "revoked" | "superseded" | "invalidated";
 };
 
-type PartnerRow = { status: string };
+type PartnerRow = { status: string; allowed_environments: string[] };
 type PolicyRow = { status: string; deprecate_effective_at: string | null; partner_id: string };
 
 export async function evaluateSovereignCurrentValidity(input: {
@@ -163,7 +163,7 @@ export async function evaluateSovereignCurrentValidity(input: {
   }
 
   const partnerResult = await querySovereignStagingPg<PartnerRow>(
-    `select status from public.partners where partner_id = $1 limit 1`,
+    `select status, allowed_environments from public.partners where partner_id = $1 limit 1`,
     [input.record.partner_id],
     env,
   );
@@ -171,8 +171,13 @@ export async function evaluateSovereignCurrentValidity(input: {
     storeAvailable = false;
     reasons.push("validity_store_unavailable");
   }
-  const partnerOperational =
-    !("error" in partnerResult) && partnerResult.rows[0]?.status === "active";
+  const partner = "error" in partnerResult ? undefined : partnerResult.rows[0];
+  const partnerOperational = partner?.status === "active" || (
+    partner?.status === "pilot"
+    && input.record.decision_context === "sandbox_only"
+    && runtimeEnv === "demo"
+    && partner.allowed_environments?.includes("sandbox")
+  );
   if (!partnerOperational && storeAvailable) reasons.push("partner_inactive");
 
   const policyResult = await querySovereignStagingPg<PolicyRow>(

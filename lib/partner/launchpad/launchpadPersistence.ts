@@ -1,5 +1,6 @@
 // FILE: lib/partner/launchpad/launchpadPersistence.ts
 
+import { blocksHostedPreviewPersistence } from "@/lib/persistence/hostedPreviewPolicy";
 import { isPassportDirectPostgresEnabled } from "@/lib/persistence/env";
 import { parseSovereignEnvClass } from "@/lib/sovereignRuntime/sovereignActivationPolicy";
 import { passportHybridPostgresConfigured } from "@/lib/persistence/passportHybridPostgres";
@@ -27,6 +28,7 @@ export function launchpadUsesInstitutionalHarnessPostgres(
 export function launchpadDurableExecutionStoreReady(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
+  if (blocksHostedPreviewPersistence(env)) return false;
   if (launchpadUsesSovereignPostgres(env) || passportHybridPostgresConfigured(env)) {
     return Boolean(launchpadUsesSovereignPostgres(env) || passportHybridPostgresConfigured(env));
   }
