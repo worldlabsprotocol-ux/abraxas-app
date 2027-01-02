@@ -29,6 +29,6 @@ export const HOMEPAGE_BUILDER_STEPS = [
 export const HOMEPAGE_BUILDER_START_SANDBOX = "Start sandbox";
 
 export const HOMEPAGE_BUILDER_EXECUTION_PAUSED =
-  "Sandbox execution is paused until receipt storage is ready in this environment. You can still read the steps below; we will not ask for a signature yet.";
+  "Creating a sandbox and saving new proofs are temporarily unavailable. You can still check a proof you already have.";
 
 export const HOMEPAGE_BUILDER_DISCOVERY_OPTIONAL_SUMMARY = "Customize integration type (optional)";

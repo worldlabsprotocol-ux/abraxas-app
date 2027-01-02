@@ -1,5 +1,6 @@
 "use client";
 
+import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import { Suspense, useCallback, useEffect, useState, type ComponentProps } from "react";
 import { useSearchParams } from "next/navigation";
 import { RedesignPage } from "@/components/redesign/RedesignPage";
@@ -72,6 +73,7 @@ export default function AccountApplicationsPage() {
 
   return (
     <RedesignPage accent="developer" maxWidth={760}>
+      <CustomerJourneyNav current="Applications" />
       <PageHeader
         eyebrow={ACCOUNT_HUB_EYEBROW}
         title={ACCOUNT_APPLICATIONS_TITLE}

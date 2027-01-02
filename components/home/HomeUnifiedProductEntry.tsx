@@ -15,9 +15,9 @@ import {
 } from "@/lib/home/homepageStartBuilding";
 
 const LEGACY_HASH_REDIRECTS: Record<string, string> = {
-  "how-abraxas-works": "protocol-infrastructure",
-  "chapter-how": "protocol-infrastructure",
-  "chapter-evidence": "protocol-infrastructure",
+  "how-abraxas-works": "experience-abraxas",
+  "chapter-how": "experience-abraxas",
+  "chapter-evidence": "experience-abraxas",
   "chapter-build-wrap": BUILD_WITH_ABRAXAS_SECTION_ID,
   [LEGACY_START_SANDBOX_HASH]: BUILD_WITH_ABRAXAS_SECTION_ID, // legacy anchor: start-sandbox
   "token-check": "experience-abraxas",
@@ -45,7 +45,7 @@ export function HomeUnifiedProductEntry() {
     <section
       id={BUILD_WITH_ABRAXAS_SECTION_ID}
       className="abx-home-unified-entry"
-      aria-label="Build with Abraxas"
+      aria-label="Try Abraxas"
     >
       <LazyHomeSection minHeight="10rem" eager>
         <HomeTrustExecutionAvailability />

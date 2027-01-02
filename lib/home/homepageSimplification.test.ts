@@ -3,11 +3,7 @@
 import { existsSync, readFileSync } from "fs";
 import { resolve } from "path";
 import { describe, expect, it } from "vitest";
-import {
-  CINEMATIC_HOME_CTA_PRIMARY,
-  CINEMATIC_HOME_CTA_PRIMARY_HREF,
-  CINEMATIC_HOME_LEAD,
-} from "./cinematicHomeCopy";
+import { CINEMATIC_HOME_LEAD } from "./cinematicHomeCopy";
 
 const ROOT = resolve(__dirname, "../..");
 
@@ -18,12 +14,16 @@ function read(rel: string): string {
 }
 
 describe("homepage simplification (#homepage-refinement)", () => {
-  it("hero keeps one primary CTA to Experience Abraxas", () => {
-    const hero = read("components/home/premium/PremiumHomeHero.tsx");
-    expect(hero).toContain("CINEMATIC_HOME_CTA_PRIMARY");
-    expect(hero).not.toContain("CINEMATIC_HOME_CTA_SECONDARY");
-    expect(CINEMATIC_HOME_CTA_PRIMARY).toBe("Verify proof");
-    expect(CINEMATIC_HOME_CTA_PRIMARY_HREF).toBe("#experience-abraxas-verify");
+  it("live homepage intro keeps one primary Get started action", () => {
+    const intro = read("components/home/HomeProductIntro.tsx");
+    expect(intro).toContain("Get started");
+    expect(intro).toContain("BUILD_WITH_ABRAXAS_SECTION_ID");
+    expect(intro).toContain('href="/account"');
+    expect(intro).toContain("/passport");
+    expect(intro).toContain("/token-trust-check");
+    expect(intro).toContain("/verify");
+    expect(intro).toContain("AbraxasLogo");
+    expect(intro).not.toContain('variant="secondary"');
   });
 
   it("uses one supporting hero line aligned with protocol lead", () => {
@@ -48,11 +48,9 @@ describe("homepage simplification (#homepage-refinement)", () => {
     expect(shell).not.toContain("<HomeProtocolInfrastructureSection");
     const body = shell.slice(shell.indexOf("function HomeContent"));
     const heroIndex = body.indexOf("{hero}");
-    const experienceIndex = body.indexOf("<HomeExperienceAbraxas");
     const unifiedIndex = body.indexOf("<HomeUnifiedProductEntry");
     const marqueeIndex = body.indexOf("<HomeProtocolSignalMarquee");
-    expect(experienceIndex).toBeGreaterThan(heroIndex);
-    expect(unifiedIndex).toBeGreaterThan(experienceIndex);
+    expect(unifiedIndex).toBeGreaterThan(heroIndex);
     expect(marqueeIndex).toBeGreaterThan(unifiedIndex);
   });
 

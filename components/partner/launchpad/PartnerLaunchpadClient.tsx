@@ -2,6 +2,7 @@
 // FILE: components/partner/launchpad/PartnerLaunchpadClient.tsx
 // Self service Partner Launchpad — guided sandbox integration workspace.
 
+import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { RedesignPage } from "@/components/redesign/RedesignPage";
@@ -849,13 +850,14 @@ export function PartnerLaunchpadClient({
 
   return (
     <RedesignPage accent="developer" maxWidth={institutionalFocus ? 1040 : 1200}>
+      <CustomerJourneyNav current="Launchpad" />
       <PageHeader
         eyebrow={institutionalFocus ? "Institutional integration" : "Abraxas"}
         title="Launchpad"
         subtitle={
           institutionalFocus
-            ? "Your application · sandbox setup · signed verification results"
-            : "One workspace for sandbox integration, verification, and reviewed production access."
+            ? "Set up your application, test how it works, and review signed results."
+            : "Test your application, check the results, and request live access when you are ready."
         }
       />
 

@@ -1,50 +1,14 @@
 import Link from "next/link";
 import { AbraxasLogo } from "@/components/brand/AbraxasLogo";
 import { Btn } from "@/components/redesign/ui";
-import { BUILD_WITH_ABRAXAS_SECTION_ID } from "@/lib/home/experienceAbraxasCopy";
+import { BUILD_WITH_ABRAXAS_SECTION_ID, EXPERIENCE_ABRAXAS_SECTION_ID } from "@/lib/home/experienceAbraxasCopy";
 
 const setup = "#" + BUILD_WITH_ABRAXAS_SECTION_ID;
 
-const stages = [
-  {
-    title: "Set up",
-    description: "Create your Abraxas account and open a workspace for yourself or your team.",
-    href: setup,
-    action: "Set up a workspace",
-  },
-  {
-    title: "Approve",
-    description: "Choose who can act. A team can let an operator request a check while an owner manages access.",
-    href: "/account/organizations",
-    action: "Manage team access",
-  },
-  {
-    title: "Prove",
-    description: "Keep a signed record of what happened, then share it so someone else can check it on their own.",
-    href: "/verify",
-    action: "Check a proof",
-  },
-] as const;
-
-const tools = [
-  {
-    title: "Passport",
-    description: "See your verification records and choose what to share.",
-    href: "/passport",
-    action: "Open Passport",
-  },
-  {
-    title: "Token Check",
-    description: "Look up public Solana token evidence without signing in.",
-    href: "/token-trust-check",
-    action: "Check a token",
-  },
-  {
-    title: "Check a proof",
-    description: "Verify a saved Abraxas proof without relying on Abraxas alone.",
-    href: "/verify",
-    action: "Verify independently",
-  },
+const steps = [
+  { title: "Set up", description: "Connect a wallet to see your records and choose what to share.", href: "/passport", action: "Open Passport" },
+  { title: "Approve", description: "Learn how organizations request access for their teams.", href: "/account/organizations", action: "Explore organization access" },
+  { title: "Prove", description: "Check who approved an action and whether the proof still holds.", href: "/verify", action: "Verify a proof" },
 ] as const;
 
 function ProductCard({
@@ -91,15 +55,12 @@ export function HomeProductIntro() {
         </p>
       </header>
 
-      <section id="what-is-abraxas-guide" aria-labelledby="what-is-abraxas" className="abx-home-section">
+      <section id={EXPERIENCE_ABRAXAS_SECTION_ID} aria-labelledby="what-is-abraxas" className="abx-home-section">
         <h2 id="what-is-abraxas" className="abx-home-section__title">
           What is Abraxas?
         </h2>
-        <p className="abx-home-section__lead">
-          People decide what to share. Teams decide who can approve. Developers and institutions give others a record they can check for themselves.
-        </p>
         <ol className="abx-home-product-grid">
-          {stages.map((stage) => (
+          {steps.map((stage) => (
             <ProductCard
               key={stage.title}
               title={stage.title}
@@ -109,27 +70,12 @@ export function HomeProductIntro() {
             />
           ))}
         </ol>
+        <p className="abx-home-section__aside">
+          Looking up a Solana token?{" "}
+          <Link href="/token-trust-check" className="abx-brand-text-link">Check a token</Link>
+        </p>
       </section>
 
-      <section aria-labelledby="customer-tools-heading" className="abx-home-section">
-        <h2 id="customer-tools-heading" className="abx-home-section__title">
-          Tools in the same product
-        </h2>
-        <p className="abx-home-section__lead">
-          Passport, Token Check, and independent proof checking stay available beside your workspace.
-        </p>
-        <ul className="abx-home-product-grid">
-          {tools.map((tool) => (
-            <ProductCard
-              key={tool.title}
-              title={tool.title}
-              description={tool.description}
-              href={tool.href}
-              action={tool.action}
-            />
-          ))}
-        </ul>
-      </section>
     </>
   );
 }

@@ -10,13 +10,13 @@ import {
 } from "./experienceAbraxasCopy";
 
 describe("experience-first homepage", () => {
-  it("places Experience Abraxas before the builder section", () => {
+  it("places the optional proof example after workspace setup", () => {
     const shell = readFileSync(resolve("components/redesign/RedesignHome.tsx"), "utf8");
     const body = shell.slice(shell.indexOf("function HomeContent"));
-    const experienceIdx = body.indexOf("<HomeExperienceAbraxas");
     const builderIdx = body.indexOf("<HomeUnifiedProductEntry");
-    expect(experienceIdx).toBeGreaterThan(-1);
-    expect(builderIdx).toBeGreaterThan(experienceIdx);
+    expect(body.indexOf("{hero}")).toBeGreaterThan(-1);
+    expect(builderIdx).toBeGreaterThan(body.indexOf("{hero}"));
+    expect(body.indexOf("<HomeExperienceAbraxas")).toBeGreaterThan(builderIdx);
     expect(shell).not.toContain("PublicTokenCheckPanel");
   });
 
@@ -25,11 +25,11 @@ describe("experience-first homepage", () => {
     expect(EXPERIENCE_ABRAXAS_SECTION_ID).toBe("experience-abraxas");
     expect(BUILD_WITH_ABRAXAS_SECTION_ID).toBe("build-with-abraxas");
     expect(EXPERIENCE_ABRAXAS_HEADLINE).toMatch(/Don't just trust it/i);
-    expect(copy).toContain("Illustrative teaching evidence only");
+    expect(copy).toContain("Practice example only");
   });
 
-  it("embeds the portable verifier on the homepage", () => {
+  it("keeps the portable verifier inside an optional practice example", () => {
     const experience = readFileSync(resolve("components/home/HomeExperienceAbraxas.tsx"), "utf8");
-    expect(experience).toContain("PortableIndependentVerifyPanel");
+    expect(experience).toMatch(/<details[^>]*>[\s\S]*<PortableIndependentVerifyPanel[\s\S]*<\/details>/);
   });
 });

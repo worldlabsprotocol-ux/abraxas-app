@@ -49,10 +49,10 @@ afterEach(() => {
 });
 
 describe("homepage clarity batch 1 static guards", () => {
-  it("aligns homepage metadata to reusable identity with secondary RWA mention", () => {
+  it("describes independent verification in homepage metadata", () => {
     const page = read("app/page.tsx");
-    expect(page).toContain("Reusable verification for regulated apps");
-    expect(page).toContain("tokenized real world asset (RWA)");
+    expect(page).toContain("Independent trust and verification infrastructure");
+    expect(page).toContain("verify independently");
     expect(page).not.toContain("RWA Verification App. Real World Asset Tokenization");
   });
 
@@ -85,7 +85,7 @@ describe("homepage clarity batch 1 static guards", () => {
   it("exposes product navigation for Passport, partners, docs, and verification", () => {
     const nav = read("components/redesign/RedesignNav.tsx");
     const surface = read("lib/design/publicSurface.ts");
-    expect(nav).toContain("PUBLIC_NAV_MENUS");
+    expect(nav).toContain("publicNavMenusForPath");
     expect(surface).toContain('label: "Documentation"');
     expect(surface).toContain('label: "Verify independently"');
     expect(surface).toContain('label: "Public demo"');
@@ -147,12 +147,12 @@ describe("AbraxasBootScreen accessibility and persistence", () => {
 
 describe("RedesignNav mobile discoverability", () => {
   it("shows primary menu destinations in the mobile drawer", () => {
-    render(React.createElement(RedesignNav));
+    render(React.createElement(RedesignNav, { hidePrimaryAction: true }));
 
     fireEvent.click(screen.getByRole("button", { name: "Open navigation menu" }));
     expect(screen.getByRole("button", { name: "Open navigation menu" })).toHaveAttribute("aria-expanded", "true");
 
-    expect(screen.getByRole("link", { name: "Overview" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Abraxas home" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "Public demo" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Passport" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Documentation" })).toBeInTheDocument();
@@ -160,7 +160,7 @@ describe("RedesignNav mobile discoverability", () => {
     expect(screen.getByRole("link", { name: "Integration Studio" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Partner Flow" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "For businesses" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Start building" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Launch App" })).not.toBeInTheDocument();
   });
 });
 

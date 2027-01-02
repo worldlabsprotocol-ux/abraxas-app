@@ -2,6 +2,7 @@
 // FILE: app/account/page.tsx
 // Read-only account hub — wallet, trust summary, shortcuts to Passport tools.
 
+import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useSuiAuth } from "@/components/sui/SuiAuthProvider";
@@ -58,6 +59,7 @@ function AccountInner() {
   if (!isAuthenticated || !suiAddress) {
     return (
       <RedesignPage accent="neutral" maxWidth={720}>
+      <CustomerJourneyNav current="Account" />
         <PageHeader
           eyebrow={ACCOUNT_HUB_EYEBROW}
           title={ACCOUNT_HUB_TITLE}

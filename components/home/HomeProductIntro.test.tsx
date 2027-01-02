@@ -18,5 +18,8 @@ it("offers one setup action and keeps proof verification publicly reachable", ()
     "#build-with-abraxas",
   );
   expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/account");
-  expect(screen.getByRole("link", { name: "Verify independently" })).toHaveAttribute("href", "/verify");
+  expect(screen.getByRole("link", { name: "Verify a proof" })).toHaveAttribute("href", "/verify");
+  for (const href of ["/verify", "/passport", "/token-trust-check", "#build-with-abraxas"]) {
+    expect(screen.getAllByRole("link").filter((link) => link.getAttribute("href") === href)).toHaveLength(1);
+  }
 });

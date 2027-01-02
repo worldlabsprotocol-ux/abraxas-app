@@ -2237,3 +2237,45 @@
   color: var(--accent-text, #e8ca86);
   text-underline-offset: 0.2em;
 }
+
+.abx-home-section__aside {
+  margin: 1.25rem 0 0;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.abx-home-proof-example {
+  margin-top: clamp(2rem, 6vw, 4rem);
+  max-width: 44rem;
+  margin-inline: auto;
+}
+
+.abx-home-proof-example__details {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-raised);
+  overflow-wrap: anywhere;
+}
+
+.abx-home-proof-example__details > summary {
+  padding-block: 0.55rem;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.abx-premium-home > .abx-home-hero,
+.abx-premium-home #experience-abraxas {
+  box-sizing: border-box;
+  padding-inline: clamp(1rem, 4vw, 2rem);
+}
+
+.abx-premium-home #experience-abraxas {
+  max-width: 1320px;
+  margin-inline: auto;
+}
+
+.abx-customer-journey-nav { margin-block: 0 1.25rem; }
+.abx-customer-journey-nav ul { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0; margin: 0; list-style: none; }
+.abx-customer-journey-nav a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 0.75rem; border-radius: 8px; color: var(--text-primary); }
+.abx-customer-journey-nav a[aria-current="page"] { color: var(--accent); background: var(--surface-inset); text-decoration: underline; }

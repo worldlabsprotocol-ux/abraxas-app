@@ -1,5 +1,6 @@
 "use client";
 
+import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import Link from "next/link";
 import { RedesignPage } from "@/components/redesign/RedesignPage";
 import { PageHeader, ContentCard, BulletList } from "@/components/redesign/RedesignContent";
@@ -23,6 +24,7 @@ export default function AccountOrganizationsPage() {
 
   return (
     <RedesignPage accent="developer" maxWidth={760}>
+      <CustomerJourneyNav current="Organizations" />
       <PageHeader
         eyebrow={ACCOUNT_HUB_EYEBROW}
         title={ACCOUNT_ORGANIZATIONS_TITLE}
