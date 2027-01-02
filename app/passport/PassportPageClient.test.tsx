@@ -57,10 +57,13 @@ afterEach(() => {
 });
 
 describe("wallet-native Passport entry", () => {
-  it("offers public Token Check before wallet connect without Google setup when signed out", () => {
+  it("offers public Token Check without wallet connect without Google setup when signed out", () => {
     render(<PassportPageClient />);
-    expect(screen.getByTestId("public-token-check")).toBeVisible();
-    expect(screen.getByRole("heading", { name: /Connect when you need wallet-specific features/i })).toBeVisible();
+    const tokenCheck = screen.getByText("Check a token without signing in");
+    expect(tokenCheck).toBeVisible();
+    expect(tokenCheck.closest("details")).not.toHaveAttribute("open");
+    expect(tokenCheck.closest("details")).toContainElement(screen.getByTestId("public-token-check"));
+    expect(screen.getByRole("heading", { name: /Open your Passport/i })).toBeVisible();
     expect(screen.getByRole("button", { name: "Connect wallet" })).toBeVisible();
     expect(screen.queryByText(/Google|setup step/i)).toBeNull();
     expect(screen.queryByTestId("private-passport")).toBeNull();
@@ -91,7 +94,10 @@ describe("wallet-native Passport entry", () => {
     expect(screen.queryByTestId("private-passport")).toBeNull();
     mocks.state = { kind: "unavailable" };
     view.rerender(<PassportPageClient />);
-    expect(screen.getByTestId("public-token-check")).toBeVisible();
+    const tokenCheck = screen.getByText("Check a token without signing in");
+    expect(tokenCheck).toBeVisible();
+    expect(tokenCheck.closest("details")).not.toHaveAttribute("open");
+    expect(tokenCheck.closest("details")).toContainElement(screen.getByTestId("public-token-check"));
     expect(screen.queryByTestId("private-passport")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
@@ -100,7 +106,10 @@ describe("wallet-native Passport entry", () => {
   it("renders public Token Check while the Passport session probe is still loading", () => {
     mocks.state = { kind: "loading" };
     render(<PassportPageClient />);
-    expect(screen.getByTestId("public-token-check")).toBeVisible();
+    const tokenCheck = screen.getByText("Check a token without signing in");
+    expect(tokenCheck).toBeVisible();
+    expect(tokenCheck.closest("details")).not.toHaveAttribute("open");
+    expect(tokenCheck.closest("details")).toContainElement(screen.getByTestId("public-token-check"));
     expect(screen.queryByText("Loading Passport")).toBeNull();
     expect(screen.queryByRole("button", { name: "Connect wallet" })).toBeNull();
   });
