@@ -69,10 +69,12 @@ export function RecoveryReviewPanel({ workforce = false }: { workforce?: boolean
     } finally { setBusy(false); }
   }
 
-  if (!items?.length && !error) return null;
-  return <ContentCard id="recovery-review" title="Recovery reviews">
+  if (workforce && !items?.length && !error) return null;
+  return <ContentCard id="recovery-review" title="Recovery requests">
       {!workforce && <p><Link href="/account/organizations#organization-team">Back to your organization team</Link></p>}
-    <p>Two current independent approvals are required for review completion. Emergency ownership reassignment is disabled.</p>
+    <p>Two independent reviewers must approve the evidence. Emergency ownership changes are unavailable.</p>
+    {!items && !error && <p role="status">Loading recovery requests…</p>}
+    {items?.length === 0 && <p>No recovery requests to review right now.</p>}
     {error && <p role="alert">{error}{" "}<Btn size="sm" variant="secondary" onClick={() => void refresh()}>Refresh</Btn></p>}
     {message && <p role="status">{message}</p>}
     <ul style={{ overflowWrap: "anywhere" }}>{items?.map(item => <li key={item.id} style={{ marginBlock: "0.75rem" }}>

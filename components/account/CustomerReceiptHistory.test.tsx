@@ -34,7 +34,7 @@ it("opens the exact recorded receipt, preserves its Launchpad context, and pages
   expect(verify.getAttribute("href")).toBe("/verify?mode=receipt&receipt_id=receipt-a&app=app-a&trust_challenge=wsc_first");
   expect(screen.getByRole("button", { name: "Download receipt file" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Older receipts" }));
-  expect(await screen.findByText("No saved receipts on this page.")).toBeTruthy();
+  expect(await screen.findByText(/^No saved receipts on this page\./)).toBeTruthy();
   expect(fetch).toHaveBeenNthCalledWith(3, "/api/launchpad/applications/app-a/activity?view=receipts&cursor=wsc_first", expect.anything());
   expect(screen.queryByRole("link", { name: "Open hosted verify" })).toBeNull();
 });

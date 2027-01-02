@@ -26,18 +26,12 @@ export function CustomerJourneyNav({ current, applicationId, launchpadHref }: {
       className="abx-customer-journey-nav"
       style={{ marginBlock: "0 1rem", fontFamily: ABRAXAS_FONT_SANS }}
     >
-      <ul style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem 0.65rem", listStyle: "none", padding: 0, margin: 0 }}>
+      <ul className="abx-customer-journey-nav__links">
         {links.map((link) => (
           <li key={link.id}>
             <Link
               href={link.href}
               aria-current={current === link.id ? "page" : undefined}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                minHeight: 44,
-                paddingInline: "0.55rem",
-              }}
             >
               {link.label}
             </Link>

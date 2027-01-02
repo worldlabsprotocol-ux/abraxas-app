@@ -382,17 +382,17 @@ export function IndependentVerificationFlow({ receiptId, launchpadHref }: { rece
 
       {receiptId && step === "choose" && (
         <div style={{ overflowWrap: "anywhere" }}>
-          <p>Check the saved receipt using the evidence included with it. For independent verification, use a trust source you obtained separately.</p>
+          <p>Check the evidence included with this saved receipt. For an independent check, use a trusted source you obtained separately.</p>
           <Btn size="md" disabled={!hydrated || running} onClick={() => void loadSavedReceipt(true)}>
             {running ? "Checking receipt…" : "Check saved receipt"}
           </Btn>
           <details style={{ marginTop: "0.65rem" }}>
             <summary>Receipt details</summary>
             <p><code translate="no" className="notranslate">{receiptId}</code></p>
+            <Btn size="sm" variant="secondary" disabled={!hydrated || running} onClick={() => void loadSavedReceipt()}>
+              {running ? "Loading receipt…" : "Load saved receipt"}
+            </Btn>
           </details>
-          <Btn size="sm" variant="secondary" disabled={!hydrated || running} onClick={() => void loadSavedReceipt()}>
-            {running ? "Loading receipt…" : "Load saved receipt"}
-          </Btn>
         </div>
       )}
 

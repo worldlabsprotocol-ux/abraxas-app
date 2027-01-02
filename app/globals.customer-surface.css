@@ -122,3 +122,37 @@
   border-color: var(--border, #292929);
   border-radius: 12px;
 }
+
+.abx-customer-journey-nav__links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(6rem, 100%), 1fr));
+  gap: 0.25rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.abx-customer-journey-nav .abx-customer-journey-nav__links a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  font-size: 0.82rem;
+  padding: 0.25rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.abx-customer-journey-nav__links a[aria-current="page"] {
+  background: var(--surface-raised, #171717);
+  box-shadow: inset 0 -2px var(--abx-brand-gold, #c4a962);
+}
+
+#recovery-review,
+#abraxas-native-account-sign-in {
+  scroll-margin-top: 5rem;
+}
+
+.abx-launchpad-operational.abx-launchpad-operational--sign-in {
+  grid-template-columns: minmax(0, 1fr);
+}

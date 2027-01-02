@@ -26,6 +26,7 @@ import {
 import { selectLaunchpadResumeAppId } from "@/lib/partner/activationPath";
 import { launchpadErrorFromResponse } from "@/lib/partner/launchpad/publicErrorMessages";
 import { PartnerSandboxTestConsolePanel } from "@/components/partner/launchpad/PartnerSandboxTestConsolePanel";
+import { nativeAccountApplicationsHref } from "@/lib/account/nativeAccountSignInEntry";
 import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import { PartnerSovereignTrustExecutionPanel } from "@/components/partner/launchpad/PartnerSovereignTrustExecutionPanel";
 import { PartnerGoLiveReadinessPanel } from "@/components/partner/launchpad/PartnerGoLiveReadinessPanel";
@@ -902,22 +903,24 @@ export function PartnerLaunchpadClient({
     );
   }
 
+  const showWorkspaceSignIn = !authenticated && !workspace?.applications.length;
+
   return (
-    <RedesignPage accent="developer" maxWidth={institutionalFocus ? 1040 : 1200}>
+    <RedesignPage accent="developer" maxWidth={showWorkspaceSignIn ? 760 : institutionalFocus ? 1040 : 1200}>
       <PageHeader
         eyebrow={institutionalFocus ? "Institutional integration" : "Abraxas"}
         title="Launchpad"
         subtitle={
           institutionalFocus
             ? "Your application · sandbox setup · signed verification results"
-            : "One workspace for sandbox integration, verification, and reviewed production access."
+            : "Set up an application, run a test, and check the proof it produces. Live access requires approval."
         }
       />
 
       <CustomerJourneyNav current="launchpad" applicationId={activeApp?.id}
         launchpadHref={activeApp ? `/developers/launchpad?app=${encodeURIComponent(activeApp.id)}` : "/developers/launchpad"} />
       <AbxInstitutionalWorkspaceShell className="abx-launchpad-operational-shell" aria-label="Launchpad workspace">
-      <div className="abx-launchpad-operational">
+      <div className={showWorkspaceSignIn ? "abx-launchpad-operational abx-launchpad-operational--sign-in" : "abx-launchpad-operational"}>
         {workspace?.applications.length ? (
           <LaunchpadApplicationNav
             applications={workspace.applications}
@@ -927,16 +930,16 @@ export function PartnerLaunchpadClient({
               setError("");
             }}
           />
-        ) : (
+        ) : !showWorkspaceSignIn ? (
           <div className="abx-launchpad-nav abx-launchpad-nav--empty" aria-hidden />
-        )}
+        ) : null}
 
         <div
           ref={stagePanelRef}
           className="abx-launchpad-operational__center abx-launchpad-console-stage abx-launchpad-focused"
         >
 
-      {!institutionalFocus && (
+      {!institutionalFocus && (authenticated || Boolean(workspace?.applications.length)) && (
         <>
           <LaunchpadFocusedStepNav
             activeStep={focusedMerchantStep as "verify" | "test_app" | "connect" | "test" | "go_live"}
@@ -951,10 +954,10 @@ export function PartnerLaunchpadClient({
         </>
       )}
 
-      {!authenticated && !workspace?.applications.length ? (
+      {showWorkspaceSignIn ? (
         <ContentCard title="Continue your workspace">
           <p style={bodyText}>
-            Sign in to choose what your app checks.
+            Sign in to open the applications your organization has shared with you.
           </p>
           <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.75rem" }}>
             {nativeAccountSignedIn ? (
@@ -962,8 +965,8 @@ export function PartnerLaunchpadClient({
                 Continue with Abraxas account
               </Btn>
             ) : (
-              <Btn href="/account/applications" size="sm" variant="secondary">
-                Sign in to Abraxas account
+              <Btn href={nativeAccountApplicationsHref()} size="sm">
+                Sign in with your wallet
               </Btn>
             )}
           </div>
@@ -1597,12 +1600,14 @@ export function PartnerLaunchpadClient({
 
         </div>
 
-        <LaunchpadOperationalInspector
-          applicationId={activeApp?.id ?? null}
-          activity={activity}
-          operationsItems={launchpadOperationsItems}
-          showOperationalLifecycle={!institutionalFocus}
-        />
+        {!showWorkspaceSignIn && (
+          <LaunchpadOperationalInspector
+            applicationId={activeApp?.id ?? null}
+            activity={activity}
+            operationsItems={launchpadOperationsItems}
+            showOperationalLifecycle={!institutionalFocus}
+          />
+        )}
       </div>
       </AbxInstitutionalWorkspaceShell>
     </RedesignPage>

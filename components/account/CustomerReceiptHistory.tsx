@@ -47,7 +47,7 @@ export function CustomerReceiptHistory({ partnerId, applicationId }: { partnerId
       )}
       {history.isSuccess && (
         <>
-          {history.data.receipts.length === 0 ? <p>No saved receipts on this page.</p> : (
+          {history.data.receipts.length === 0 ? <p>No saved receipts on this page. A receipt appears after an action has been recorded.</p> : (
             <>
               <p>A saved receipt records what happened. Check it again before relying on it.</p>
               <ul style={{ paddingInlineStart: "1.25rem", display: "grid", gap: "0.75rem" }}>
@@ -70,8 +70,8 @@ export function CustomerReceiptHistory({ partnerId, applicationId }: { partnerId
                       </button>
                       {open && (
                         <div>
-                          <p>Receipt <code>{receipt.id}</code> records the decision made at the time.</p>
-                          <Link href={`/developers/launchpad?${workspace}`}>Open the original check in Launchpad</Link>
+                          <details><summary>Receipt reference</summary><p><code className="notranslate" translate="no">{receipt.id}</code></p></details>
+                          <Link className="abx-brand-text-link" href={`/developers/launchpad?${workspace}`}>Open the original check in Launchpad</Link>
                           <BuilderPortableReceiptExportPanel
                             receiptId={receipt.id}
                             launchpadContext={{ applicationId, challengeId: receipt.challenge_id }}

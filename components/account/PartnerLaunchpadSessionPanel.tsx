@@ -163,14 +163,16 @@ export function PartnerLaunchpadSessionPanel({
 
   return (
     <div style={{ display: "grid", gap: "0.75rem" }}>
-      <div>
-        <div style={{ fontFamily: FONT, fontSize: "0.88rem", fontWeight: 800, color: "var(--text-primary)" }}>
-          {ACCOUNT_PARTNER_SESSION_TITLE}
+      {!singlePageSignInFlow && (
+        <div>
+          <div style={{ fontFamily: FONT, fontSize: "0.88rem", fontWeight: 800, color: "var(--text-primary)" }}>
+            {ACCOUNT_PARTNER_SESSION_TITLE}
+          </div>
+          <p style={{ fontFamily: FONT, fontSize: "0.78rem", color: "var(--text-secondary)", lineHeight: 1.6, margin: "0.35rem 0 0" }}>
+            {ACCOUNT_PARTNER_SESSION_BODY}
+          </p>
         </div>
-        <p style={{ fontFamily: FONT, fontSize: "0.78rem", color: "var(--text-secondary)", lineHeight: 1.6, margin: "0.35rem 0 0" }}>
-          {ACCOUNT_PARTNER_SESSION_BODY}
-        </p>
-      </div>
+      )}
 
       {error && (
         <p style={{ fontFamily: FONT, fontSize: "0.72rem", color: "#EF4444", margin: 0 }} role="alert">
@@ -246,7 +248,7 @@ export function PartnerLaunchpadSessionPanel({
                 margin: 0,
               }}
             >
-              {ACCOUNT_OPERATOR_SIGN_IN_FIRST_OPERATOR}
+              {singlePageSignInFlow ? "Sign in above to see which applications you can open or recover." : ACCOUNT_OPERATOR_SIGN_IN_FIRST_OPERATOR}
             </p>
           ) : (
             <>

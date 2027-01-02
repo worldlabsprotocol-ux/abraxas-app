@@ -195,31 +195,24 @@ function AccountInner() {
             />
           </div>
 
-          <ContentCard title="Passport shortcuts">
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-              <Btn href="/passport" size="sm">Open Passport →</Btn>
-              <Btn href="/account/credentials" variant="secondary" size="sm">
-                Credentials hub
-              </Btn>
-              <Btn href={HOLDER_VERIFY_DEFAULT_PATH} variant="secondary" size="sm">
-                Registry lookup
-              </Btn>
-              <Btn href={HOLDER_VERIFY_CREDENTIAL_PATH} variant="ghost" size="sm">
-                Test credential JWT
-              </Btn>
-              <Btn href="/account/applications" variant="ghost" size="sm">
-                Applications
-              </Btn>
-            </div>
+          <ContentCard title="Your credentials">
+            <Btn href="/account/credentials" size="sm">View credentials</Btn>
+            <details style={{ marginTop: "0.75rem" }}>
+              <summary>Advanced Passport checks</summary>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginTop: "0.5rem" }}>
+                <Btn href={HOLDER_VERIFY_DEFAULT_PATH} variant="secondary" size="sm">Look up a record</Btn>
+                <Btn href={HOLDER_VERIFY_CREDENTIAL_PATH} variant="secondary" size="sm">Check a credential file</Btn>
+              </div>
+            </details>
           </ContentCard>
 
-          <ContentCard title="On chain passport (devnet)">
+          <ContentCard title="Passport test network">
             <p style={{ fontFamily: FONT, fontSize: "0.82rem", color: "var(--text-secondary)", lineHeight: 1.7, margin: 0 }}>
               {trust.on_chain.provisioned
                 ? <>Provisioned · object {trust.on_chain.object_id?.slice(0, 12)}…</>
-                : "Not yet provisioned on Sui devnet."}
+                : "No Passport record has been created on the Sui test network."}
               {" "}
-              <Link href="/passport" className="abx-brand-text-link">Manage on Passport →</Link>
+              <Link href="/passport" className="abx-brand-text-link">Manage in Passport</Link>
             </p>
           </ContentCard>
         </>

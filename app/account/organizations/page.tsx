@@ -22,7 +22,7 @@ export default function AccountOrganizationsPage() {
       <PageHeader
         eyebrow="Account"
         title="Organizations"
-        subtitle="See who shares access with you, respond to invitations, and manage your team if you have permission."
+        subtitle="Open an organization to see its applications. Review invitations and manage access below."
       />
 
       <CustomerJourneyNav current="organizations" />
@@ -58,7 +58,7 @@ export default function AccountOrganizationsPage() {
               <>
                 <p>You can accept a team invitation below, create a sandbox for testing, or request access to an existing application.</p>
                 <Btn href="/#build-with-abraxas" size="sm">Create a sandbox</Btn>
-                <p><a href="/account/applications" className="abx-brand-text-link">Request access to an existing application</a></p>
+                <p><Link href="/account/applications" className="abx-brand-text-link">Request access to an existing application</Link></p>
               </>
             )}
           </ContentCard>

@@ -29,3 +29,11 @@ it("records a review without offering an ownership action", async () => {
   }));
   expect(screen.queryByRole("button", { name: /transfer|reassign/i })).toBeNull();
 });
+
+it("keeps the customer recovery link usable when the review list is empty", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, requests: [] })));
+  const { container } = render(<RecoveryReviewPanel />);
+  expect(container.querySelector("#recovery-review")).not.toBeNull();
+  await screen.findByText("No recovery requests to review right now.");
+  expect(screen.queryByRole("button", { name: /approve|reject/i })).toBeNull();
+});

@@ -18,7 +18,7 @@ import {
 } from "@/lib/account/accountHubCopy";
 import { useAccountOverview, ACCOUNT_OVERVIEW_QUERY_KEY } from "@/lib/hooks/useAccountOverview";
 import { useQueryClient } from "@tanstack/react-query";
-import { INSTITUTIONAL_INTEGRATION_WORKSPACE_HREF } from "@/lib/partner/launchpad/institutionalActivationEntry";
+
 import { InstitutionalDeveloperJourneyNav } from "@/components/developers/InstitutionalDeveloperJourneyNav";
 import {
   dispatchOpenNativeAccountSignIn,
@@ -108,7 +108,7 @@ export default function AccountApplicationsPage() {
 
       <ContentCard id={NATIVE_ACCOUNT_SIGN_IN_SECTION_ID} title="Your Abraxas account">
         <p style={{ margin: "0 0 0.75rem", fontSize: "0.82rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
-          Sign in with your wallet to create a sandbox or open applications your organization has shared with you.
+          Use your wallet to see the applications you can access.
         </p>
         <NativeAccountSolanaPanel applicationsHub onSuccess={() => void refetch()} />
         {overview?.native_account.authenticated && overview.native_account.account_id && !isError && (
@@ -137,7 +137,7 @@ export default function AccountApplicationsPage() {
         />
       )}
 
-      <ContentCard id="workspace-applications" title="Open an application in Launchpad">
+      <ContentCard id="workspace-applications" title="Application access">
         {checkingOrganization ? <p role="status">Checking your organization access…</p> : (
         <Suspense fallback={<p role="status">Loading application access…</p>}>
           <RecoveryAwareLaunchpadPanel
@@ -147,40 +147,28 @@ export default function AccountApplicationsPage() {
             membershipRole={overview?.partner_console.membership_role}
             onSessionChange={onSessionChange}
             singlePageSignInFlow
+            showInstitutionalShortcuts={false}
             linkedMemberships={overview?.native_account?.partner_memberships ?? []}
           />
         </Suspense>
         )}
       </ContentCard>
 
-      {overview?.native_account.account_id && <RecoveryReviewPanel key={overview.native_account.account_id} />}
+      {overview?.native_account.account_id ? (
+        <RecoveryReviewPanel key={overview.native_account.account_id} />
+      ) : (
+        <ContentCard id="recovery-review" title="Account recovery">
+          <p>{isPending ? "Checking access to your recovery requests…" : "Sign in to see the status of your organization’s recovery requests."}</p>
+          {!isPending && (
+            <Btn href={`#${NATIVE_ACCOUNT_SIGN_IN_SECTION_ID}`} size="sm" variant="secondary">Go to wallet sign-in</Btn>
+          )}
+        </ContentCard>
+      )}
 
       <details>
         <summary>Developer and institutional resources</summary>
         <AccountSessionsNotice />
-        <ContentCard title="Developer resources">
-        <p style={{ fontSize: "0.78rem", color: "var(--text-secondary)", lineHeight: 1.6, marginTop: 0 }}>
-          After your operator session is attached, continue verify → connect → test in Launchpad or the integration workspace.
-        </p>
-        <InstitutionalDeveloperJourneyNav title="Six-step journey" currentStepId="understand_product" />
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginTop: "0.75rem" }}>
-          <Btn href="/developers/launchpad" size="sm">
-            Partner Launchpad
-          </Btn>
-          <Btn href={INSTITUTIONAL_INTEGRATION_WORKSPACE_HREF} variant="secondary" size="sm">
-            Integration workspace
-          </Btn>
-          <Btn href="/developers/integration-studio" variant="ghost" size="sm">
-            Integration Studio
-          </Btn>
-          <Btn href="/pricing" variant="ghost" size="sm">
-            Plans & pricing
-          </Btn>
-          <Btn href="/account" variant="ghost" size="sm">
-            Back to account
-          </Btn>
-        </div>
-      </ContentCard>
+        <InstitutionalDeveloperJourneyNav title="Developer guides" currentStepId="understand_product" compact />
       </details>
     </RedesignPage>
   );
