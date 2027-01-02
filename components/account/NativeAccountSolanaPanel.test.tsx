@@ -39,3 +39,16 @@ it("keeps sign-out available and reports failure when the server cannot end the 
   expect(screen.getByText("Signed in.")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
 });
+
+it("explains an intentionally disabled native account without retry or ephemeral fallback", async () => {
+  const request = vi.fn().mockResolvedValue(
+    Response.json({ ok: false, code: "native_account_auth_disabled" }, { status: 503 }),
+  );
+  vi.stubGlobal("fetch", request);
+  render(<NativeAccountSolanaPanel applicationsHub />);
+  await screen.findByText(/Account sign-in is not available here/);
+  expect(screen.queryByRole("button", { name: "Retry account check" })).toBeNull();
+  expect(request).toHaveBeenCalledExactlyOnceWith("/api/auth/native/session", {
+    credentials: "same-origin", cache: "no-store",
+  });
+});

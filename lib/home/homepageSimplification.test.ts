@@ -18,7 +18,7 @@ describe("homepage simplification (#homepage-refinement)", () => {
     const intro = read("components/home/HomeProductIntro.tsx");
     expect(intro).toContain("Get started");
     expect(intro).toContain("BUILD_WITH_ABRAXAS_SECTION_ID");
-    expect(intro).toContain('href="/account/applications"');
+    expect(intro).toContain('href="/account"');
     expect(intro).toContain("/passport");
     expect(intro).toContain("/token-trust-check");
     expect(intro).toContain("/verify");

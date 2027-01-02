@@ -13,7 +13,7 @@ import {
 
 type SessionState =
   | { loading: true }
-  | { loading: false; unavailable: true; authenticated: false }
+  | { loading: false; unavailable: true; authenticated: false; disabled?: boolean }
   | { loading: false; unavailable?: false; authenticated: false; authMode: "native" | "ephemeral_wallet" | null }
   | {
       loading: false;
@@ -52,7 +52,16 @@ export function NativeAccountSolanaPanel({
       const ephemeral = enabledJson?.auth_mode === "ephemeral_wallet";
       const sessionUrl = ephemeral ? "/api/auth/wallet/session" : "/api/auth/native/session";
       const res = await fetch(sessionUrl, { credentials: "same-origin", cache: "no-store" });
-      if (!res.ok) throw new Error("session_unavailable");
+      if (!res.ok) {
+        if (!ephemeral && res.status === 503) {
+          const failure = await res.json().catch(() => null) as { code?: unknown } | null;
+          if (failure?.code === "native_account_auth_disabled") {
+            setSession({ loading: false, authenticated: false, unavailable: true, disabled: true });
+            return;
+          }
+        }
+        throw new Error("session_unavailable");
+      }
       const body = (await res.json()) as {
         authenticated?: boolean;
         account_id?: string;
@@ -129,6 +138,10 @@ export function NativeAccountSolanaPanel({
 
   if (session.loading) {
     return <p role="status" style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>Loading account…</p>;
+  }
+
+  if (session.unavailable && session.disabled) {
+    return <p role="status">Account sign-in is not available here. You can still check a proof without an account.</p>;
   }
 
   if (session.unavailable) {
