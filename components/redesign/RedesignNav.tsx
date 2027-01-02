@@ -1,6 +1,6 @@
 "use client";
 // FILE: components/redesign/RedesignNav.tsx
-// Primary public header — Product · Developers · Solutions · one primary build CTA · account · language.
+// Primary public header — Product · Workspace menus · connect · language. In-product journey uses CustomerJourneyNav.
 
 import Link from "next/link";
 import styles from "./RedesignNav.module.css";
@@ -19,7 +19,7 @@ import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 
 const FONT = PUBLIC_FONT_SANS;
 
-export function RedesignNav(_props: { showHomeStartBuilding?: boolean }) {
+export function RedesignNav({ hidePrimaryAction = false }: { showHomeStartBuilding?: boolean; hidePrimaryAction?: boolean }) {
   const reduce = useReducedMotion();
   const pathname = usePathname();
   const navMenus = publicNavMenusForPath(pathname);
@@ -54,13 +54,13 @@ export function RedesignNav(_props: { showHomeStartBuilding?: boolean }) {
       <div className="rd-nav-right rd-nav-actions" style={{ display: "none" }}>
         <AbraxasGuideNavButton />
         <LanguageSelector />
-        <PublicNavConnectButton headerPrimary />
+        {!hidePrimaryAction && <PublicNavConnectButton headerPrimary />}
       </div>
 
       <div className="rd-nav-mobile rd-nav-actions" style={{ display: "flex", marginLeft: "auto" }}>
-        <AbraxasGuideNavButton />
+        {!hidePrimaryAction && <AbraxasGuideNavButton />}
         <LanguageSelector compact />
-        <PublicNavConnectButton headerPrimary compact />
+        {!hidePrimaryAction && <PublicNavConnectButton headerPrimary compact />}
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}

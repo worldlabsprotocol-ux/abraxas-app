@@ -6,7 +6,7 @@ export const ACCOUNT_HUB_EYEBROW = "Account" as const;
 export const ACCOUNT_HUB_TITLE = "Your Abraxas account" as const;
 
 export const ACCOUNT_HUB_SUBHEAD =
-  "One sign-in for Passport, personal credentials, and authorized Partner Launchpad workspaces. Server API keys remain for integrations — not repeated operator login." as const;
+  "Sign in to open your account and Passport. Launchpad access depends on your application permissions." as const;
 
 export const ACCOUNT_SESSIONS_INDEPENDENT_NOTICE =
   "Launchpad operator access requires explicit partner membership on your Abraxas account. Membership is never inferred from wallet, email, or founder status." as const;
@@ -51,12 +51,12 @@ export const ACCOUNT_USE_CASES: ReadonlyArray<{
 export const ACCOUNT_APPLICATIONS_TITLE = "Applications" as const;
 
 export const ACCOUNT_APPLICATIONS_SUBHEAD =
-  "Resume Partner Launchpad with an authorized operator session, or start sandbox provisioning in Integration Studio." as const;
+  "Open Launchpad for an application you have access to, or set up a new sandbox in Integration Studio." as const;
 
 export const ACCOUNT_ORGANIZATIONS_TITLE = "Organizations" as const;
 
 export const ACCOUNT_ORGANIZATIONS_SUBHEAD =
-  "Institutional eligibility and partner program enrollment. Production organization access requires operator approval — it is never inferred from your wallet or email." as const;
+  "Learn how to request access for your organization. A wallet or email address alone does not grant access." as const;
 
 export const ACCOUNT_SETTINGS_TITLE = "Settings" as const;
 
@@ -82,7 +82,7 @@ export const ACCOUNT_PARTNER_RECOVERY_REQUEST_TITLE =
   "Request authorized access to an existing application" as const;
 
 export const ACCOUNT_PARTNER_RECOVERY_REQUEST_BODY =
-  "When the original API key is unavailable, identify the Launchpad application and partner. Abraxas mints a short-lived recovery attestation tied to your signed-in account. A platform administrator must independently verify entitlement before membership is granted — requesting access does not grant Launchpad by itself." as const;
+  "If you no longer have the original API key, enter your application and partner details to request access. An administrator must confirm that you are entitled to access the application." as const;
 
 export const ACCOUNT_PARTNER_RECOVERY_ADMIN_NOTE =
   "Administrators: Admin → Partners → Account recovery (paste the attestation, complete ownership review when required, then apply the invitation grant)." as const;

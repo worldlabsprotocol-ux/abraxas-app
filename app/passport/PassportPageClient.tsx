@@ -2,6 +2,7 @@
 
 import { Suspense } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
+import { CustomerJourneyNav } from "@/components/account/CustomerJourneyNav";
 import { AbxPageShell } from "@/components/design/AbxPageShell";
 import { PassportSolanaWalletConnection } from "@/components/passport/PassportSolanaWalletConnection";
 import { PassportSolanaSignInButton } from "@/components/passport/PassportSolanaSignInButton";
@@ -43,7 +44,7 @@ function PassportSessionRouter() {
 
   return (
     <AbxPageShell accent="passport" maxWidth={720} visualAtmosphere="calm">
-      <PublicTokenCheckPanel headingLevel="h1" showPassportCue={false} />
+      <CustomerJourneyNav current="Passport" />
 
       <section
         aria-labelledby="passport-wallet-heading"
@@ -55,12 +56,11 @@ function PassportSessionRouter() {
           gap: "0.65rem",
         }}
       >
-        <p style={{ color: "var(--accent)", fontSize: "0.72rem", fontWeight: 700, margin: 0 }}>YOUR PASSPORT</p>
-        <h2 id="passport-wallet-heading" style={{ margin: 0 }}>Connect when you need wallet-specific features.</h2>
+        <h1 id="passport-wallet-heading" style={{ margin: 0 }}>Open your Passport</h1>
         <p style={{ margin: 0 }}>
           {connected
-            ? "Sign a message to authenticate this browser session. This step does not send a transaction, share a credential, or approve a partner action."
-            : "Public token checks do not create a Passport session. Connect your Solana wallet only for wallet-specific actions. Connection alone is not authentication."}
+            ? "Sign a message to open your Passport. This does not send money, share your records, or approve a request."
+            : "Connect your Solana wallet, then sign a message to open your records. You choose what to share later."}
         </p>
 
         {sessionLoading ? (
@@ -72,39 +72,15 @@ function PassportSessionRouter() {
         {sessionUnavailable ? (
           <StatusBanner
             tone="error"
-            title="Passport session service unreachable"
+            title="We couldn’t check your Passport"
             action={<Btn onClick={() => void refresh()}>Try again</Btn>}
           >
-            Public Token Check still works without a session. Your wallet and records are unchanged. Retry when your connection is stable.
+            Your wallet and records are unchanged. Try opening Passport again, or check a public token below without signing in.
           </StatusBanner>
         ) : null}
 
         {walletSectionReady ? (
           <>
-            <ol
-              aria-label="Passport authentication steps"
-              style={{
-                margin: 0,
-                padding: "0.85rem 0.85rem 0.85rem 1.5rem",
-                border: "1px solid var(--border)",
-                borderRadius: 12,
-                background: "var(--surface-inset)",
-                color: "var(--text-secondary)",
-                fontSize: "0.78rem",
-                lineHeight: 1.55,
-              }}
-            >
-              <li style={{ color: connected ? "var(--text-muted)" : "var(--text-primary)", fontWeight: connected ? 500 : 700 }}>
-                Connect a Solana wallet
-              </li>
-              <li style={{ color: connected ? "var(--text-primary)" : "var(--text-muted)", fontWeight: connected ? 700 : 500 }}>
-                Sign a message to authenticate
-              </li>
-              <li style={{ color: "var(--text-muted)" }}>
-                Choose what to share later — authentication is not consent
-              </li>
-            </ol>
-
             {state.kind === "reconnect" ? (
               <StatusBanner tone="pending" title="Reconnect to continue this Passport">
                 A Passport session is waiting for the wallet that opened it. Connect that wallet, or sign in with a different
@@ -120,6 +96,10 @@ function PassportSessionRouter() {
           </>
         ) : null}
       </section>
+      <details className="abx-home-proof-example__details" style={{ marginTop: "1.5rem" }}>
+        <summary>Check a token without signing in</summary>
+        <PublicTokenCheckPanel headingLevel="h2" showPassportCue={false} />
+      </details>
     </AbxPageShell>
   );
 }

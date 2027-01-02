@@ -149,7 +149,7 @@ export function HomeSandboxSessionEntry() {
   if (mode === "loading") {
     return (
       <div className="abx-sandbox-entry" data-homepage-workspace="1" data-testid="home-build-with-abraxas">
-        <HomeBuilderEntryIntro />
+        <HomeBuilderEntryIntro loading={executionProbeLoading} ready={executionReady} />
         <div data-testid="home-workspace-session-pending" hidden />
       </div>
     );
@@ -157,7 +157,7 @@ export function HomeSandboxSessionEntry() {
 
   return (
     <div className="abx-sandbox-entry" data-homepage-workspace="1" data-testid="home-build-with-abraxas">
-      <HomeBuilderEntryIntro />
+      <HomeBuilderEntryIntro loading={executionProbeLoading} ready={executionReady} />
 
       {mode === "native_disabled" || mode === "native_unavailable" ? (
         <div className="abx-sandbox-entry__disabled">
