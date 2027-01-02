@@ -156,3 +156,25 @@
 .abx-launchpad-operational.abx-launchpad-operational--sign-in {
   grid-template-columns: minmax(0, 1fr);
 }
+
+/* Team and recovery controls share the workspace surface and touch target. */
+#organization-team :is(input, select):not([type="checkbox"]):not([type="radio"]) {
+  min-height: 44px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0.5rem 0.7rem;
+  color: var(--text-primary);
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  color-scheme: dark;
+}
+#organization-team :is(input, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#organization-team form label {
+  gap: 0.3rem;
+  min-width: 0;
+}

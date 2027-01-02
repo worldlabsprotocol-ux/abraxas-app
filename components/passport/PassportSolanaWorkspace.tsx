@@ -32,7 +32,7 @@ export function PassportSolanaWorkspace({
   }
 
   return (
-    <AbxPageShell accent="passport" maxWidth={900} visualAtmosphere="calm">
+    <AbxPageShell hidePrimaryAction accent="passport" maxWidth={900} visualAtmosphere="calm">
       <CustomerJourneyNav current="passport" />
       <header style={{ marginBottom: "1.5rem" }}>
         <p style={{ margin: "0 0 0.4rem", color: "var(--accent)", fontSize: "0.72rem", fontWeight: 700 }}>ABRAXAS PASSPORT</p>

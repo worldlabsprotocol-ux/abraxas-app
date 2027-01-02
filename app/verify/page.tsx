@@ -48,7 +48,7 @@ export default function VerifyPage({ searchParams }: PageProps) {
 
   if (!developer) {
     return (
-      <AbxPageShell accent="verify" maxWidth={720}>
+      <AbxPageShell hidePrimaryAction accent="verify" maxWidth={720}>
         <div style={{ padding: "clamp(1.25rem, 4vw, 2rem) clamp(1rem, 3vw, 1.5rem) clamp(2rem, 6vw, 3rem)" }}>
           <IndependentVerificationFlow receiptId={receiptId} launchpadHref={launchpadHref} key={receiptId ?? "default"} />
         </div>
@@ -57,7 +57,7 @@ export default function VerifyPage({ searchParams }: PageProps) {
   }
 
   return (
-    <AbxPageShell accent="verify">
+    <AbxPageShell hidePrimaryAction accent="verify">
       <VerifyPageIntro />
       <div style={{ maxWidth: 1180, margin: "0 auto", padding: "0 clamp(1rem, 3vw, 2rem) clamp(1rem, 3vw, 2rem)" }}>
         <p style={{

@@ -897,7 +897,7 @@ export function PartnerLaunchpadClient({
 
   if (loading) {
     return (
-      <RedesignPage accent="developer" maxWidth={1200}>
+      <RedesignPage hidePrimaryAction accent="developer" maxWidth={1200}>
         <PageHeader eyebrow="Abraxas" title="Launchpad" subtitle="Loading workspace…" />
       </RedesignPage>
     );
@@ -906,7 +906,7 @@ export function PartnerLaunchpadClient({
   const showWorkspaceSignIn = !authenticated && !workspace?.applications.length;
 
   return (
-    <RedesignPage accent="developer" maxWidth={showWorkspaceSignIn ? 760 : institutionalFocus ? 1040 : 1200}>
+    <RedesignPage hidePrimaryAction accent="developer" maxWidth={showWorkspaceSignIn ? 760 : institutionalFocus ? 1040 : 1200}>
       <PageHeader
         eyebrow={institutionalFocus ? "Institutional integration" : "Abraxas"}
         title="Launchpad"

@@ -43,7 +43,7 @@ function PassportSessionRouter() {
   const walletSectionReady = !sessionLoading && !sessionUnavailable;
 
   return (
-    <AbxPageShell accent="passport" maxWidth={720} visualAtmosphere="calm">
+    <AbxPageShell hidePrimaryAction accent="passport" maxWidth={720} visualAtmosphere="calm">
       <CustomerJourneyNav current="passport" />
 
       <section
