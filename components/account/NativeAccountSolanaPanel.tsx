@@ -159,7 +159,7 @@ export function NativeAccountSolanaPanel({
   if (!session.authenticated || (applicationsHub && session.authMode === "ephemeral_wallet")) {
     return (
       <>
-        {applicationsHub ? (
+        {applicationsHub && !hideIntro ? (
           <p
             style={{
               margin: "0 0 0.75rem",
@@ -178,7 +178,7 @@ export function NativeAccountSolanaPanel({
           </p>
         ) : null}
         <Btn size="sm" onClick={openSignIn}>
-          {requirePersistentAccount ? ACCOUNT_OPERATOR_NATIVE_SIGN_IN_CTA : "Continue with wallet"}
+          {applicationsHub && hideIntro ? "Sign in with your wallet" : requirePersistentAccount ? ACCOUNT_OPERATOR_NATIVE_SIGN_IN_CTA : "Continue with wallet"}
         </Btn>
         {error ? <p style={{ color: "#E0524F", fontSize: "0.72rem" }}>{error}</p> : null}
         <SolanaAccountSignInDialog

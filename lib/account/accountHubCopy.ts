@@ -51,7 +51,7 @@ export const ACCOUNT_USE_CASES: ReadonlyArray<{
 export const ACCOUNT_APPLICATIONS_TITLE = "Applications" as const;
 
 export const ACCOUNT_APPLICATIONS_SUBHEAD =
-  "Create a test application, open one you can access, or ask for access to an existing one." as const;
+  "Open an application to review its activity and saved proof." as const;
 
 export const ACCOUNT_ORGANIZATIONS_TITLE = "Organizations" as const;
 

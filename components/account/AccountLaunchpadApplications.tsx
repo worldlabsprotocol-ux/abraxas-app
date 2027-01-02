@@ -24,9 +24,9 @@ export function AccountLaunchpadApplications({ partnerId, canProvision }: {
       try {
         const response = await fetch("/api/launchpad/applications", { cache: "no-store", signal: controller.signal });
         if (response.status === 401 || response.status === 403) {
-          throw Error("Your organization access is no longer active. Reattach an authorized session.");
+          throw Error("Your organization access has ended. Open the organization again to continue.");
         }
-        if (!response.ok) throw Error("Applications could not be loaded. Retry to check the workspace.");
+        if (!response.ok) throw Error("We couldn’t load your applications. Try again.");
         const data: { workspace?: LaunchpadWorkspaceView } = await response.json();
         if (data.workspace?.partner_id !== partnerId) {
           throw Error("The active organization changed. Refresh Applications to continue.");
@@ -47,13 +47,12 @@ export function AccountLaunchpadApplications({ partnerId, canProvision }: {
 
   const current = workspace?.partner_id === partnerId ? workspace : null;
   return <section aria-label="Organization applications" style={{ overflowWrap: "anywhere" }}>
-    <h3>Applications</h3>
     {!current && !error && <p role="status">Loading applications for this organization…</p>}
     {error && <div><p role="alert">{error}</p>
       <Btn variant="secondary" size="sm" onClick={() => setVersion(value => value + 1)}>Retry applications</Btn>
     </div>}
     {current && <>
-      <p>Organization: <strong>{current.display_name}</strong></p>
+      <h2>{current.display_name}</h2>
       {current.applications.length === 0 ? <p>No applications are available for this organization.</p> :
         <ul style={{ paddingInlineStart: "1.25rem" }}>{current.applications.map(app =>
           <li key={app.id} style={{ marginBlockEnd: "0.75rem" }}>
@@ -78,7 +77,7 @@ export function AccountLaunchpadApplications({ partnerId, canProvision }: {
             </details>
           </li>
         )}</ul>}
-      {canProvision && current.can_create_application === true && <Btn href={launchpadResumeHref()} size="sm" variant="secondary">Manage applications in Launchpad</Btn>}
+      {canProvision && current.can_create_application === true && <Btn href={launchpadResumeHref()} size="sm">Create application</Btn>}
     </>}
   </section>;
 }

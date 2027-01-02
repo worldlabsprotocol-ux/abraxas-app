@@ -31,7 +31,6 @@ import {
 import { useAccountOverview } from "@/lib/hooks/useAccountOverview";
 import { nativeAccountApplicationsHref } from "@/lib/account/nativeAccountSignInEntry";
 import { AccountUseCaseHub } from "@/components/account/AccountUseCaseHub";
-import { AccountSessionsNotice } from "@/components/account/AccountSessionsNotice";
 import { ABRAXAS_FONT_MONO, ABRAXAS_FONT_SANS } from "@/lib/abraxasTypography";
 
 const FONT = ABRAXAS_FONT_SANS;
@@ -62,7 +61,7 @@ function AccountInner() {
 
   if (!isAuthenticated || !suiAddress) {
     return (
-      <RedesignPage accent="neutral" maxWidth={720}>
+      <RedesignPage hidePrimaryAction accent="neutral" maxWidth={720}>
         <PageHeader
           eyebrow={ACCOUNT_HUB_EYEBROW}
           title={ACCOUNT_HUB_TITLE}
@@ -129,7 +128,7 @@ function AccountInner() {
     : null;
 
   return (
-    <RedesignPage accent="neutral" maxWidth={720}>
+    <RedesignPage hidePrimaryAction accent="neutral" maxWidth={720}>
       <PageHeader
         eyebrow={ACCOUNT_HUB_EYEBROW}
         title={ACCOUNT_HUB_TITLE}
@@ -137,9 +136,6 @@ function AccountInner() {
       />
 
       <CustomerJourneyNav current="account" />
-      <div style={{ marginBottom: "1rem" }}>
-        <AccountSessionsNotice />
-      </div>
 
       <AccountUseCaseHub />
 

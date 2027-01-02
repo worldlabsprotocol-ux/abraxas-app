@@ -36,7 +36,7 @@ export function RecoveryReviewPanel({ workforce = false }: { workforce?: boolean
       if (!res.ok || !Array.isArray(data.requests)) throw Error();
       if (!signal?.aborted) { setItems(data.requests); setError(""); }
     } catch {
-      if (!signal?.aborted) { setItems(null); setError("Recovery review is unavailable. Retry to check current access."); }
+      if (!signal?.aborted) { setItems(null); setError("We couldn’t load your recovery requests. Try again."); }
     }
   }, [endpoint]);
 
@@ -72,7 +72,7 @@ export function RecoveryReviewPanel({ workforce = false }: { workforce?: boolean
   if (workforce && !items?.length && !error) return null;
   return <ContentCard id="recovery-review" title="Recovery requests">
       {!workforce && <p><Link href="/account/organizations#organization-team">Back to your organization team</Link></p>}
-    <p>Two independent reviewers must approve the evidence. Emergency ownership changes are unavailable.</p>
+    <p>Two independent reviewers must confirm your evidence. Emergency ownership changes are currently unavailable.</p>
     {!items && !error && <p role="status">Loading recovery requests…</p>}
     {items?.length === 0 && <p>No recovery requests to review right now.</p>}
     {error && <p role="alert">{error}{" "}<Btn size="sm" variant="secondary" onClick={() => void refresh()}>Refresh</Btn></p>}

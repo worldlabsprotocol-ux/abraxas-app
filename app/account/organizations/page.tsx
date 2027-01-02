@@ -18,7 +18,7 @@ export default function AccountOrganizationsPage() {
   const memberships = account?.partner_memberships ?? [];
 
   return (
-    <RedesignPage accent="developer" maxWidth={760}>
+    <RedesignPage hidePrimaryAction accent="developer" maxWidth={760}>
       <PageHeader
         eyebrow="Account"
         title="Organizations"
@@ -35,12 +35,11 @@ export default function AccountOrganizationsPage() {
         </ContentCard>
       ) : !account?.account_id ? (
         <ContentCard title="Sign in to see your organizations">
-          <p>Use the wallet connected to your Abraxas account to see your memberships and invitations.</p>
           <Btn href={nativeAccountApplicationsHref("organizations")} size="sm">Sign in with your wallet</Btn>
         </ContentCard>
       ) : (
         <>
-          <ContentCard title="Your memberships">
+          <ContentCard title="Your organizations">
             {memberships.length ? (
               <>
                 <ul>

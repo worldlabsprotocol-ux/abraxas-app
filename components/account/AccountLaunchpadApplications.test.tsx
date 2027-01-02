@@ -49,6 +49,6 @@ it("restores receipt history for the requested application only after workspace 
   render(<QueryClientProvider client={new QueryClient()}>
     <AccountLaunchpadApplications partnerId="fixture" canProvision={false} />
   </QueryClientProvider>);
-  expect(await screen.findByText("No saved receipts on this page.")).toBeTruthy();
+  expect(await screen.findByText(/^No saved receipts on this page\./)).toBeTruthy();
   expect(fetchMock).toHaveBeenCalledWith("/api/launchpad/applications/fixture-app/activity?view=receipts", expect.anything());
 });

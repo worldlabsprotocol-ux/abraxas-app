@@ -155,7 +155,7 @@ export function PartnerLaunchpadSessionPanel({
       if (!response.ok) throw Error("session_end_failed");
       onSessionChange(false);
     } catch {
-      setError("Could not end the operator session. Try again.");
+      setError("We couldn’t close organization access. Try again.");
     } finally {
       setBusy(false);
     }
@@ -184,16 +184,16 @@ export function PartnerLaunchpadSessionPanel({
         <>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "center" }}>
           <span style={{ fontFamily: MONO, fontSize: "0.68rem", color: "var(--text-primary)" }}>
-            Operator session active
+            Organization access confirmed
             {partnerId ? ` · ${partnerId}` : ""}
             {membershipRole ? ` · Role: ${membershipRole}` : ""}
             {environment ? ` · ${environment}` : ""}
           </span>
-          <Btn href={launchpadResumeHref(applicationId ?? undefined)} size="sm">
-            Open Launchpad
-          </Btn>
+          {(!onApplicationsPage || !partnerId) && (
+            <Btn href={launchpadResumeHref(applicationId ?? undefined)} size="sm">Open Launchpad</Btn>
+          )}
           <Btn size="sm" variant="secondary" disabled={busy} onClick={() => void signOutPartnerSession()}>
-            End operator session
+            Close organization access
           </Btn>
         </div>
         {onApplicationsPage && partnerId && !busy && (
@@ -216,7 +216,7 @@ export function PartnerLaunchpadSessionPanel({
           {nativeAccountSignedIn && linkedMemberships.length > 0 ? (
             <div style={{ display: "grid", gap: "0.45rem" }}>
               <div style={{ fontFamily: FONT, fontSize: "0.78rem", fontWeight: 700, color: "var(--text-primary)" }}>
-                {ACCOUNT_PARTNER_LINKED_MEMBERSHIPS_TITLE}
+                {singlePageSignInFlow ? "Your organizations" : ACCOUNT_PARTNER_LINKED_MEMBERSHIPS_TITLE}
               </div>
               {linkedMemberships.map((m) => (
                 <div key={m.partner_id} style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "center" }}>
@@ -231,7 +231,7 @@ export function PartnerLaunchpadSessionPanel({
                       applicationId: recoveryPartnerId === m.partner_id ? recoveryApplicationId : undefined,
                     })}
                   >
-                    Resume Launchpad
+                    Open applications
                   </Btn>
                 </div>
               ))}
@@ -253,7 +253,7 @@ export function PartnerLaunchpadSessionPanel({
           ) : (
             <>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-                {nativeAccountSignedIn ? (
+                {nativeAccountSignedIn && (!singlePageSignInFlow || recoveryApplicationId || recoveryPartnerId) ? (
                   <Btn
                     size="sm"
                     disabled={busy}
@@ -264,13 +264,13 @@ export function PartnerLaunchpadSessionPanel({
                       })
                     }
                   >
-                    Resume Launchpad with account
+                    Open requested application
                   </Btn>
-                ) : (
+                ) : !nativeAccountSignedIn ? (
                   <Btn href={nativeAccountApplicationsHref()} size="sm" variant="secondary">
                     {ACCOUNT_OPERATOR_NATIVE_SIGN_IN_CTA}
                   </Btn>
-                )}
+                ) : null}
               </div>
 
               <PartnerMembershipRecoveryPanel
